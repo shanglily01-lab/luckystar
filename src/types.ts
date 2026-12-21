@@ -12,6 +12,8 @@ export type Profile = {
 };
 
 export type ViewId =
+  | 'temple'
+  | 'oracle'
   | 'home'
   | 'daily'
   | 'ziwei'

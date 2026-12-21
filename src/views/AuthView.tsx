@@ -184,11 +184,14 @@ export function AuthView({
             />
           </label>
         ) : null}
-        {mode === 'register' && rewards ? (
+        {mode === 'register' ? (
           <p className="hint">
-            提交后要到邮箱收取验证码。激活成功送 {rewards.register} 金币。填写有效邀请码再加 {rewards.invitee}，邀请人得 {rewards.inviter}。
+            提交后要到邮箱收取验证码。激活后点右上角头像登记姓名、出生年月日和性别，系统会生成八字并设定头像。
+            {rewards ? ` 激活成功送 ${rewards.register} 金币。填写有效邀请码再加 ${rewards.invitee}，邀请人得 ${rewards.inviter}。` : ''}
           </p>
-        ) : null}
+        ) : (
+          <p className="hint">登录后右上角是你的头像。点头像可以设置资料、生成八字。</p>
+        )}
         {error ? <p className="error">{error}</p> : null}
         <button className="primary" type="submit" disabled={busy}>
           {busy ? '提交中…' : mode === 'register' ? '注册并发送验证码' : '登录'}

@@ -1,14 +1,18 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { COUNTRIES, PROVINCES, locate } from '../data/cities';
+import { lunarText, lunarToSolar, solarText, solarToLunar, type CalendarKind } from '../lib/calendar';
 import { isValidDate } from '../lib/time';
+import { visitorFromProfile } from '../temple/visitor';
 import type { Gender, Profile } from '../types';
 
 export type Draft = {
   name: string;
   gender: Gender;
+  calendar: CalendarKind;
   year: string;
   month: string;
   day: string;
+  leap: boolean;
   hour: string;
   minute: string;
   cityId: string;
@@ -16,18 +20,41 @@ export type Draft = {
 
 export function draftFrom(profile: Profile | null): Draft {
   if (!profile) {
-    return { name: '', gender: 'male', year: '', month: '', day: '', hour: '', minute: '0', cityId: 'beijing' };
+    return {
+      name: '',
+      gender: 'male',
+      calendar: 'solar',
+      year: '',
+      month: '',
+      day: '',
+      leap: false,
+      hour: '12',
+      minute: '0',
+      cityId: 'beijing',
+    };
   }
   return {
     name: profile.name,
     gender: profile.gender,
+    calendar: 'solar',
     year: String(profile.year),
     month: String(profile.month),
     day: String(profile.day),
+    leap: false,
     hour: String(profile.hour),
     minute: String(profile.minute),
     cityId: profile.cityId,
   };
+}
+
+function solarFromDraft(draft: Draft) {
+  const year = Number(draft.year);
+  const month = Number(draft.month);
+  const day = Number(draft.day);
+  if (draft.calendar === 'solar') {
+    return isValidDate(year, month, day) ? { year, month, day } : null;
+  }
+  return lunarToSolar(year, month, day, draft.leap);
 }
 
 export function ProfileForm({
@@ -56,32 +83,84 @@ export function ProfileForm({
     return selected ? [selected, ...matched] : matched;
   }, [cityQuery, country, place.cityId, place.scope]);
 
+  const solar = solarFromDraft(draft);
+  const look = solar
+    ? visitorFromProfile({
+        name: draft.name,
+        gender: draft.gender,
+        year: solar.year,
+        month: solar.month,
+        day: solar.day,
+        hour: Number(draft.hour) || 12,
+        minute: Number(draft.minute) || 0,
+        cityId: draft.cityId,
+      })
+    : null;
+
   function set<K extends keyof Draft>(key: K, value: Draft[K]) {
     setDraft((current) => ({ ...current, [key]: value }));
   }
 
-  function submit(event: FormEvent) {
-    event.preventDefault();
+  function switchCalendar(next: CalendarKind) {
+    if (next === draft.calendar) return;
     const year = Number(draft.year);
     const month = Number(draft.month);
     const day = Number(draft.day);
-    const hour = Number(draft.hour);
-    const minute = Number(draft.minute);
-    if (!isValidDate(year, month, day)) {
-      setError('出生日期没有这一天，请核对公历。');
+    if (draft.calendar === 'solar') {
+      const lunar = solarToLunar(year, month, day);
+      if (lunar) {
+        setDraft((current) => ({
+          ...current,
+          calendar: 'lunar',
+          year: String(lunar.year),
+          month: String(lunar.month),
+          day: String(lunar.day),
+          leap: lunar.leap,
+        }));
+        return;
+      }
+    } else {
+      const converted = lunarToSolar(year, month, day, draft.leap);
+      if (converted) {
+        setDraft((current) => ({
+          ...current,
+          calendar: 'solar',
+          year: String(converted.year),
+          month: String(converted.month),
+          day: String(converted.day),
+          leap: false,
+        }));
+        return;
+      }
+    }
+    setDraft((current) => ({ ...current, calendar: next, leap: next === 'lunar' ? current.leap : false }));
+  }
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const name = draft.name.trim();
+    if (!name) {
+      setError('姓名要填写。');
       return;
     }
+    const converted = solarFromDraft(draft);
+    if (!converted) {
+      setError(draft.calendar === 'lunar' ? '农历没有这一天，请核对年月日或闰月。' : '出生日期没有这一天，请核对阳历。');
+      return;
+    }
+    const hour = draft.hour.trim() === '' ? 12 : Number(draft.hour);
+    const minute = draft.minute.trim() === '' ? 0 : Number(draft.minute);
     if (!Number.isInteger(hour) || hour < 0 || hour > 23 || !Number.isInteger(minute) || minute < 0 || minute > 59) {
       setError('时间请填 0–23 时、0–59 分。');
       return;
     }
     setError('');
     onSubmit({
-      name: draft.name.trim(),
+      name,
       gender: draft.gender,
-      year,
-      month,
-      day,
+      year: converted.year,
+      month: converted.month,
+      day: converted.day,
       hour,
       minute,
       cityId: draft.cityId,
@@ -93,8 +172,16 @@ export function ProfileForm({
       <div className="form-title">{title}</div>
       <label>
         姓名
-        <input value={draft.name} placeholder="可留空" onChange={(event) => set('name', event.target.value)} />
+        <input value={draft.name} placeholder="入寺称呼" onChange={(event) => set('name', event.target.value)} />
       </label>
+      <div className="tabs">
+        <button type="button" className={draft.calendar === 'solar' ? 'on' : ''} onClick={() => switchCalendar('solar')}>
+          阳历
+        </button>
+        <button type="button" className={draft.calendar === 'lunar' ? 'on' : ''} onClick={() => switchCalendar('lunar')}>
+          农历
+        </button>
+      </div>
       <div className="form-row">
         <label>
           年
@@ -109,10 +196,23 @@ export function ProfileForm({
           <input inputMode="numeric" value={draft.day} placeholder="16" onChange={(event) => set('day', event.target.value)} />
         </label>
       </div>
+      {draft.calendar === 'lunar' ? (
+        <label className="check">
+          <input type="checkbox" checked={draft.leap} onChange={(event) => set('leap', event.target.checked)} />
+          闰月
+        </label>
+      ) : null}
+      {solar ? (
+        <p className="hint">
+          {solarText(solar.year, solar.month, solar.day)} · {lunarText(solar.year, solar.month, solar.day)}
+        </p>
+      ) : (
+        <p className="hint">填好年月日后，阳历和农历会自动换算。</p>
+      )}
       <div className="form-row">
         <label>
           时
-          <input inputMode="numeric" value={draft.hour} placeholder="14" onChange={(event) => set('hour', event.target.value)} />
+          <input inputMode="numeric" value={draft.hour} placeholder="12" onChange={(event) => set('hour', event.target.value)} />
         </label>
         <label>
           分
@@ -126,6 +226,16 @@ export function ProfileForm({
           </select>
         </label>
       </div>
+      {look ? (
+        <div className="look-preview">
+          <img src={look.portrait} alt="" />
+          <div>
+            <p className="eyebrow">头像</p>
+            <strong>{look.label}</strong>
+            <span>按年龄和性别自动设定，保存后出现在右上角。</span>
+          </div>
+        </div>
+      ) : null}
       <div className="form-title">出生地</div>
       <div className={place.scope === 'cn' && province.cities.length > 1 ? 'place-grid' : 'place-grid two'}>
         <label>
@@ -220,7 +330,7 @@ export function ProfileForm({
           </select>
         </label>
       ) : null}
-      <p className="hint">国内填北京时间，选到区县更准确。国外填当地时间，选国家和城市。排盘按出生地经度校正地方平太阳时，子时换日按子平。</p>
+      <p className="hint">姓名、出生年月日和性别要填写。时辰可不改，默认午时。保存后生成八字，头像按周岁分儿童、少年、青年、中年、老年。</p>
       {error ? <p className="error">{error}</p> : null}
       <button className="primary" type="submit">
         {submitLabel}

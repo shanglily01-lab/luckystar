@@ -1,12 +1,29 @@
-import { useState } from 'react';
-import { useAuth, type CoinOrder } from '../auth';
+import { useMemo, useState } from 'react';
+import { useAuth } from '../auth';
+import { ProfileForm } from '../components/ProfileForm';
+import { buildBazi } from '../lib/bazi';
+import { lunarText, solarText } from '../lib/calendar';
+import { pad } from '../lib/time';
+import { visitorFromProfile } from '../temple/visitor';
+import type { Profile } from '../types';
 
-export function AccountView({ onLogin }: { onLogin: () => void }) {
-  const { session, ready, offline, checkin, logout, createOrder, payOrder } = useAuth();
+export function AccountView({
+  profile,
+  cityName,
+  onLogin,
+  onSave,
+}: {
+  profile: Profile | null;
+  cityName: string;
+  onLogin: () => void;
+  onSave: (profile: Profile) => void;
+}) {
+  const { session, ready, offline, checkin, logout } = useAuth();
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [order, setOrder] = useState<CoinOrder | null>(null);
+  const look = visitorFromProfile(profile);
+  const chart = useMemo(() => (profile ? buildBazi(profile) : null), [profile]);
 
   if (!ready) {
     return (
@@ -61,10 +78,14 @@ export function AccountView({ onLogin }: { onLogin: () => void }) {
   return (
     <section className="sheet">
       <div className="view-head">
-        <div>
-          <p className="eyebrow">我的账户</p>
-          <h1>{session.user.username}</h1>
-          {session.user.email ? <p className="hint">{session.user.email}</p> : null}
+        <div className="account-hero">
+          {look ? <img src={look.portrait} alt="" /> : <span className="avatar-fallback">{session.user.username.slice(0, 1)}</span>}
+          <div>
+            <p className="eyebrow">我的设置</p>
+            <h1>{profile?.name || session.user.username}</h1>
+            {session.user.email ? <p className="hint">{session.user.email}</p> : null}
+            {look ? <p className="hint">{look.label}</p> : <p className="hint">先登记姓名、生辰和性别，系统会生成八字并设定头像。</p>}
+          </div>
         </div>
         <div className="score-orb">
           <b>{session.balance}</b>
@@ -89,61 +110,35 @@ export function AccountView({ onLogin }: { onLogin: () => void }) {
       {message ? <p className="hint">{message}</p> : null}
       {error ? <p className="error">{error}</p> : null}
 
-      <h2>购买金币</h2>
-      <p className="lead">先选一档生成订单，再确认支付。支付完成后金币马上到账。</p>
-      <div className="shop">
-        {(session.packages ?? []).map((pack) => (
-          <button
-            key={pack.id}
-            type="button"
-            className={order?.label === pack.label && order.coins === pack.coins ? 'on' : ''}
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setError('');
-              setMessage('');
-              try {
-                setOrder(await createOrder(pack.id));
-              } catch (reason) {
-                setError(reason instanceof Error ? reason.message : '订单没有生成');
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <strong>{pack.coins} 金币</strong>
-            <b>¥{pack.price}</b>
-            <small>{pack.label}</small>
-          </button>
-        ))}
-      </div>
-      {order && order.status !== 'paid' ? (
-        <div className="invite-box">
-          <span>
-            {order.label} · {order.coins} 金币
-          </span>
-          <b>应付 ¥{order.price}</b>
-          <button
-            className="primary"
-            type="button"
-            disabled={busy}
-            onClick={async () => {
-              setBusy(true);
-              setError('');
-              setMessage('');
-              try {
-                await payOrder(order.id);
-                setMessage(`已支付 ¥${order.price}，+${order.coins} 金币`);
-                setOrder(null);
-              } catch (reason) {
-                setError(reason instanceof Error ? reason.message : '支付没有完成');
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            确认支付
-          </button>
+      <h2>头像与生辰</h2>
+      {profile ? (
+        <p className="who">
+          {profile.name} · {profile.gender === 'male' ? '男' : '女'} · {solarText(profile.year, profile.month, profile.day)} · {lunarText(profile.year, profile.month, profile.day)} · {pad(profile.hour)}:{pad(profile.minute)} · {cityName}
+        </p>
+      ) : (
+        <p className="lead">填写姓名、出生年月日和性别。阳历、农历都可以填，系统会自动换算，生成八字，并按年龄设定头像。</p>
+      )}
+      <ProfileForm
+        initial={profile}
+        title={profile ? '修改资料' : '登记资料'}
+        submitLabel={profile ? '保存并生成八字' : '保存、生成八字并设定头像'}
+        onSubmit={onSave}
+      />
+
+      {chart ? (
+        <div className="bazi-board">
+          <h2>八字</h2>
+          <p className="hint">农历{chart.lunarText} · 属{chart.zodiac} · 真太阳时 {chart.clockLabel}</p>
+          <div className="pillars">
+            {chart.pillars.map((pillar) => (
+              <article key={pillar.label}>
+                <span>{pillar.label}</span>
+                <strong>{pillar.ganZhi[0]}</strong>
+                <strong>{pillar.ganZhi[1]}</strong>
+                <small>{pillar.naYin}</small>
+              </article>
+            ))}
+          </div>
         </div>
       ) : null}
 

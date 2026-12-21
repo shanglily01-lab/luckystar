@@ -8,22 +8,6 @@ export type AccountUser = {
   createdAt: string;
 };
 
-export type CoinPackage = {
-  id: string;
-  coins: number;
-  price: number;
-  label: string;
-};
-
-export type CoinOrder = {
-  id: string;
-  coins: number;
-  price: number;
-  label: string;
-  status: string;
-  at: string;
-};
-
 export type PendingMail = {
   pending: true;
   email: string;
@@ -41,9 +25,8 @@ export type Session = {
   unlocks: string[];
   costs: Record<string, number>;
   rewards: { register: number; invitee: number; inviter: number; checkin: number };
-  packages: CoinPackage[];
-  orders: CoinOrder[];
   ledger: { delta: number; reason: string; at: string }[];
+  bag: { id: string; name: string; coins: number; count: number }[];
 };
 
 type AuthValue = {
@@ -59,8 +42,8 @@ type AuthValue = {
   logout: () => Promise<void>;
   checkin: () => Promise<void>;
   unlock: (feature: string) => Promise<void>;
-  createOrder: (packageId: string) => Promise<CoinOrder>;
-  payOrder: (orderId: string) => Promise<void>;
+  exchangeTemple: (goodsId: string) => Promise<void>;
+  consumeTemple: (goodsId: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -132,16 +115,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(await request<Session>('/api/unlock', { feature }));
   }
 
-  async function createOrder(packageId: string) {
-    return request<CoinOrder>('/api/orders', { packageId });
+  async function exchangeTemple(goodsId: string) {
+    setSession(await request<Session>('/api/temple/exchange', { goodsId }));
   }
 
-  async function payOrder(orderId: string) {
-    setSession(await request<Session>('/api/orders/pay', { orderId }));
+  async function consumeTemple(goodsId: string) {
+    setSession(await request<Session>('/api/temple/consume', { goodsId }));
   }
 
   return (
-    <AuthContext.Provider value={{ session, ready, offline, refresh, register, resend, verify, activate, login, logout, checkin, unlock, createOrder, payOrder }}>
+    <AuthContext.Provider value={{ session, ready, offline, refresh, register, resend, verify, activate, login, logout, checkin, unlock, exchangeTemple, consumeTemple }}>
       {children}
     </AuthContext.Provider>
   );

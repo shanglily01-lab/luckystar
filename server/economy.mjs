@@ -14,11 +14,25 @@ export const REWARDS = {
   checkin: 8,
 };
 
-export const PACKAGES = [
-  { id: 'p60', coins: 60, price: 6, label: '一小袋' },
-  { id: 'p180', coins: 180, price: 16, label: '常用' },
-  { id: 'p480', coins: 480, price: 36, label: '划算' },
-  { id: 'p1200', coins: 1200, price: 78, label: '囤一囤' },
+export const TEMPLE_GOODS = [
+  { id: 'incense', name: '清香一炉', coins: 10 },
+  { id: 'sandal', name: '檀香一炉', coins: 30 },
+  { id: 'candle', name: '蜡烛一对', coins: 10 },
+  { id: 'oil', name: '香油一盏', coins: 20 },
+  { id: 'flower', name: '鲜花一束', coins: 10 },
+  { id: 'fruit', name: '鲜果一份', coins: 10 },
+  { id: 'water', name: '净水一杯', coins: 6 },
+  { id: 'paper', name: '纸钱一份', coins: 10 },
+  { id: 'ribbon', name: '许愿红绸一条', coins: 15 },
+  { id: 'shrine', name: '生祠牌', coins: 2000 },
+  { id: 'memorial', name: '往生牌', coins: 50 },
+  { id: 'lotus', name: '莲花灯', coins: 30 },
+  { id: 'figure-sakyamuni', name: '释迦牟尼小佛像', coins: 80 },
+  { id: 'figure-maitreya', name: '弥勒小佛像', coins: 80 },
+  { id: 'figure-guanyin', name: '观音小佛像', coins: 80 },
+  { id: 'figure-wenshu', name: '文殊小佛像', coins: 80 },
+  { id: 'figure-yaoshi', name: '药师小佛像', coins: 80 },
+  { id: 'figure-dizang', name: '地藏小佛像', coins: 80 },
 ];
 
 export const FEATURE_LABEL = {

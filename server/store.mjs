@@ -2,12 +2,12 @@ import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COSTS, FEATURE_LABEL, PACKAGES, REWARDS, todayKey } from './economy.mjs';
+import { COSTS, FEATURE_LABEL, REWARDS, TEMPLE_GOODS, todayKey } from './economy.mjs';
 
 const file = join(dirname(fileURLToPath(import.meta.url)), 'data', 'db.json');
 
 function empty() {
-  return { users: [], sessions: [], ledger: [], unlocks: [], orders: [], usedActivations: [] };
+  return { users: [], sessions: [], ledger: [], unlocks: [], orders: [], usedActivations: [], bags: [] };
 }
 
 function load() {
@@ -139,21 +139,6 @@ export function snapshot(user) {
       : [],
     costs: COSTS,
     rewards: REWARDS,
-    packages: PACKAGES,
-    orders: user
-      ? db.orders
-          .filter((order) => order.userId === user.id && order.status === 'paid')
-          .slice(-8)
-          .reverse()
-          .map((order) => ({
-            id: order.id,
-            coins: order.coins,
-            price: order.price,
-            label: order.label,
-            status: order.status,
-            at: order.paidAt || order.createdAt,
-          }))
-      : [],
     ledger: user
       ? db.ledger
           .filter((entry) => entry.userId === user.id)
@@ -161,6 +146,12 @@ export function snapshot(user) {
           .reverse()
           .map((entry) => ({ delta: entry.delta, reason: entry.reason, at: entry.at }))
       : [],
+    bag: TEMPLE_GOODS.map((goods) => ({
+      id: goods.id,
+      name: goods.name,
+      coins: goods.coins,
+      count: user ? db.bags.find((item) => item.userId === user.id && item.goodsId === goods.id)?.count || 0 : 0,
+    })),
   };
 }
 
@@ -354,70 +345,32 @@ export function unlock(user, feature) {
     const day = todayKey();
     const already = db.unlocks.some((item) => item.userId === user.id && item.feature === feature && item.day === day);
     if (already) return snapshot(user);
-    if (balanceOf(user.id) < cost) throw httpError(402, '金币不够。可以购买金币、签到，或邀请朋友');
+    if (balanceOf(user.id) < cost) throw httpError(402, '金币不够。可以签到，或邀请朋友');
     addCoin(user.id, -cost, `解锁${FEATURE_LABEL[feature] ?? feature}`);
     db.unlocks.push({ userId: user.id, feature, day });
     return snapshot(user);
   });
 }
 
-function publicOrder(order) {
-  return {
-    id: order.id,
-    coins: order.coins,
-    price: order.price,
-    label: order.label,
-    status: order.status,
-    at: order.createdAt,
-  };
-}
-
-export function createOrder(user, packageId) {
+export function exchangeTemple(user, goodsId) {
   return mutate(() => {
-    const pack = PACKAGES.find((item) => item.id === packageId);
-    if (!pack) throw httpError(400, '没有这一档金币');
-    for (const order of db.orders) {
-      if (order.userId === user.id && order.status === 'pending') order.status = 'cancelled';
-    }
-    const order = {
-      id: id('o'),
-      userId: user.id,
-      packageId: pack.id,
-      coins: pack.coins,
-      price: pack.price,
-      label: pack.label,
-      status: 'pending',
-      createdAt: new Date().toISOString(),
-      paidAt: '',
-    };
-    db.orders.push(order);
-    return publicOrder(order);
+    const goods = TEMPLE_GOODS.find((item) => item.id === goodsId);
+    if (!goods) throw httpError(400, '没有这件供品');
+    if (balanceOf(user.id) < goods.coins) throw httpError(402, '金币不够。可以签到，或邀请朋友');
+    addCoin(user.id, -goods.coins, `兑换${goods.name}`);
+    const row = db.bags.find((item) => item.userId === user.id && item.goodsId === goodsId);
+    if (row) row.count += 1;
+    else db.bags.push({ userId: user.id, goodsId, count: 1 });
+    return snapshot(user);
   });
 }
 
-export function payOrder(user, orderId) {
+export function consumeTemple(user, goodsId) {
   return mutate(() => {
-    const order = db.orders.find((item) => item.id === orderId && item.userId === user.id);
-    if (!order) throw httpError(404, '没有这笔订单');
-    if (order.status === 'cancelled') throw httpError(400, '这笔订单已取消，请重新选择');
-    if (order.status !== 'paid') {
-      if (db.ledger.some((entry) => entry.orderId === order.id)) {
-        order.status = 'paid';
-      } else {
-        order.status = 'paid';
-        order.paidAt = new Date().toISOString();
-        db.ledger.push({
-          id: id('c'),
-          userId: user.id,
-          delta: order.coins,
-          reason: `购买${order.coins}金币`,
-          kind: 'purchase',
-          orderId: order.id,
-          day: todayKey(),
-          at: order.paidAt,
-        });
-      }
-    }
+    if (!TEMPLE_GOODS.some((item) => item.id === goodsId)) throw httpError(400, '没有这件供品');
+    const row = db.bags.find((item) => item.userId === user.id && item.goodsId === goodsId);
+    if (!row || row.count < 1) throw httpError(400, '背包里没有这件供品');
+    row.count -= 1;
     return snapshot(user);
   });
 }

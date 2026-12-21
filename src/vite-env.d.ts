@@ -1,14 +1,37 @@
 /// <reference types="vite/client" />
 
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  start(): void;
+  stop(): void;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+}
+
+interface Window {
+  SpeechRecognition?: new () => SpeechRecognitionLike;
+  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+}
+
 declare module 'lunar-javascript' {
   export const Solar: {
     fromYmd(y: number, m: number, d: number): LunarSolar;
     fromYmdHms(y: number, m: number, d: number, h: number, min: number, s: number): LunarSolar;
   };
+  export const Lunar: {
+    fromYmd(y: number, m: number, d: number): LunarDate;
+    fromYmdHms(y: number, m: number, d: number, h: number, min: number, s: number): LunarDate;
+  };
 }
 
 interface LunarSolar {
   getLunar(): LunarDate;
+  getYear(): number;
+  getMonth(): number;
+  getDay(): number;
   toYmdHms(): string;
 }
 
@@ -51,10 +74,11 @@ interface LunarDate {
   getNextJieQi(): { getName(): string };
   getTimes(): LunarTime[];
   getYearZhiIndex(): number;
+  getYear(): number;
   getMonth(): number;
   getDay(): number;
   getTimeZhiIndex(): number;
-  getSolar(): { getXingZuo(): string };
+  getSolar(): { getYear(): number; getMonth(): number; getDay(): number; getXingZuo(): string };
 }
 
 interface LunarTime {

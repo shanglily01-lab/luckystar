@@ -6,15 +6,15 @@ import { loadEnv, publicOrigin, sendActivation } from './mail.mjs';
 import {
   activate,
   checkin,
-  createOrder,
   httpError,
   login,
   logout,
-  payOrder,
   register,
   resendActivation,
   sessionUser,
   snapshot,
+  consumeTemple,
+  exchangeTemple,
   unlock,
   verifyCode,
 } from './store.mjs';
@@ -178,7 +178,7 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    const needsUser = req.method === 'POST' && ['/api/checkin', '/api/unlock', '/api/orders', '/api/orders/pay'].includes(url.pathname);
+    const needsUser = req.method === 'POST' && ['/api/checkin', '/api/unlock', '/api/temple/exchange', '/api/temple/consume'].includes(url.pathname);
     if (!user && needsUser) {
       send(res, 401, { error: '请先登录' });
       return;
@@ -195,15 +195,15 @@ const server = createServer(async (req, res) => {
       return;
     }
 
-    if (req.method === 'POST' && url.pathname === '/api/orders') {
+    if (req.method === 'POST' && url.pathname === '/api/temple/exchange') {
       const body = await readBody(req);
-      send(res, 200, await createOrder(user, String(body.packageId || '')));
+      send(res, 200, await exchangeTemple(user, String(body.goodsId || '')));
       return;
     }
 
-    if (req.method === 'POST' && url.pathname === '/api/orders/pay') {
+    if (req.method === 'POST' && url.pathname === '/api/temple/consume') {
       const body = await readBody(req);
-      send(res, 200, await payOrder(user, String(body.orderId || '')));
+      send(res, 200, await consumeTemple(user, String(body.goodsId || '')));
       return;
     }
 
