@@ -1,17 +1,21 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useAuth, type PendingMail } from '../auth';
+import { PrivacyNote } from '../components/PrivacyNote';
 
 export function AuthView({
+  initialMode,
   inviteCode,
   onInviteCode,
   onDone,
 }: {
+  initialMode: 'login' | 'register';
   inviteCode: string;
   onInviteCode: (value: string) => void;
   onDone: () => void;
 }) {
   const { session, register, login, resend, verify } = useAuth();
-  const [mode, setMode] = useState<'login' | 'register'>(inviteCode ? 'register' : 'login');
+  const [mode, setMode] = useState<'login' | 'register'>(initialMode);
+  const [agreed, setAgreed] = useState(false);
   const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -22,12 +26,23 @@ export function AuthView({
   const [showResend, setShowResend] = useState(false);
   const rewards = session?.rewards;
 
+  useEffect(() => {
+    setMode(initialMode);
+    setError('');
+    setPending(null);
+  }, [initialMode]);
+
   async function submit(event: FormEvent) {
     event.preventDefault();
     setBusy(true);
     setError('');
     try {
       if (mode === 'register') {
+        if (!agreed) {
+          setError('请先阅读并同意保密方案。');
+          setBusy(false);
+          return;
+        }
         setPending(await register({ username, password, email, inviteCode }));
       } else {
         await login({ username, password });
@@ -140,7 +155,7 @@ export function AuthView({
   return (
     <section className="sheet narrow">
       <p className="eyebrow">账户</p>
-      <h1>{mode === 'register' ? '注册幸运星' : '登录'}</h1>
+      <h1>{mode === 'register' ? '注册栖云寺' : '登录'}</h1>
       <div className="tabs">
         <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>
           登录
@@ -185,12 +200,22 @@ export function AuthView({
           </label>
         ) : null}
         {mode === 'register' ? (
-          <p className="hint">
-            提交后要到邮箱收取验证码。激活后点右上角头像登记姓名、出生年月日和性别，系统会生成八字并设定头像。
-            {rewards ? ` 激活成功送 ${rewards.register} 金币。填写有效邀请码再加 ${rewards.invitee}，邀请人得 ${rewards.inviter}。` : ''}
-          </p>
+          <>
+            <p className="hint">
+              提交后要到邮箱收取验证码。激活后请填写姓名、出生年月日和性别，系统会生成八字并设定头像。
+              {rewards ? ` 激活成功送 ${rewards.register} 金币。填写有效邀请码再加 ${rewards.invitee}，邀请人得 ${rewards.inviter}。` : ''}
+            </p>
+            <PrivacyNote />
+            <label className="check">
+              <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
+              我已阅读并同意保密方案
+            </label>
+          </>
         ) : (
-          <p className="hint">登录后右上角是你的头像。点头像可以设置资料、生成八字。</p>
+          <>
+            <p className="hint">登录后右上角是你的头像。点头像进入香客簿，生辰八字、背包和签到分开管理。</p>
+            <PrivacyNote compact />
+          </>
         )}
         {error ? <p className="error">{error}</p> : null}
         <button className="primary" type="submit" disabled={busy}>

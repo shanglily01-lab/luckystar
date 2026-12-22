@@ -76,7 +76,7 @@ export function PayGate({
           {short ? '金币不足' : busy ? '正在扣金币…' : `花费 ${cost} 金币解锁`}
         </button>
         <button className="ghost" type="button" onClick={onAccount}>
-          签到或邀请
+          去签到
         </button>
       </div>
     </section>

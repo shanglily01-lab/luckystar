@@ -10,15 +10,15 @@ export function VisitorNeedProfile({
   return (
     <div className="visitor-pick" role="dialog" aria-labelledby="visitor-pick-title">
       <p className="eyebrow">入寺身份</p>
-      <h2 id="visitor-pick-title">{loggedIn ? '先点右上角头像登记资料' : '先登录或注册'}</h2>
+      <h2 id="visitor-pick-title">{loggedIn ? '先填写基础信息' : '先登录或注册'}</h2>
       <p className="hint">
         {loggedIn
-          ? '在头像设置里填写姓名、出生年月日和性别。系统会生成八字，并按年龄设定头像。'
-          : '登录后，右上角会换成你的头像。点头像可以设置资料、生成八字。'}
+          ? '填写姓名、出生年月日和性别。系统会生成八字，并按年龄设定头像。'
+          : '右上角可以直接登录或注册。注册并激活后，需要填写姓名、生辰和性别。'}
       </p>
       <div className="actions">
         <button className="primary" type="button" onClick={onFill}>
-          {loggedIn ? '去设置' : '去登录或注册'}
+          {loggedIn ? '去填写' : '去登录或注册'}
         </button>
       </div>
     </div>
@@ -45,9 +45,21 @@ export function VisitorBar({
 
 export function VisitorWash({ visitor }: { visitor: VisitorLook }) {
   return (
-    <div className="visitor-pov wash" aria-hidden="true">
-      <img src={visitor.wash} alt="" />
-      <span>你的双手正在净手</span>
+    <div className="wash-play" aria-hidden="true">
+      <span className="wash-basin-water">
+        <i className="wash-ripple r1" />
+        <i className="wash-ripple r2" />
+        <i className="wash-ripple r3" />
+        <i className="wash-ripple r4" />
+      </span>
+      <img className="wash-hands-photo" src="/temple/wash-hands-basin.png?v=3" alt="" />
+      <i className="wash-splash s1" />
+      <i className="wash-splash s2" />
+      <i className="wash-splash s3" />
+      <i className="wash-splash s4" />
+      <i className="wash-drip d1" />
+      <i className="wash-drip d2" />
+      <i className="wash-drip d3" />
     </div>
   );
 }

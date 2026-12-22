@@ -364,7 +364,7 @@ export function YardRite({
             {step === 'inserting' || burn === 'lit' || burn === 'spent' || step === 'done' ? (
               <img
                 className={burn === 'spent' ? 'burn-sticks is-spent' : 'burn-sticks'}
-                src={burn === 'spent' ? '/temple/incense-sticks.png?v=2' : '/temple/incense-lit.png?v=2'}
+                src={burn === 'spent' ? '/temple/incense-sticks.png?v=3' : '/temple/incense-lit.png?v=3'}
                 alt=""
               />
             ) : null}
@@ -398,13 +398,13 @@ export function YardRite({
                 <div className="incense-pick">
                   {incenseCount ? (
                     <button className="incense-bundle" type="button" onClick={() => { setKind('incense'); setStep('light'); }}>
-                      <img src="/temple/incense-sticks.png?v=2" alt="" />
+                      <img src="/temple/incense-sticks.png?v=3" alt="" />
                       <span>清香</span>
                     </button>
                   ) : null}
                   {sandalCount ? (
                     <button className="incense-bundle is-sandal" type="button" onClick={() => { setKind('sandal'); setStep('light'); }}>
-                      <img src="/temple/incense-sticks.png?v=2" alt="" />
+                      <img src="/temple/incense-sticks.png?v=3" alt="" />
                       <span>檀香</span>
                     </button>
                   ) : null}
@@ -693,7 +693,7 @@ export function PaperRite({
               onClick={() => void burn()}
               aria-label="把纸钱放入炉中焚化"
             >
-              <img src="/temple/burner.png?v=2" alt="" />
+              <img src="/temple/burner.png?v=3" alt="" />
               <span>{step === 'burning' ? '纸钱正在炉中焚化' : `${hallName}外的化宝炉`}</span>
             </button>
             {step === 'ready' ? (

@@ -23,6 +23,9 @@ export type ViewId =
   | 'yijing'
   | 'tarot'
   | 'auth'
-  | 'account';
+  | 'account'
+  | 'profile'
+  | 'bag'
+  | 'checkin';
 
 export type Verdict = '大吉' | '吉' | '平' | '小凶' | '凶';

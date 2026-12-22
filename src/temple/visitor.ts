@@ -44,7 +44,7 @@ function look(id: VisitorId, gender: Gender, band: AgeBand, hint: string): Visit
     gender,
     band,
     portrait: `/temple/visitor-${who}-${band}.jpg`,
-    wash: `/temple/pov-wash-${who}-${band}.png`,
+    wash: `/temple/pov-wash-${who}-${band}.png?v=2`,
     incense: `/temple/pov-incense-${who}-${band}.png`,
   };
 }

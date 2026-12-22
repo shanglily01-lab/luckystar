@@ -217,5 +217,5 @@ const server = createServer(async (req, res) => {
 });
 
 server.listen(port, host, () => {
-  console.log(`幸运星 http://${host}:${port}`);
+  console.log(`栖云寺 http://${host}:${port}`);
 });

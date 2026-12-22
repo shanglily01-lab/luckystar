@@ -34,7 +34,7 @@ export function mailReady() {
 }
 
 export async function sendActivation({ to, username, link, code }) {
-  const subject = '幸运星验证码';
+  const subject = '栖云寺验证码';
   const lines = [
     `${username}，你好。`,
     '',

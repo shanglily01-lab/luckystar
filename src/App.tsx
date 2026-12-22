@@ -3,6 +3,9 @@ import { useAuth } from './auth';
 import { findCity } from './data/cities';
 import { AuthView } from './views/AuthView';
 import { AccountView } from './views/AccountView';
+import { ProfileView } from './views/ProfileView';
+import { BagView } from './views/BagView';
+import { CheckinView } from './views/CheckinView';
 import { loadProfile, saveProfile } from './lib/storage';
 import { syncVisitor, visitorFromProfile } from './temple/visitor';
 import type { Profile, ViewId } from './types';
@@ -21,6 +24,7 @@ export function App() {
     if (fromUrl) sessionStorage.setItem('luckystar.invite', fromUrl);
     return fromUrl || sessionStorage.getItem('luckystar.invite') || '';
   });
+  const [authMode, setAuthMode] = useState<'login' | 'register'>(() => (inviteCode ? 'register' : 'login'));
   const look = visitorFromProfile(profile);
 
   useEffect(() => {
@@ -38,7 +42,7 @@ export function App() {
         params.delete('activate');
         const query = params.toString();
         window.history.replaceState({}, '', query ? `${window.location.pathname}?${query}` : window.location.pathname);
-        setFlash('邮箱已激活，注册金币已到账。请点右上角头像登记姓名、生辰和性别。');
+        setFlash('邮箱已激活，注册金币已到账。请填写姓名、生辰和性别。');
         setHistory(['temple', 'account']);
       })
       .catch((reason) => {
@@ -48,11 +52,12 @@ export function App() {
   }, [ready, activate]);
 
   function save(next: Profile) {
+    const first = !profile;
     saveProfile(next);
     setProfile(next);
     syncVisitor(next);
-    setFlash('资料已保存，八字和头像已按生辰生成。');
-    setHistory(['temple', 'account']);
+    setFlash(first ? '基础信息已保存，八字和头像已按生辰生成。' : '资料已保存，八字和头像已按生辰生成。');
+    setHistory(first ? ['temple'] : ['temple', 'account']);
   }
 
   function open(next: ViewId) {
@@ -67,13 +72,14 @@ export function App() {
     setHistory(next === 'temple' ? ['temple'] : ['temple', next]);
   }
 
-  function openAuth() {
+  function openAuth(mode: 'login' | 'register' = 'login') {
+    setAuthMode(mode);
     open('auth');
   }
 
   function afterAuth() {
     if (!profile) {
-      setFlash('请登记姓名、出生年月日和性别。保存后会生成八字，并按年龄设定头像。');
+      setFlash('请填写姓名、出生年月日和性别。保存后会生成八字，并按年龄设定头像。');
       setHistory(['temple', 'account']);
       return;
     }
@@ -95,10 +101,10 @@ export function App() {
         <div className="frame bar">
           <div className="bar-row">
             <button className="brand" onClick={() => show('temple')}>
-              <span className="seal">星</span>
+              <span className="seal">栖</span>
               <span>
-                <strong>幸运星</strong>
-                <small>栖云寺礼佛</small>
+                <strong>栖云寺</strong>
+                <small>入寺礼佛</small>
               </span>
             </button>
             {!ready ? (
@@ -108,14 +114,19 @@ export function App() {
                 className="avatar-btn"
                 type="button"
                 onClick={() => open('account')}
-                aria-label="打开设置"
+                aria-label="打开香客簿"
               >
                 {look ? <img src={look.portrait} alt="" /> : <span>{session?.user?.username.slice(0, 1)}</span>}
               </button>
             ) : (
-              <button className="account-chip" type="button" onClick={openAuth}>
-                登录
-              </button>
+              <div className="auth-entry">
+                <button className="account-chip" type="button" onClick={() => openAuth('login')}>
+                  登录
+                </button>
+                <button className="account-chip is-register" type="button" onClick={() => openAuth('register')}>
+                  注册
+                </button>
+              </div>
             )}
           </div>
           {view === 'temple' ? null : (
@@ -136,19 +147,42 @@ export function App() {
           </button>
         ) : null}
         <ViewBoundary resetKey={view}>
-        {view === 'temple' ? <TempleView profile={profile} onLogin={openAuth} onAccount={() => open('account')} /> : null}
+        {view === 'temple' ? (
+          <TempleView
+            profile={profile}
+            onLogin={() => openAuth('login')}
+            onAccount={() => open('account')}
+            onCheckin={() => open('checkin')}
+          />
+        ) : null}
         {view === 'auth' ? (
           <AuthView
+            initialMode={authMode}
             inviteCode={inviteCode}
             onInviteCode={rememberInvite}
             onDone={afterAuth}
           />
         ) : null}
         {view === 'account' ? (
-          <AccountView profile={profile} cityName={cityName} onLogin={openAuth} onSave={save} />
+          <AccountView
+            profile={profile}
+            onLogin={() => openAuth('login')}
+            onSave={save}
+            onOpen={open}
+          />
         ) : null}
-        {view !== 'temple' && view !== 'auth' && view !== 'account' ? (
-          <TempleView profile={profile} onLogin={openAuth} onAccount={() => open('account')} />
+        {view === 'profile' ? (
+          <ProfileView profile={profile} cityName={cityName} onLogin={() => openAuth('login')} onSave={save} />
+        ) : null}
+        {view === 'bag' ? <BagView onLogin={() => openAuth('login')} onTemple={() => show('temple')} /> : null}
+        {view === 'checkin' ? <CheckinView onLogin={() => openAuth('login')} /> : null}
+        {view !== 'temple' && view !== 'auth' && view !== 'account' && view !== 'profile' && view !== 'bag' && view !== 'checkin' ? (
+          <TempleView
+            profile={profile}
+            onLogin={() => openAuth('login')}
+            onAccount={() => open('account')}
+            onCheckin={() => open('checkin')}
+          />
         ) : null}
         </ViewBoundary>
       </main>

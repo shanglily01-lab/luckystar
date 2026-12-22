@@ -7,6 +7,8 @@ import { VisitorBar, VisitorNeedProfile, VisitorWash } from './VisitorPresence';
 import { HallRite, PaperRite, TowerPrayer, YardRite } from './Rite';
 import { burnState, clearBowed, clearBurns, loadBowed, loadBurns, loadNoticed, markBurn, markNoticed, saveBowed, type BurnMap } from './burn';
 import { visitorFromProfile } from './visitor';
+import { Panorama } from './Panorama';
+import { approachRoad, hallLabel, parseRoad, roadPlace, roadScene, type Place } from './roads';
 
 const PLAQUES: Partial<Record<HallId, string>> = {
   gate: '棲雲寺',
@@ -58,18 +60,18 @@ const COUPLET_TONE: Partial<Record<HallId, string>> = {
 };
 
 const SCENES: Partial<Record<HallId, { cover: string; inside?: string }>> = {
-  gate: { cover: '/temple/gate.jpg?v=10' },
-  office: { cover: '/temple/office-yard.jpg?v=8', inside: '/temple/office.jpg?v=5' },
+  gate: { cover: '/temple/gate.jpg?v=12' },
+  office: { cover: '/temple/office-yard.jpg?v=9', inside: '/temple/office.jpg?v=5' },
   library: { cover: '/temple/library-yard.jpg?v=10', inside: '/temple/library.jpg' },
-  maitreya: { cover: '/temple/maitreya-yard.jpg?v=17', inside: '/temple/maitreya.jpg?v=9' },
-  mahavira: { cover: '/temple/mahavira-yard.jpg?v=12', inside: '/temple/mahavira.jpg?v=9' },
-  guanyin: { cover: '/temple/guanyin-yard.jpg?v=14', inside: '/temple/guanyin.jpg?v=9' },
-  wenshu: { cover: '/temple/wenshu-yard.jpg?v=9', inside: '/temple/wenshu.jpg?v=9' },
-  wenchang: { cover: '/temple/wenchang-yard.jpg?v=9', inside: '/temple/wenchang.jpg?v=9' },
-  yaoshi: { cover: '/temple/yaoshi-yard.jpg?v=14', inside: '/temple/yaoshi.jpg?v=9' },
-  tower: { cover: '/temple/tower-yard.jpg?v=2' },
-  dizang: { cover: '/temple/dizang-yard.jpg?v=10', inside: '/temple/dizang.jpg?v=9' },
-  wealth: { cover: '/temple/wealth-yard.jpg?v=17', inside: '/temple/wealth.jpg?v=11' },
+  maitreya: { cover: '/temple/maitreya-yard.jpg?v=18', inside: '/temple/maitreya.jpg?v=11' },
+  mahavira: { cover: '/temple/mahavira-yard.jpg?v=13', inside: '/temple/mahavira.jpg?v=11' },
+  guanyin: { cover: '/temple/guanyin-yard.jpg?v=14', inside: '/temple/guanyin.jpg?v=11' },
+  wenshu: { cover: '/temple/wenshu-yard.jpg?v=9', inside: '/temple/wenshu.jpg?v=11' },
+  wenchang: { cover: '/temple/wenchang-yard.jpg?v=9', inside: '/temple/wenchang.jpg?v=11' },
+  yaoshi: { cover: '/temple/yaoshi-yard.jpg?v=14', inside: '/temple/yaoshi.jpg?v=11' },
+  tower: { cover: '/temple/tower-yard.jpg?v=3' },
+  dizang: { cover: '/temple/dizang-yard.jpg?v=10', inside: '/temple/dizang.jpg?v=11' },
+  wealth: { cover: '/temple/wealth-yard.jpg?v=22', inside: '/temple/wealth.jpg?v=13' },
   pool: { cover: '/temple/pool.jpg?v=2' },
 };
 
@@ -112,7 +114,11 @@ function WalkHit({
 }) {
   return (
     <button className={`walk-hit walk-${dir}`} type="button" onClick={onClick} aria-label={label}>
-      <span className="tip">{label}</span>
+      <span className="way-sign">
+        {dir === 'ahead' ? null : <i aria-hidden="true">←</i>}
+        <b>{label}</b>
+        {dir === 'ahead' ? <i aria-hidden="true">→</i> : null}
+      </span>
     </button>
   );
 }
@@ -197,11 +203,14 @@ function YardCenser({ burn, onOpen }: { burn: 'none' | 'lit' | 'spent'; onOpen: 
   return (
     <button className="yard-censer-wrap" type="button" onClick={onOpen} aria-label="焚香祈福">
       <img className="yard-censer" src="/temple/censer.png?v=11" alt="" />
+      {burn === 'none' ? (
+        <img className="burn-sticks is-idle" src="/temple/incense-sticks.png?v=3" alt="" />
+      ) : null}
       {burn === 'lit' ? (
-        <img className="burn-sticks" src="/temple/incense-lit.png?v=2" alt="" />
+        <img className="burn-sticks" src="/temple/incense-lit.png?v=3" alt="" />
       ) : null}
       {burn === 'spent' ? (
-        <img className="burn-sticks is-spent" src="/temple/incense-sticks.png?v=2" alt="" />
+        <img className="burn-sticks is-spent" src="/temple/incense-sticks.png?v=3" alt="" />
       ) : null}
       <span className="tip">焚香祈福</span>
     </button>
@@ -212,13 +221,16 @@ export function TempleView({
   profile,
   onLogin,
   onAccount,
+  onCheckin,
 }: {
   profile: Profile | null;
   onLogin: () => void;
   onAccount: () => void;
+  onCheckin: () => void;
 }) {
   const { session, offline, exchangeTemple, consumeTemple } = useAuth();
-  const [place, setPlace] = useState<HallId | 'path'>('path');
+  const [place, setPlace] = useState<Place>('path');
+  const [mapFrom, setMapFrom] = useState<Place>('path');
   const [book, setBook] = useState<Book>(() => loadBook());
   const visitor = visitorFromProfile(profile);
   const callName = profile?.name?.trim() || session?.user?.username || '香客';
@@ -327,7 +339,7 @@ export function TempleView({
       return;
     }
     const next = nextHall(id);
-    if (next) setPlace(next);
+    if (next) setPlace(roadPlace(id, next));
     else leave();
   }
 
@@ -337,7 +349,18 @@ export function TempleView({
       setDoorNote('先到左边石盆净手。');
       return;
     }
-    walkOn('gate');
+    setPlace(roadPlace('gate', 'office'));
+  }
+
+  function openMap() {
+    setMapFrom(place === 'map' ? mapFrom : place);
+    setYardRite(null);
+    setPanel(null);
+    setPlace('map');
+  }
+
+  function closeMap() {
+    setPlace(mapFrom === 'map' ? 'path' : mapFrom);
   }
 
   function goHall(id: HallId) {
@@ -348,19 +371,29 @@ export function TempleView({
     setYardRite(null);
     setPanel(null);
     setKneelSeat(null);
-    setPlace(id === 'gate' ? 'path' : id);
+    if (id !== 'gate' && !washed) {
+      setPlace('path');
+      setDoorNote('先到左边石盆净手。');
+      return;
+    }
+    if (id === 'gate') {
+      setPlace('path');
+      return;
+    }
+    const road = approachRoad(id);
+    setPlace(road ? roadPlace(road.from, road.to) : 'path');
   }
 
   function walkBack(id: HallId) {
     const prev = prevHall(id);
-    if (!prev || prev === 'gate') {
+    setEntered(false);
+    setYardRite(null);
+    setPanel(null);
+    if (!prev) {
       setPlace('path');
-      setEntered(false);
-      setYardRite(null);
-      setPanel(null);
       return;
     }
-    goHall(prev);
+    setPlace(roadPlace(prev, id));
   }
 
   const spentHalls = Object.keys(burns).filter((id) => burnState(burns[id], now) === 'spent' && !noticed.includes(id));
@@ -368,11 +401,11 @@ export function TempleView({
   if (place === 'path') {
     return (
       <section className="temple is-stage">
-        <StageFill src="/temple/gate.jpg?v=10" />
+        <StageFill src="/temple/gate.jpg?v=12" />
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(id))} />
         {visitor ? <VisitorBar visitor={visitor} callName={callName} /> : <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
         <figure className="scene scene-gate">
-          <img className="facade" src="/temple/gate.jpg?v=10" alt="棲雲寺" />
+          <img className="facade" src="/temple/gate.jpg?v=12" alt="棲雲寺" />
           {washing && visitor ? <VisitorWash visitor={visitor} /> : null}
           <Plaque text="棲雲寺" />
           <span className="couplet right tone-red" tabIndex={0}>
@@ -393,7 +426,8 @@ export function TempleView({
             <span>入寺须知</span>
           </button>
           <WalkHit dir="leave" label="出寺" onClick={leave} />
-          <WaysHit onClick={() => setPanel('ways')} />
+          <WalkHit dir="ahead" label="往客堂" onClick={enterFromGate} />
+          <WaysHit onClick={openMap} />
           <p className="scene-caption">
             {doorNote || (
               <>
@@ -408,17 +442,63 @@ export function TempleView({
               <Library />
             </ScenePanel>
           ) : null}
-          {panel === 'ways' ? (
-            <ScenePanel title="寺中各处" onClose={() => setPanel(null)}>
-              <OfficeWays onGo={goHall} />
-            </ScenePanel>
-          ) : null}
         </figure>
       </section>
     );
   }
 
-  const hall = hallOf(place);
+  if (place === 'map') {
+    return (
+      <Panorama
+        current={mapFrom}
+        visitor={visitor}
+        callName={callName}
+        loggedIn={Boolean(session?.user)}
+        onFill={session?.user ? onAccount : onLogin}
+        onPick={goHall}
+        onBack={closeMap}
+      />
+    );
+  }
+
+  const road = parseRoad(place);
+  if (road) {
+    const scene = roadScene(road.from, road.to);
+    const ahead = hallLabel(road.to);
+    const behind = hallLabel(road.from);
+    return (
+      <section className="temple is-stage">
+        <StageFill src={scene.src} />
+        <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(id))} />
+        {visitor ? <VisitorBar visitor={visitor} callName={callName} /> : <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
+        <figure className="scene scene-road">
+          <img className="facade" src={scene.src} alt={`${behind}通往${ahead}的山路`} />
+          <div className="road-board road-board-back">
+            <small>后面</small>
+            <strong>{behind}</strong>
+          </div>
+          <div className="road-board road-board-ahead">
+            <small>前面</small>
+            <strong>{ahead}</strong>
+          </div>
+          <WalkHit
+            dir="back"
+            label={behind}
+            onClick={() => setPlace(road.from === 'gate' ? 'path' : road.from)}
+          />
+          <WalkHit
+            dir="ahead"
+            label={`往${ahead}`}
+            onClick={() => setPlace(road.to)}
+          />
+          <WaysHit onClick={openMap} />
+          <p className="scene-caption">山路两侧有小佛像、佛龛和花木。前面是{ahead}，后面是{behind}。</p>
+        </figure>
+      </section>
+    );
+  }
+
+  const hall = hallOf(place as HallId);
   const scene = SCENES[hall.id];
   const showInside = Boolean(scene?.inside && entered);
   const picture = showInside ? scene?.inside : scene?.cover;
@@ -453,7 +533,7 @@ export function TempleView({
           onNeedShop={() => { setYardRite(null); setPlace('office'); setEntered(true); }}
           onUse={useGoods}
           onLeave={() => setYardRite(null)}
-          onWays={() => { setYardRite(null); setPanel('ways'); }}
+          onWays={() => { setYardRite(null); openMap(); }}
           onDone={(incense, wish) => {
             const nextOffered = offered.includes(hall.id) ? offered : [...offered, hall.id];
             sessionStorage.setItem('luckystar.offered', JSON.stringify(nextOffered));
@@ -490,7 +570,7 @@ export function TempleView({
           onNeedShop={() => { setYardRite(null); setPlace('office'); setEntered(true); }}
           onUse={useGoods}
           onLeave={() => setYardRite(null)}
-          onWays={() => { setYardRite(null); setPanel('ways'); }}
+          onWays={() => { setYardRite(null); openMap(); }}
           onDone={(wish) => {
             write({
               ...book,
@@ -559,11 +639,11 @@ export function TempleView({
             {!showInside && hall.paper ? (
               <>
                 <button className="burner burner-left" type="button" onClick={() => setYardRite('paper')} aria-label="烧纸祈福">
-                  <img src="/temple/burner.png?v=2" alt="" />
+                  <img src="/temple/burner.png?v=3" alt="" />
                   <span className="tip">化宝炉</span>
                 </button>
                 <button className="burner burner-right" type="button" onClick={() => setYardRite('paper')} aria-label="烧纸祈福">
-                  <img src="/temple/burner.png?v=2" alt="" />
+                  <img src="/temple/burner.png?v=3" alt="" />
                   <span className="tip">化宝炉</span>
                 </button>
               </>
@@ -608,13 +688,13 @@ export function TempleView({
                 />
               </>
             )}
-            <WaysHit onClick={() => setPanel('ways')} />
+            <WaysHit onClick={openMap} />
             {hall.id === 'office' && showInside ? (
               <>
                 <button className="counter-hit" type="button" onClick={() => setPanel('shop')} aria-label="到柜前兑换">
                   <span className="tip">兑换供养</span>
                 </button>
-                <button className="corridor-hit" type="button" onClick={() => setPanel('ways')} aria-label="堂后通道">
+                <button className="corridor-hit" type="button" onClick={openMap} aria-label="堂后通道">
                   <span className="tip">去各殿</span>
                 </button>
               </>
@@ -680,15 +760,10 @@ export function TempleView({
             ) : null}
             {panel === 'shop' && hall.id === 'office' ? (
               <ScenePanel title="客堂兑换" onClose={() => setPanel(null)}>
-                <Office bag={bag} busy={busy} loggedIn={Boolean(session?.user)} offline={offline} onBuy={buy} onLogin={onLogin} onAccount={onAccount} book={book} onEnshrine={(id) => {
+                <Office bag={bag} busy={busy} loggedIn={Boolean(session?.user)} offline={offline} onBuy={buy} onLogin={onLogin} onCheckin={onCheckin} book={book} onEnshrine={(id) => {
                   const next = { ...book, figures: book.figures.includes(id) ? book.figures : [...book.figures, id] };
                   write(next);
                 }} onUse={useGoods} />
-              </ScenePanel>
-            ) : null}
-            {panel === 'ways' ? (
-              <ScenePanel title={hall.id === 'office' ? '堂后通道' : '寺中各处'} onClose={() => setPanel(null)}>
-                <OfficeWays onGo={goHall} />
               </ScenePanel>
             ) : null}
             {panel === 'wish' && hall.id === 'pool' ? (
@@ -750,37 +825,6 @@ export function TempleView({
   );
 }
 
-const OFFICE_WAYS: { id: HallId; label: string }[] = [
-  { id: 'gate', label: '山门' },
-  { id: 'office', label: '客堂' },
-  { id: 'maitreya', label: '天王殿' },
-  { id: 'mahavira', label: '大雄宝殿' },
-  { id: 'guanyin', label: '观音阁' },
-  { id: 'wenshu', label: '文殊阁' },
-  { id: 'wenchang', label: '文昌阁' },
-  { id: 'yaoshi', label: '药师殿' },
-  { id: 'tower', label: '延寿塔' },
-  { id: 'dizang', label: '地藏殿' },
-  { id: 'wealth', label: '财神庙' },
-  { id: 'pool', label: '许愿池' },
-  { id: 'library', label: '藏经阁' },
-];
-
-function OfficeWays({ onGo }: { onGo: (id: HallId) => void }) {
-  return (
-    <div className="office-ways">
-      <p className="hint">点要去的那一块木牌，可以离开此处去别的殿。</p>
-      <div className="way-board">
-        {OFFICE_WAYS.map((item) => (
-          <button key={item.id} type="button" onClick={() => onGo(item.id)}>
-            {item.label}
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 function Office({
   bag,
   busy,
@@ -788,7 +832,7 @@ function Office({
   offline,
   onBuy,
   onLogin,
-  onAccount,
+  onCheckin,
   book,
   onEnshrine,
   onUse,
@@ -799,7 +843,7 @@ function Office({
   offline: boolean;
   onBuy: (id: string) => void;
   onLogin: () => void;
-  onAccount: () => void;
+  onCheckin: () => void;
   book: Book;
   onEnshrine: (id: string) => void;
   onUse: (id: string) => Promise<void>;
@@ -816,7 +860,7 @@ function Office({
           </li>
         ))}
       </ul>
-      <button className="ghost" type="button" onClick={onAccount}>去签到</button>
+      <button className="ghost" type="button" onClick={onCheckin}>去签到</button>
       <h2>我的佛龛</h2>
       <p className="hint">小佛像请入佛龛后只在这里看见。文昌和财神不做成佛像。</p>
       <div className="actions">

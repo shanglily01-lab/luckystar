@@ -48,7 +48,7 @@ export function TarotView() {
                   <em>{slot.lead}</em>
                 </>
               ) : (
-                <p className="back">幸运星</p>
+                <p className="back">栖云寺</p>
               )}
             </article>
           );
