@@ -43,7 +43,7 @@ export function VisitorBar({
   );
 }
 
-export function VisitorWash({ visitor }: { visitor: VisitorLook }) {
+export function VisitorWash() {
   return (
     <div className="wash-play" aria-hidden="true">
       <span className="wash-basin-water">

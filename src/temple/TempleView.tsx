@@ -406,7 +406,7 @@ export function TempleView({
         {visitor ? <VisitorBar visitor={visitor} callName={callName} /> : <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
         <figure className="scene scene-gate">
           <img className="facade" src="/temple/gate.jpg?v=12" alt="棲雲寺" />
-          {washing && visitor ? <VisitorWash visitor={visitor} /> : null}
+          {washing && visitor ? <VisitorWash /> : null}
           <Plaque text="棲雲寺" />
           <span className="couplet right tone-red" tabIndex={0}>
             {[...COUPLETS.gate!.upper].map((ch, index) => <i key={index}>{ch}</i>)}
@@ -608,7 +608,7 @@ export function TempleView({
         {scene ? (
           <figure className={`scene scene-${hall.id}${showInside ? ' is-inside' : ''}`}>
             <img className={showInside ? 'inside' : 'facade'} src={picture || ''} alt={hall.name} />
-            {washing && visitor && hall.id === 'gate' ? <VisitorWash visitor={visitor} /> : null}
+            {washing && visitor && hall.id === 'gate' ? <VisitorWash /> : null}
             {(!showInside || hall.id === 'office') && PLAQUES[hall.id] ? (
               <Plaque text={PLAQUES[hall.id]!} />
             ) : null}
