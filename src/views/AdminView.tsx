@@ -1,0 +1,464 @@
+import { useEffect, useState, type FormEvent } from 'react';
+
+type AdminInfo = { username: string };
+
+type Overview = {
+  day: string;
+  visits: number;
+  uniqueIps: number;
+  bytesIn: number;
+  bytesOut: number;
+  hits: number;
+  checkins: number;
+  exchanges: number;
+  exchangeCoins: number;
+  regions: { region: string; count: number }[];
+};
+
+type VisitReport = {
+  day: string;
+  rows: {
+    ip: string;
+    region: string;
+    visits: number;
+    bytesIn: number;
+    bytesOut: number;
+    firstAt: string;
+    lastAt: string;
+    users: string[];
+    paths: string[];
+  }[];
+  recent: {
+    at: string;
+    ip: string;
+    region: string;
+    path: string;
+    username: string;
+    bytesIn: number;
+    bytesOut: number;
+  }[];
+};
+
+type CheckinReport = {
+  day: string;
+  rows: { userId: string; username: string; at: string; coins: number }[];
+  users: {
+    userId: string;
+    username: string;
+    checkedOnDay: boolean;
+    total: number;
+    lastAt: string;
+    lastDay: string;
+  }[];
+};
+
+type ExchangeReport = {
+  day: string;
+  rows: { userId: string; username: string; goodsName: string; coins: number; at: string }[];
+  users: {
+    userId: string;
+    username: string;
+    dayCount: number;
+    dayCoins: number;
+    totalCount: number;
+    bag: { id: string; name: string; count: number }[];
+  }[];
+};
+
+type Tab = 'overview' | 'visits' | 'checkins' | 'exchanges';
+
+async function request<T>(path: string, body?: unknown): Promise<T> {
+  const response = await fetch(path, {
+    method: body ? 'POST' : 'GET',
+    credentials: 'include',
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : '请求失败');
+  return data as T;
+}
+
+function todayKey() {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date());
+}
+
+function formatTime(value: string) {
+  if (!value) return '—';
+  return new Intl.DateTimeFormat('zh-CN', {
+    timeZone: 'Asia/Shanghai',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  }).format(new Date(value));
+}
+
+function formatBytes(bytes: number) {
+  const value = Math.max(0, Number(bytes) || 0);
+  if (value < 1024) return `${value} B`;
+  if (value < 1024 * 1024) return `${(value / 1024).toFixed(1)} KB`;
+  return `${(value / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export function AdminView() {
+  const [admin, setAdmin] = useState<AdminInfo | null>(null);
+  const [ready, setReady] = useState(false);
+  const [username, setUsername] = useState('admin');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [day, setDay] = useState(todayKey);
+  const [tab, setTab] = useState<Tab>('overview');
+  const [overview, setOverview] = useState<Overview | null>(null);
+  const [visits, setVisits] = useState<VisitReport | null>(null);
+  const [checkins, setCheckins] = useState<CheckinReport | null>(null);
+  const [exchanges, setExchanges] = useState<ExchangeReport | null>(null);
+
+  async function loadReports(nextDay = day) {
+    const query = `?day=${encodeURIComponent(nextDay)}`;
+    const [nextOverview, nextVisits, nextCheckins, nextExchanges] = await Promise.all([
+      request<Overview>(`/api/admin/overview${query}`),
+      request<VisitReport>(`/api/admin/visits${query}`),
+      request<CheckinReport>(`/api/admin/checkins${query}`),
+      request<ExchangeReport>(`/api/admin/exchanges${query}`),
+    ]);
+    setOverview(nextOverview);
+    setVisits(nextVisits);
+    setCheckins(nextCheckins);
+    setExchanges(nextExchanges);
+  }
+
+  useEffect(() => {
+    request<{ admin: AdminInfo | null }>('/api/admin/me')
+      .then(async (data) => {
+        setAdmin(data.admin);
+        if (data.admin) await loadReports();
+      })
+      .catch(() => setAdmin(null))
+      .finally(() => setReady(true));
+  }, []);
+
+  async function login(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const data = await request<{ admin: AdminInfo }>('/api/admin/login', { username, password });
+      setAdmin(data.admin);
+      setPassword('');
+      await loadReports();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '登录失败');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function logout() {
+    await request('/api/admin/logout', {});
+    setAdmin(null);
+    setOverview(null);
+  }
+
+  async function changeDay(nextDay: string) {
+    setDay(nextDay);
+    setBusy(true);
+    setError('');
+    try {
+      await loadReports(nextDay);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '报表没有取到');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!ready) {
+    return (
+      <section className="sheet admin-sheet">
+        <p className="hint">正在打开后台…</p>
+      </section>
+    );
+  }
+
+  if (!admin) {
+    return (
+      <section className="sheet admin-sheet narrow">
+        <p className="eyebrow">栖云寺</p>
+        <h1>后台管理</h1>
+        <p className="lead">查看到访 IP、所属区域、访问流量、用户签到和道具兑换。</p>
+        <form className="form" onSubmit={login}>
+          <label>
+            管理员账号
+            <input value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" />
+          </label>
+          <label>
+            密码
+            <input
+              type="password"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete="current-password"
+            />
+          </label>
+          {error ? <p className="error">{error}</p> : null}
+          <button className="primary" type="submit" disabled={busy}>
+            {busy ? '正在登录…' : '登录后台'}
+          </button>
+        </form>
+        <p className="hint">
+          <a href="/">返回栖云寺</a>
+        </p>
+      </section>
+    );
+  }
+
+  return (
+    <section className="sheet admin-sheet">
+      <div className="view-head">
+        <div>
+          <p className="eyebrow">栖云寺后台</p>
+          <h1>到访与香客</h1>
+          <p className="lead">查看当天的到访、流量、签到和兑换。</p>
+        </div>
+        <div className="admin-tools">
+          <label>
+            日期
+            <input type="date" value={day} onChange={(event) => changeDay(event.target.value)} />
+          </label>
+          <button className="ghost" type="button" onClick={() => changeDay(day)} disabled={busy}>
+            刷新
+          </button>
+          <button className="ghost" type="button" onClick={logout}>
+            退出
+          </button>
+        </div>
+      </div>
+
+      <div className="admin-tabs">
+        {(
+          [
+            ['overview', '总览'],
+            ['visits', '到访'],
+            ['checkins', '签到'],
+            ['exchanges', '兑换'],
+          ] as const
+        ).map(([id, label]) => (
+          <button key={id} type="button" className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+            {label}
+          </button>
+        ))}
+      </div>
+      {error ? <p className="error">{error}</p> : null}
+
+      {tab === 'overview' && overview ? (
+        <>
+          <div className="admin-cards">
+            <article>
+              <small>到访次数</small>
+              <b>{overview.visits}</b>
+            </article>
+            <article>
+              <small>独立 IP</small>
+              <b>{overview.uniqueIps}</b>
+            </article>
+            <article>
+              <small>访问流量</small>
+              <b>{formatBytes(overview.bytesIn + overview.bytesOut)}</b>
+            </article>
+            <article>
+              <small>签到人数</small>
+              <b>{overview.checkins}</b>
+            </article>
+            <article>
+              <small>兑换次数</small>
+              <b>{overview.exchanges}</b>
+            </article>
+            <article>
+              <small>兑换金币</small>
+              <b>{overview.exchangeCoins}</b>
+            </article>
+          </div>
+          <h2>区域分布</h2>
+          {overview.regions.length ? (
+            <ul className="ledger">
+              {overview.regions.map((item) => (
+                <li key={item.region}>
+                  <span>{item.region}</span>
+                  <b>{item.count}</b>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="hint">这一天还没有到访记录。</p>
+          )}
+        </>
+      ) : null}
+
+      {tab === 'visits' && visits ? (
+        <>
+          <h2>按 IP 汇总</h2>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>IP</th>
+                  <th>所属区域</th>
+                  <th>次数</th>
+                  <th>流量</th>
+                  <th>香客</th>
+                  <th>最近到访</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visits.rows.map((row) => (
+                  <tr key={row.ip}>
+                    <td>{row.ip}</td>
+                    <td>{row.region}</td>
+                    <td>{row.visits}</td>
+                    <td>{formatBytes(row.bytesIn + row.bytesOut)}</td>
+                    <td>{row.users.join('、') || '未登录'}</td>
+                    <td>{formatTime(row.lastAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!visits.rows.length ? <p className="hint">这一天还没有到访记录。</p> : null}
+          <h2>最近到访</h2>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>时间</th>
+                  <th>IP</th>
+                  <th>区域</th>
+                  <th>页面</th>
+                  <th>香客</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visits.recent.map((row) => (
+                  <tr key={row.at + row.ip + row.path}>
+                    <td>{formatTime(row.at)}</td>
+                    <td>{row.ip}</td>
+                    <td>{row.region}</td>
+                    <td>{row.path}</td>
+                    <td>{row.username || '未登录'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : null}
+
+      {tab === 'checkins' && checkins ? (
+        <>
+          <h2>当日签到</h2>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>用户</th>
+                  <th>时间</th>
+                  <th>金币</th>
+                </tr>
+              </thead>
+              <tbody>
+                {checkins.rows.map((row) => (
+                  <tr key={row.userId + row.at}>
+                    <td>{row.username}</td>
+                    <td>{formatTime(row.at)}</td>
+                    <td>+{row.coins}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!checkins.rows.length ? <p className="hint">这一天还没有人签到。</p> : null}
+          <h2>每个用户的签到</h2>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>用户</th>
+                  <th>当日</th>
+                  <th>累计</th>
+                  <th>最近签到</th>
+                </tr>
+              </thead>
+              <tbody>
+                {checkins.users.map((row) => (
+                  <tr key={row.userId}>
+                    <td>{row.username}</td>
+                    <td>{row.checkedOnDay ? '已签到' : '未签到'}</td>
+                    <td>{row.total}</td>
+                    <td>{row.lastDay || '—'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : null}
+
+      {tab === 'exchanges' && exchanges ? (
+        <>
+          <h2>当日兑换</h2>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>用户</th>
+                  <th>道具</th>
+                  <th>金币</th>
+                  <th>时间</th>
+                </tr>
+              </thead>
+              <tbody>
+                {exchanges.rows.map((row) => (
+                  <tr key={row.userId + row.at + row.goodsName}>
+                    <td>{row.username}</td>
+                    <td>{row.goodsName}</td>
+                    <td>{row.coins}</td>
+                    <td>{formatTime(row.at)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {!exchanges.rows.length ? <p className="hint">这一天还没有兑换。</p> : null}
+          <h2>每个用户的兑换</h2>
+          <div className="admin-table-wrap">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>用户</th>
+                  <th>当日次数</th>
+                  <th>当日金币</th>
+                  <th>累计次数</th>
+                  <th>当前背包</th>
+                </tr>
+              </thead>
+              <tbody>
+                {exchanges.users.map((row) => (
+                  <tr key={row.userId}>
+                    <td>{row.username}</td>
+                    <td>{row.dayCount}</td>
+                    <td>{row.dayCoins}</td>
+                    <td>{row.totalCount}</td>
+                    <td>{row.bag.length ? row.bag.map((item) => `${item.name}×${item.count}`).join('、') : '空'}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      ) : null}
+    </section>
+  );
+}

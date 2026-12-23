@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../auth';
 import type { Profile } from '../types';
 import { ARTICLES, DEAD_RELATIONS, HOPES, RELATIONS, WISH_KINDS, hallOf, lunarMark, nextHall, prevHall, type HallId } from './catalog';
@@ -131,6 +131,40 @@ function WaysHit({ onClick }: { onClick: () => void }) {
   );
 }
 
+function ScenePan({ watch, children }: { watch: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const syncCaption = () => {
+      const scene = el.firstElementChild;
+      if (!(scene instanceof HTMLElement)) return;
+      const shift = el.scrollLeft + el.clientWidth / 2 - scene.clientWidth / 2;
+      el.style.setProperty('--caption-shift', `${shift}px`);
+    };
+    const center = () => {
+      if (el.scrollWidth > el.clientWidth + 1) {
+        el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+      }
+      syncCaption();
+    };
+    center();
+    const frame = window.requestAnimationFrame(center);
+    const observer = new ResizeObserver(center);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    el.addEventListener('scroll', syncCaption, { passive: true });
+    window.addEventListener('resize', center);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      el.removeEventListener('scroll', syncCaption);
+      window.removeEventListener('resize', center);
+    };
+  }, [watch]);
+  return <div className="scene-pan" ref={ref}>{children}</div>;
+}
+
 function SceneDock({
   actions,
 }: {
@@ -244,15 +278,17 @@ export function TempleView({
   onLogin,
   onAccount,
   onCheckin,
+  homeKey = 0,
 }: {
   profile: Profile | null;
   onLogin: () => void;
   onAccount: () => void;
   onCheckin: () => void;
+  homeKey?: number;
 }) {
   const { session, offline, exchangeTemple, consumeTemple } = useAuth();
-  const [place, setPlace] = useState<Place>('path');
-  const [mapFrom, setMapFrom] = useState<Place>('path');
+  const [place, setPlace] = useState<Place>('map');
+  const [mapFrom, setMapFrom] = useState<Place>('map');
   const [book, setBook] = useState<Book>(() => loadBook());
   const visitor = visitorFromProfile(profile);
   const callName = profile?.name?.trim() || session?.user?.username || '香客';
@@ -281,6 +317,12 @@ export function TempleView({
     setPanel(null);
     setKneelSeat(null);
   }, [place]);
+
+  useEffect(() => {
+    if (!homeKey) return;
+    setMapFrom('map');
+    setPlace('map');
+  }, [homeKey]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -319,7 +361,8 @@ export function TempleView({
     setBowed([]);
     setBurns({});
     setNoticed([]);
-    setPlace('path');
+    setPlace('map');
+    setMapFrom('map');
   }
 
   function count(id: string) {
@@ -382,7 +425,7 @@ export function TempleView({
   }
 
   function closeMap() {
-    setPlace(mapFrom === 'map' ? 'path' : mapFrom);
+    setPlace(mapFrom === 'map' ? 'map' : mapFrom);
   }
 
   function goHall(id: HallId) {
@@ -426,6 +469,7 @@ export function TempleView({
         <StageFill src="/temple/gate.jpg?v=12" />
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(id))} />
         {visitor ? <VisitorBar visitor={visitor} callName={callName} /> : <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
+        <ScenePan watch="gate">
         <figure className="scene scene-gate">
           <img className="facade" src="/temple/gate.jpg?v=12" alt="棲雲寺" />
           {washing && visitor ? <VisitorWash /> : null}
@@ -454,7 +498,7 @@ export function TempleView({
             {doorNote || (
               <>
                 {mark ? `今日农历${mark}。` : ''}
-                {washing ? '正在净手。' : washed ? '手已洗净。从门洞进去。' : '点左边石盆净手。点右边告示看须知。'}
+                {washing ? '正在净手。' : washed ? '手已洗净。从门洞进去。' : '点左边石盆净手。点中门右边石框看须知。'}
               </>
             )}
           </p>
@@ -465,6 +509,7 @@ export function TempleView({
             </ScenePanel>
           ) : null}
         </figure>
+        </ScenePan>
         <SceneDock
           actions={[
             { label: washing ? '净手中' : washed ? '手已洗净' : '净手', onClick: wash, disabled: washing || !visitor || washed },
@@ -488,6 +533,8 @@ export function TempleView({
         onFill={session?.user ? onAccount : onLogin}
         onPick={goHall}
         onBack={closeMap}
+        onGate={() => setPlace('path')}
+        home={mapFrom === 'map'}
       />
     );
   }
@@ -502,16 +549,9 @@ export function TempleView({
         <StageFill src={scene.src} />
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(id))} />
         {visitor ? <VisitorBar visitor={visitor} callName={callName} /> : <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
+        <ScenePan watch={place}>
         <figure className="scene scene-road">
           <img className="facade" src={scene.src} alt={`${behind}通往${ahead}的山路`} />
-          <div className="road-board road-board-back">
-            <small>后面</small>
-            <strong>{behind}</strong>
-          </div>
-          <div className="road-board road-board-ahead">
-            <small>前面</small>
-            <strong>{ahead}</strong>
-          </div>
           <WalkHit
             dir="back"
             label={behind}
@@ -525,6 +565,7 @@ export function TempleView({
           <WaysHit onClick={openMap} />
           <p className="scene-caption">山路两侧有小佛像、佛龛和花木。前面是{ahead}，后面是{behind}。</p>
         </figure>
+        </ScenePan>
         <SceneDock
           actions={[
             { label: behind, onClick: () => setPlace(road.from === 'gate' ? 'path' : road.from) },
@@ -644,6 +685,7 @@ export function TempleView({
       {visitor ? <VisitorBar visitor={visitor} callName={callName} /> : <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
       <article className={scene ? 'hall scene-hall' : 'hall'}>
         {scene ? (
+          <ScenePan watch={`${hall.id}:${showInside ? 'in' : 'yard'}`}>
           <figure className={`scene scene-${hall.id}${showInside ? ' is-inside' : ''}`}>
             <img className={showInside ? 'inside' : 'facade'} src={picture || ''} alt={hall.name} />
             {washing && visitor && hall.id === 'gate' ? <VisitorWash /> : null}
@@ -857,6 +899,7 @@ export function TempleView({
             {error ? <p className="error">{error}</p> : null}
             <p className="scene-caption">{doorNote || (kneelingOpen && !kneelSeat ? '跪拜还没有礼毕。选左右坐垫。' : yardCaption)}</p>
           </figure>
+          </ScenePan>
         ) : null}
         {scene ? (
           <SceneDock

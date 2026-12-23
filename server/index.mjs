@@ -1,14 +1,25 @@
-import { createReadStream, existsSync } from 'node:fs';
+import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv, publicOrigin, sendActivation } from './mail.mjs';
 import {
   activate,
+  addTraffic,
+  adminCheckins,
+  adminExchanges,
+  adminLogin,
+  adminLogout,
+  adminOverview,
+  adminUser,
+  adminVisits,
   checkin,
   httpError,
   login,
   logout,
+  noteVisitBytes,
+  prepareAdmin,
+  recordVisit,
   register,
   resendActivation,
   sessionUser,
@@ -18,8 +29,10 @@ import {
   unlock,
   verifyCode,
 } from './store.mjs';
+import { clientIp } from './visits.mjs';
 
 loadEnv();
+prepareAdmin();
 
 const dist = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'dist');
 const host = process.env.LUCKYSTAR_HOST || '127.0.0.1';
@@ -53,8 +66,13 @@ function serveStatic(res, pathname) {
   const requested = safeFile(pathname);
   const file = requested && existsSync(requested) ? requested : join(dist, 'index.html');
   if (!existsSync(file)) return false;
-  res.writeHead(200, { 'Content-Type': TYPES[extname(file)] || 'application/octet-stream' });
+  const size = statSync(file).size;
+  res.writeHead(200, {
+    'Content-Type': TYPES[extname(file)] || 'application/octet-stream',
+    'Content-Length': size,
+  });
   createReadStream(file).pipe(res);
+  addTraffic({ bytesIn: 0, bytesOut: size }).catch(() => {});
   return true;
 }
 
@@ -96,14 +114,24 @@ function readBody(req) {
 }
 
 function send(res, status, data, cookie) {
-  const headers = { 'Content-Type': 'application/json; charset=utf-8' };
+  const body = JSON.stringify(data);
+  const bytesOut = Buffer.byteLength(body);
+  const headers = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Content-Length': bytesOut,
+  };
   if (cookie) headers['Set-Cookie'] = cookie;
   res.writeHead(status, headers);
-  res.end(JSON.stringify(data));
+  res.end(body);
+  addTraffic({ bytesIn: res.reqBytesIn || 0, bytesOut }).catch(() => {});
 }
 
 function sessionCookie(token, maxAge) {
   return `ls_session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+}
+
+function adminCookie(token, maxAge) {
+  return `ls_admin=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
 }
 
 async function deliverActivation(result) {
@@ -130,13 +158,73 @@ async function deliverActivation(result) {
 
 const server = createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://127.0.0.1');
+  const bytesIn = Number(req.headers['content-length'] || 0);
+  res.reqBytesIn = bytesIn;
   try {
     const token = readCookie(req, 'ls_session');
     const user = sessionUser(token);
+    const admin = adminUser(readCookie(req, 'ls_admin'));
 
     if (req.method === 'GET' && url.pathname === '/api/me') {
       send(res, 200, snapshot(user));
       return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/visit') {
+      const body = await readBody(req);
+      const visit = await recordVisit({
+        ip: clientIp(req),
+        path: body.path || url.searchParams.get('path') || '/',
+        user,
+        bytesIn,
+        bytesOut: 0,
+        ua: req.headers['user-agent'] || '',
+      });
+      const payload = { ok: true, region: visit.region };
+      await noteVisitBytes(visit.id, Buffer.byteLength(JSON.stringify(payload)));
+      send(res, 200, payload);
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/admin/login') {
+      const body = await readBody(req);
+      const result = await adminLogin(body);
+      send(res, 200, { admin: result.admin }, adminCookie(result.token, 12 * 3600));
+      return;
+    }
+
+    if (req.method === 'POST' && url.pathname === '/api/admin/logout') {
+      await adminLogout(readCookie(req, 'ls_admin'));
+      send(res, 200, { admin: null }, adminCookie('', 0));
+      return;
+    }
+
+    if (url.pathname.startsWith('/api/admin/')) {
+      if (!admin) {
+        send(res, 401, { error: '请先登录后台' });
+        return;
+      }
+      const day = url.searchParams.get('day') || '';
+      if (req.method === 'GET' && url.pathname === '/api/admin/me') {
+        send(res, 200, { admin });
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/admin/overview') {
+        send(res, 200, adminOverview(day));
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/admin/visits') {
+        send(res, 200, adminVisits(day));
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/admin/checkins') {
+        send(res, 200, adminCheckins(day));
+        return;
+      }
+      if (req.method === 'GET' && url.pathname === '/api/admin/exchanges') {
+        send(res, 200, adminExchanges(day));
+        return;
+      }
     }
 
     if (req.method === 'POST' && url.pathname === '/api/auth/register') {

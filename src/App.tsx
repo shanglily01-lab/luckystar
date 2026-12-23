@@ -10,6 +10,9 @@ import { loadProfile, saveProfile } from './lib/storage';
 import { syncVisitor, visitorFromProfile } from './temple/visitor';
 import type { Profile, ViewId } from './types';
 import { TempleView } from './temple/TempleView';
+import { AdminView } from './views/AdminView';
+
+let visitSent = false;
 
 export function App() {
   const { session, ready, activate } = useAuth();
@@ -18,6 +21,7 @@ export function App() {
   const previous = history.length > 1 ? history[history.length - 2] : null;
   const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
   const [flash, setFlash] = useState('');
+  const [templeHome, setTempleHome] = useState(0);
   const activating = useRef(false);
   const [inviteCode, setInviteCode] = useState(() => {
     const fromUrl = new URLSearchParams(window.location.search).get('invite')?.trim().toUpperCase() || '';
@@ -69,7 +73,12 @@ export function App() {
   }
 
   function show(next: ViewId) {
-    setHistory(next === 'temple' ? ['temple'] : ['temple', next]);
+    if (next === 'temple') {
+      setHistory(['temple']);
+      setTempleHome((n) => n + 1);
+      return;
+    }
+    setHistory((prev) => (prev[prev.length - 1] === next ? prev : [...prev, next]));
   }
 
   function openAuth(mode: 'login' | 'register' = 'login') {
@@ -94,6 +103,41 @@ export function App() {
 
   const cityName = profile ? findCity(profile.cityId).name : '';
   const loggedIn = Boolean(session?.user);
+  const isAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/');
+
+  useEffect(() => {
+    if (isAdmin || visitSent) return;
+    visitSent = true;
+    fetch('/api/visit', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ path: `${window.location.pathname}${window.location.search}` || '/' }),
+    }).catch(() => undefined);
+  }, [isAdmin]);
+
+  if (isAdmin) {
+    return (
+      <div className="app">
+        <header className="topbar">
+          <div className="frame bar">
+            <div className="bar-row">
+              <a className="brand" href="/">
+                <span className="seal">栖</span>
+                <span>
+                  <strong>栖云寺</strong>
+                  <small>后台管理</small>
+                </span>
+              </a>
+            </div>
+          </div>
+        </header>
+        <main className="frame">
+          <AdminView />
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className={view === 'temple' ? 'app is-temple' : 'app'}>
@@ -153,6 +197,7 @@ export function App() {
             onLogin={() => openAuth('login')}
             onAccount={() => open('account')}
             onCheckin={() => open('checkin')}
+            homeKey={templeHome}
           />
         ) : null}
         {view === 'auth' ? (

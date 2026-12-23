@@ -10,16 +10,16 @@ export type RoadStop = {
 
 export const ROADS: RoadStop[] = [
   { from: 'gate', to: 'office', src: '/temple/road-gate-office.jpg?v=1' },
-  { from: 'office', to: 'maitreya', src: '/temple/road-office-maitreya.jpg?v=1' },
+  { from: 'office', to: 'maitreya', src: '/temple/road-office-maitreya.jpg?v=2' },
   { from: 'maitreya', to: 'mahavira', src: '/temple/road-maitreya-mahavira.jpg?v=1' },
   { from: 'mahavira', to: 'guanyin', src: '/temple/road-mahavira-guanyin.jpg?v=1' },
   { from: 'guanyin', to: 'wenshu', src: '/temple/road-guanyin-wenshu.jpg?v=1' },
   { from: 'wenshu', to: 'wenchang', src: '/temple/road-wenshu-wenchang.jpg?v=1' },
-  { from: 'wenchang', to: 'yaoshi', src: '/temple/road-wenchang-yaoshi.jpg?v=1' },
+  { from: 'wenchang', to: 'yaoshi', src: '/temple/road-wenchang-yaoshi.jpg?v=2' },
   { from: 'yaoshi', to: 'tower', src: '/temple/road-yaoshi-tower.jpg?v=1' },
   { from: 'tower', to: 'dizang', src: '/temple/road-tower-dizang.jpg?v=1' },
-  { from: 'dizang', to: 'wealth', src: '/temple/road-dizang-wealth.jpg?v=1' },
-  { from: 'wealth', to: 'pool', src: '/temple/road-wealth-pool.jpg?v=1' },
+  { from: 'dizang', to: 'wealth', src: '/temple/road-dizang-wealth.jpg?v=2' },
+  { from: 'wealth', to: 'pool', src: '/temple/road-wealth-pool.jpg?v=2' },
   { from: 'pool', to: 'library', src: '/temple/road-pool-library.jpg?v=1' },
 ];
 

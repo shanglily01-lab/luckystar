@@ -6,6 +6,31 @@ const STILL_MAX = 15;
 const BOW_LINES = ['这一拜，把愿放在殿前。', '这一拜，愿心里静一点。', '这一拜，三拜礼毕。'];
 const KOWTOW_LINES = ['这一磕，把愿放在这里。', '这一磕，愿烦恼轻一点。', '这一磕，礼毕。'];
 
+function usePanCenter(watch: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const center = () => {
+      if (el.scrollWidth > el.clientWidth + 1) {
+        el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+      }
+    };
+    center();
+    const frame = window.requestAnimationFrame(center);
+    const observer = new ResizeObserver(center);
+    observer.observe(el);
+    if (el.firstElementChild) observer.observe(el.firstElementChild);
+    window.addEventListener('resize', center);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+      window.removeEventListener('resize', center);
+    };
+  }, [watch]);
+  return ref;
+}
+
 function VisitorPose({
   src,
   caption,
@@ -340,9 +365,11 @@ export function YardRite({
   const unlit = step === 'light';
   const bowing = step === 'bowing';
   const lowering = step === 'insert' || step === 'inserting';
+  const panRef = usePanCenter(`${hallId}:${entered}:${step}:${already}`);
 
   return (
     <div className={bowing ? 'rite-scene is-bowing' : 'rite-scene'}>
+      <div className="rite-pan" ref={panRef}>
       <div className={`${bowing ? 'rite-view is-bowing' : lowering ? 'rite-view is-lowering' : 'rite-view'} scene scene-${hallId}`}>
         <img className="rite-bg" src={cover} alt={hallName} />
         <RitePlaque text={plaque} />
@@ -370,6 +397,8 @@ export function YardRite({
             ) : null}
           </button>
         ) : null}
+      </div>
+      </div>
 
         {!entered && !already ? (
           <RiteGate
@@ -466,7 +495,6 @@ export function YardRite({
             <button className="rite-act" type="button" onClick={onLeave}>礼毕，回到院里</button>
           </div>
         ) : null}
-      </div>
     </div>
   );
 }
@@ -657,8 +685,11 @@ export function PaperRite({
     }
   }
 
+  const panRef = usePanCenter(`${hallId}:${entered}:${step}`);
+
   return (
     <div className="rite-scene">
+      <div className="rite-pan" ref={panRef}>
       <div className={`${step === 'burning' ? 'rite-view is-lowering' : 'rite-view'} scene scene-${hallId}`}>
         <img className="rite-bg" src={cover} alt={hallName} />
         <RitePlaque text={plaque} />
@@ -668,6 +699,8 @@ export function PaperRite({
           </button>
         ) : null}
         {entered && step !== 'done' ? <RiteHands src={hands} lowering={step === 'burning'} /> : null}
+      </div>
+      </div>
 
         {!entered ? (
           <RiteGate
@@ -714,7 +747,6 @@ export function PaperRite({
             <button className="rite-act" type="button" onClick={onLeave}>礼毕，回到院里</button>
           </div>
         ) : null}
-      </div>
     </div>
   );
 }

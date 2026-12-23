@@ -3,17 +3,37 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { COSTS, FEATURE_LABEL, REWARDS, TEMPLE_GOODS, todayKey } from './economy.mjs';
+import { lookupRegion, privateRegion } from './visits.mjs';
 
 const file = join(dirname(fileURLToPath(import.meta.url)), 'data', 'db.json');
+const VISIT_KEEP_DAYS = 90;
 
 function empty() {
-  return { users: [], sessions: [], ledger: [], unlocks: [], orders: [], usedActivations: [], bags: [] };
+  return {
+    users: [],
+    sessions: [],
+    ledger: [],
+    unlocks: [],
+    orders: [],
+    usedActivations: [],
+    bags: [],
+    visits: [],
+    traffic: [],
+    geoCache: {},
+    admin: null,
+    adminSessions: [],
+  };
 }
 
 function load() {
   try {
     if (!existsSync(file)) return empty();
-    return { ...empty(), ...JSON.parse(readFileSync(file, 'utf8')) };
+    const data = { ...empty(), ...JSON.parse(readFileSync(file, 'utf8')) };
+    data.visits = Array.isArray(data.visits) ? data.visits : [];
+    data.traffic = Array.isArray(data.traffic) ? data.traffic : [];
+    data.geoCache = data.geoCache && typeof data.geoCache === 'object' ? data.geoCache : {};
+    data.adminSessions = Array.isArray(data.adminSessions) ? data.adminSessions : [];
+    return data;
   } catch {
     return empty();
   }
@@ -102,7 +122,7 @@ function sameHex(left, right) {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-function addCoin(userId, delta, reason, day = todayKey()) {
+function addCoin(userId, delta, reason, day = todayKey(), extra = {}) {
   db.ledger.push({
     id: id('c'),
     userId,
@@ -110,7 +130,36 @@ function addCoin(userId, delta, reason, day = todayKey()) {
     reason,
     day,
     at: new Date().toISOString(),
+    ...extra,
   });
+}
+
+function usernameOf(userId) {
+  return db.users.find((user) => user.id === userId)?.username || '未登录';
+}
+
+function pruneOld(day) {
+  const cutoff = new Date(`${day}T00:00:00+08:00`);
+  cutoff.setTime(cutoff.getTime() - VISIT_KEEP_DAYS * 24 * 3600 * 1000);
+  const keep = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(cutoff);
+  db.visits = db.visits.filter((item) => item.day >= keep);
+  db.traffic = db.traffic.filter((item) => item.day >= keep);
+}
+
+function ensureAdmin() {
+  const username = String(process.env.LUCKYSTAR_ADMIN_USER || 'admin').trim() || 'admin';
+  const password = String(process.env.LUCKYSTAR_ADMIN_PASSWORD || 'qiyun-admin');
+  if (!db.admin || db.admin.username !== username || process.env.LUCKYSTAR_ADMIN_PASSWORD) {
+    if (!db.admin || db.admin.username !== username || !samePassword(password, db.admin)) {
+      const passwordRecord = hashPassword(password);
+      db.admin = { username, salt: passwordRecord.salt, hash: passwordRecord.hash };
+      persist();
+    }
+  }
+}
+
+export function prepareAdmin() {
+  ensureAdmin();
 }
 
 export function sessionUser(token) {
@@ -357,7 +406,11 @@ export function exchangeTemple(user, goodsId) {
     const goods = TEMPLE_GOODS.find((item) => item.id === goodsId);
     if (!goods) throw httpError(400, '没有这件供品');
     if (balanceOf(user.id) < goods.coins) throw httpError(402, '金币不够。可以签到，或邀请朋友');
-    addCoin(user.id, -goods.coins, `兑换${goods.name}`);
+    addCoin(user.id, -goods.coins, `兑换${goods.name}`, todayKey(), {
+      kind: 'exchange',
+      goodsId: goods.id,
+      goodsName: goods.name,
+    });
     const row = db.bags.find((item) => item.userId === user.id && item.goodsId === goodsId);
     if (row) row.count += 1;
     else db.bags.push({ userId: user.id, goodsId, count: 1 });
@@ -373,4 +426,255 @@ export function consumeTemple(user, goodsId) {
     row.count -= 1;
     return snapshot(user);
   });
+}
+
+function trafficRow(day) {
+  let row = db.traffic.find((item) => item.day === day);
+  if (!row) {
+    row = { day, bytesIn: 0, bytesOut: 0, hits: 0 };
+    db.traffic.push(row);
+  }
+  return row;
+}
+
+export function addTraffic({ bytesIn = 0, bytesOut = 0 } = {}) {
+  return mutate(() => {
+    const day = todayKey();
+    const row = trafficRow(day);
+    row.bytesIn += Math.max(0, Number(bytesIn) || 0);
+    row.bytesOut += Math.max(0, Number(bytesOut) || 0);
+    row.hits += 1;
+    pruneOld(day);
+  });
+}
+
+export function recordVisit({ ip, path, user, bytesIn = 0, bytesOut = 0, ua = '' }) {
+  return mutate(() => {
+    const day = todayKey();
+    const cached = db.geoCache[ip];
+    const visit = {
+      id: id('v'),
+      day,
+      at: new Date().toISOString(),
+      ip,
+      region: cached?.region || privateRegion(ip) || '查询中',
+      path: String(path || '/').slice(0, 200),
+      userId: user?.id || '',
+      username: user?.username || '',
+      bytesIn: Math.max(0, Number(bytesIn) || 0),
+      bytesOut: Math.max(0, Number(bytesOut) || 0),
+      ua: String(ua || '').slice(0, 180),
+    };
+    db.visits.push(visit);
+    pruneOld(day);
+    return visit;
+  }).then(async (visit) => {
+    if (visit.region !== '查询中') return visit;
+    const region = (await lookupRegion(visit.ip)) || '未知区域';
+    return mutate(() => {
+      db.geoCache[visit.ip] = { region, at: new Date().toISOString() };
+      for (const item of db.visits) {
+        if (item.ip === visit.ip && (item.region === '查询中' || item.region === '未知区域')) item.region = region;
+      }
+      return { ...visit, region };
+    });
+  });
+}
+
+export function noteVisitBytes(visitId, bytesOut) {
+  return mutate(() => {
+    const visit = db.visits.find((item) => item.id === visitId);
+    if (visit) visit.bytesOut = Math.max(0, Number(bytesOut) || 0);
+  });
+}
+
+function adminPublic() {
+  return { username: db.admin?.username || 'admin' };
+}
+
+export function adminUser(token) {
+  if (!token || !db.admin) return null;
+  const now = Date.now();
+  const session = db.adminSessions.find((item) => item.token === token && item.expiresAt > now);
+  return session ? adminPublic() : null;
+}
+
+export function adminLogin({ username, password }) {
+  return mutate(() => {
+    ensureAdmin();
+    const name = String(username ?? '').trim();
+    const secret = String(password ?? '');
+    if (!db.admin || name !== db.admin.username || !samePassword(secret, db.admin)) {
+      throw httpError(401, '管理员账号或密码不对');
+    }
+    const token = randomBytes(24).toString('hex');
+    db.adminSessions.push({ token, expiresAt: Date.now() + 12 * 3600 * 1000 });
+    db.adminSessions = db.adminSessions.filter((item) => item.expiresAt > Date.now()).slice(-40);
+    return { token, admin: adminPublic() };
+  });
+}
+
+export function adminLogout(token) {
+  return mutate(() => {
+    db.adminSessions = db.adminSessions.filter((item) => item.token !== token);
+  });
+}
+
+function dayOrToday(day) {
+  const value = String(day || '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : todayKey();
+}
+
+function exchangeRows() {
+  return db.ledger.filter((entry) => entry.kind === 'exchange' || String(entry.reason || '').startsWith('兑换'));
+}
+
+export function adminOverview(day) {
+  const key = dayOrToday(day);
+  const visits = db.visits.filter((item) => item.day === key);
+  const ips = new Set(visits.map((item) => item.ip));
+  const traffic = db.traffic.find((item) => item.day === key) || { bytesIn: 0, bytesOut: 0, hits: 0 };
+  const checkins = db.ledger.filter((entry) => entry.kind === 'checkin' && entry.day === key);
+  const exchanges = exchangeRows().filter((entry) => entry.day === key);
+  const regions = {};
+  for (const visit of visits) {
+    const region = visit.region || '未知区域';
+    regions[region] = (regions[region] || 0) + 1;
+  }
+  return {
+    day: key,
+    visits: visits.length,
+    uniqueIps: ips.size,
+    bytesIn: traffic.bytesIn,
+    bytesOut: traffic.bytesOut,
+    hits: traffic.hits,
+    checkins: checkins.length,
+    exchanges: exchanges.length,
+    exchangeCoins: exchanges.reduce((sum, entry) => sum + Math.abs(entry.delta || 0), 0),
+    regions: Object.entries(regions)
+      .map(([region, count]) => ({ region, count }))
+      .sort((a, b) => b.count - a.count),
+  };
+}
+
+export function adminVisits(day) {
+  const key = dayOrToday(day);
+  const visits = db.visits.filter((item) => item.day === key);
+  const grouped = new Map();
+  for (const visit of visits) {
+    const row = grouped.get(visit.ip) || {
+      ip: visit.ip,
+      region: visit.region || '未知区域',
+      visits: 0,
+      bytesIn: 0,
+      bytesOut: 0,
+      firstAt: visit.at,
+      lastAt: visit.at,
+      users: new Set(),
+      paths: new Set(),
+    };
+    row.visits += 1;
+    row.bytesIn += visit.bytesIn || 0;
+    row.bytesOut += visit.bytesOut || 0;
+    if (visit.at < row.firstAt) row.firstAt = visit.at;
+    if (visit.at > row.lastAt) row.lastAt = visit.at;
+    if (visit.region && visit.region !== '查询中') row.region = visit.region;
+    if (visit.username) row.users.add(visit.username);
+    if (visit.path) row.paths.add(visit.path);
+    grouped.set(visit.ip, row);
+  }
+  return {
+    day: key,
+    rows: [...grouped.values()]
+      .map((row) => ({
+        ip: row.ip,
+        region: row.region,
+        visits: row.visits,
+        bytesIn: row.bytesIn,
+        bytesOut: row.bytesOut,
+        firstAt: row.firstAt,
+        lastAt: row.lastAt,
+        users: [...row.users],
+        paths: [...row.paths].slice(0, 8),
+      }))
+      .sort((a, b) => b.visits - a.visits || a.ip.localeCompare(b.ip)),
+    recent: visits
+      .slice()
+      .reverse()
+      .slice(0, 80)
+      .map((visit) => ({
+        at: visit.at,
+        ip: visit.ip,
+        region: visit.region,
+        path: visit.path,
+        username: visit.username || '',
+        bytesIn: visit.bytesIn,
+        bytesOut: visit.bytesOut,
+      })),
+  };
+}
+
+export function adminCheckins(day) {
+  const key = dayOrToday(day);
+  const dayRows = db.ledger
+    .filter((entry) => entry.kind === 'checkin' && entry.day === key)
+    .map((entry) => ({
+      userId: entry.userId,
+      username: usernameOf(entry.userId),
+      at: entry.at,
+      coins: entry.delta,
+    }))
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const users = db.users
+    .filter((user) => !user.email || user.verifiedAt)
+    .map((user) => {
+      const all = db.ledger.filter((entry) => entry.userId === user.id && entry.kind === 'checkin');
+      const last = all[all.length - 1];
+      return {
+        userId: user.id,
+        username: user.username,
+        checkedOnDay: all.some((entry) => entry.day === key),
+        total: all.length,
+        lastAt: last?.at || '',
+        lastDay: last?.day || '',
+      };
+    })
+    .sort((a, b) => Number(b.checkedOnDay) - Number(a.checkedOnDay) || a.username.localeCompare(b.username, 'zh'));
+  return { day: key, rows: dayRows, users };
+}
+
+export function adminExchanges(day) {
+  const key = dayOrToday(day);
+  const rows = exchangeRows()
+    .filter((entry) => entry.day === key)
+    .map((entry) => ({
+      userId: entry.userId,
+      username: usernameOf(entry.userId),
+      goodsId: entry.goodsId || '',
+      goodsName: entry.goodsName || String(entry.reason || '').replace(/^兑换/, ''),
+      coins: Math.abs(entry.delta || 0),
+      at: entry.at,
+    }))
+    .sort((a, b) => b.at.localeCompare(a.at));
+  const users = db.users
+    .filter((user) => !user.email || user.verifiedAt)
+    .map((user) => {
+      const mine = exchangeRows().filter((entry) => entry.userId === user.id);
+      const dayMine = mine.filter((entry) => entry.day === key);
+      const bag = TEMPLE_GOODS.map((goods) => ({
+        id: goods.id,
+        name: goods.name,
+        count: db.bags.find((item) => item.userId === user.id && item.goodsId === goods.id)?.count || 0,
+      })).filter((item) => item.count > 0);
+      return {
+        userId: user.id,
+        username: user.username,
+        dayCount: dayMine.length,
+        dayCoins: dayMine.reduce((sum, entry) => sum + Math.abs(entry.delta || 0), 0),
+        totalCount: mine.length,
+        bag,
+      };
+    })
+    .sort((a, b) => b.dayCount - a.dayCount || a.username.localeCompare(b.username, 'zh'));
+  return { day: key, rows, users };
 }
