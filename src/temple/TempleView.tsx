@@ -125,8 +125,8 @@ function WalkHit({
 
 function WaysHit({ onClick }: { onClick: () => void }) {
   return (
-    <button className="ways-hit" type="button" onClick={onClick} aria-label="去各处">
-      去各处
+    <button className="ways-hit" type="button" onClick={onClick} aria-label="快速到达">
+      快速到达
     </button>
   );
 }
@@ -335,7 +335,7 @@ export function TempleView({
       sessionStorage.setItem('luckystar.washed', '1');
       setWashed(true);
       setWashing(false);
-    }, 3000);
+    }, 5200);
     return () => window.clearTimeout(timer);
   }, [washing]);
 
@@ -472,7 +472,7 @@ export function TempleView({
         <ScenePan watch="gate">
         <figure className="scene scene-gate">
           <img className="facade" src="/temple/gate.jpg?v=12" alt="棲雲寺" />
-          {washing && visitor ? <VisitorWash /> : null}
+          {washing && visitor ? <VisitorWash visitor={visitor} /> : null}
           <Plaque text="棲雲寺" />
           <span className="couplet right tone-red" tabIndex={0}>
             {[...COUPLETS.gate!.upper].map((ch, index) => <i key={index}>{ch}</i>)}
@@ -516,7 +516,7 @@ export function TempleView({
             { label: '入寺须知', onClick: () => setPanel('guide') },
             { label: '出寺', onClick: leave },
             { label: '往客堂', onClick: enterFromGate, primary: true },
-            { label: '去各处', onClick: openMap },
+            { label: '快速到达', onClick: openMap },
           ]}
         />
       </section>
@@ -550,8 +550,20 @@ export function TempleView({
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(id))} />
         {visitor ? <VisitorBar visitor={visitor} callName={callName} /> : <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
         <ScenePan watch={place}>
-        <figure className="scene scene-road">
+        <figure className={scene.src.includes('road-gate-office') ? 'scene scene-road scene-road-office' : 'scene scene-road'}>
           <img className="facade" src={scene.src} alt={`${behind}通往${ahead}的山路`} />
+          {scene.src.includes('road-gate-office') ? (
+            <>
+              <span className="couplet right tone-red" tabIndex={0}>
+                {[...'一径松风迎客履'].map((ch, index) => <i key={index}>{ch}</i>)}
+                <em className="zoom">一径松风迎客履</em>
+              </span>
+              <span className="couplet left tone-red" tabIndex={0}>
+                {[...'三门云影入堂心'].map((ch, index) => <i key={index}>{ch}</i>)}
+                <em className="zoom">三门云影入堂心</em>
+              </span>
+            </>
+          ) : null}
           <WalkHit
             dir="back"
             label={behind}
@@ -570,7 +582,7 @@ export function TempleView({
           actions={[
             { label: behind, onClick: () => setPlace(road.from === 'gate' ? 'path' : road.from) },
             { label: `往${ahead}`, onClick: () => setPlace(road.to), primary: true },
-            { label: '去各处', onClick: openMap },
+            { label: '快速到达', onClick: openMap },
           ]}
         />
       </section>
@@ -663,7 +675,7 @@ export function TempleView({
 
   const kneelingOpen = Boolean(hall.incense && showInside && offered.includes(hall.id) && !bowed.includes(hall.id));
   const yardCaption = hall.id === 'office'
-    ? (showInside ? '点柜台兑换。点堂后通道。' : '三座门都开着，都可以进客堂。')
+    ? (showInside ? '点柜台兑换。' : '三座门都开着，都可以进客堂。')
     : hall.id === 'library'
       ? (showInside ? '点书案读经。' : '点门进去读经。')
       : hall.id === 'pool'
@@ -688,7 +700,7 @@ export function TempleView({
           <ScenePan watch={`${hall.id}:${showInside ? 'in' : 'yard'}`}>
           <figure className={`scene scene-${hall.id}${showInside ? ' is-inside' : ''}`}>
             <img className={showInside ? 'inside' : 'facade'} src={picture || ''} alt={hall.name} />
-            {washing && visitor && hall.id === 'gate' ? <VisitorWash /> : null}
+            {washing && visitor && hall.id === 'gate' ? <VisitorWash visitor={visitor} /> : null}
             {(!showInside || hall.id === 'office') && PLAQUES[hall.id] ? (
               <Plaque text={PLAQUES[hall.id]!} />
             ) : null}
@@ -773,9 +785,6 @@ export function TempleView({
               <>
                 <button className="counter-hit" type="button" onClick={() => setPanel('shop')} aria-label="到柜前兑换">
                   <span className="tip">兑换供养</span>
-                </button>
-                <button className="corridor-hit" type="button" onClick={openMap} aria-label="堂后通道">
-                  <span className="tip">去各殿</span>
                 </button>
               </>
             ) : null}
@@ -921,7 +930,7 @@ export function TempleView({
               ...(hall.id === 'pool' ? [{ label: '系红绸', onClick: () => setPanel('wish') }] : []),
               ...(hall.id === 'library' && showInside ? [{ label: '读心经', onClick: () => setPanel('read') }] : []),
               ...(hall.id === 'dizang' && showInside ? [{ label: '往生牌', onClick: () => setPanel('memorial') }] : []),
-              { label: '去各处', onClick: openMap },
+              { label: '快速到达', onClick: openMap },
             ]}
           />
         ) : null}

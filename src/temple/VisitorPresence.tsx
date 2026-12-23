@@ -43,16 +43,28 @@ export function VisitorBar({
   );
 }
 
-export function VisitorWash() {
+const WASH_FROM_TOP = new Set(['man-child', 'man-young', 'woman-elder', 'woman-teen']);
+
+export function VisitorWash({ visitor }: { visitor: VisitorLook }) {
+  const fromTop = WASH_FROM_TOP.has(visitor.id);
   return (
-    <div className="wash-play" aria-hidden="true">
+    <div className={fromTop ? 'wash-play wash-from-top' : 'wash-play'} aria-hidden="true">
+      <img className="wash-close-bg" src="/temple/wash-basin.jpg?v=2" alt="" />
+      <span className="wash-close-shade" />
       <span className="wash-basin-water">
         <i className="wash-ripple r1" />
         <i className="wash-ripple r2" />
         <i className="wash-ripple r3" />
         <i className="wash-ripple r4" />
       </span>
-      <img className="wash-hands-photo" src="/temple/wash-hands-basin.png?v=3" alt="" />
+      <div className="wash-hands-stage">
+        <div className="wash-hands-orient">
+          <img className="wash-hand" src={visitor.wash} alt="" />
+          <span className="wash-wet-sheen" />
+        </div>
+      </div>
+      <span className="wash-submerge" />
+      <span className="wash-water-film" />
       <i className="wash-splash s1" />
       <i className="wash-splash s2" />
       <i className="wash-splash s3" />

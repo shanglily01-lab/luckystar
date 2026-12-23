@@ -374,8 +374,8 @@ export function YardRite({
         <img className="rite-bg" src={cover} alt={hallName} />
         <RitePlaque text={plaque} />
         {onWays ? (
-          <button className="ways-hit" type="button" onClick={onWays} aria-label="去各处">
-            去各处
+          <button className="ways-hit" type="button" onClick={onWays} aria-label="快速到达">
+            快速到达
           </button>
         ) : null}
         {showHands ? <RiteHands src={hands} lit={lit} unlit={unlit} bowing={bowing} lowering={lowering} /> : null}
@@ -694,8 +694,8 @@ export function PaperRite({
         <img className="rite-bg" src={cover} alt={hallName} />
         <RitePlaque text={plaque} />
         {onWays ? (
-          <button className="ways-hit" type="button" onClick={onWays} aria-label="去各处">
-            去各处
+          <button className="ways-hit" type="button" onClick={onWays} aria-label="快速到达">
+            快速到达
           </button>
         ) : null}
         {entered && step !== 'done' ? <RiteHands src={hands} lowering={step === 'burning'} /> : null}
