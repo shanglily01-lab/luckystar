@@ -20,7 +20,6 @@ export function Panorama({
   onPick: (id: HallId) => void;
   onBack: () => void;
 }) {
-  const points = MAP_PINS.map((pin) => `${pin.x},${pin.y}`).join(' ');
   const here = current === 'path' ? 'gate' : current.startsWith('road:') ? current.split(':')[2] : current;
 
   return (
@@ -29,9 +28,6 @@ export function Panorama({
       {visitor ? <VisitorBar visitor={visitor} callName={callName} /> : <VisitorNeedProfile loggedIn={loggedIn} onFill={onFill} />}
       <figure className="scene scene-map">
         <img className="facade" src="/temple/panorama.jpg?v=1" alt="栖云寺全景" />
-        <svg className="map-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-          <polyline points={points} />
-        </svg>
         {MAP_PINS.map((pin) => (
           <button
             key={pin.id}
@@ -39,7 +35,9 @@ export function Panorama({
             style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
             type="button"
             onClick={() => onPick(pin.id)}
+            aria-label={`${pin.step} ${pin.label}`}
           >
+            <img src={pin.thumb} alt="" />
             <i>{pin.step}</i>
             <b>{pin.label}</b>
           </button>
@@ -50,17 +48,21 @@ export function Panorama({
             <b>返回</b>
           </span>
         </button>
-        <p className="scene-caption">山上全景按游览路线标注。点一处建筑，先走到通往那里的路上。</p>
+        <p className="scene-caption">点缩略图去那一处。殿与殿之间要先走山路。</p>
       </figure>
       <ol className="map-legend">
         {MAP_PINS.map((pin) => (
           <li key={pin.id}>
             <button type="button" onClick={() => onPick(pin.id)}>
-              {pin.step} {pin.label}
+              <img src={pin.thumb} alt="" />
+              <span>{pin.step} {pin.label}</span>
             </button>
           </li>
         ))}
       </ol>
+      <div className="scene-dock">
+        <button type="button" onClick={onBack}>返回</button>
+      </div>
     </section>
   );
 }

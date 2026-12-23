@@ -131,6 +131,28 @@ function WaysHit({ onClick }: { onClick: () => void }) {
   );
 }
 
+function SceneDock({
+  actions,
+}: {
+  actions: { label: string; onClick: () => void; disabled?: boolean; primary?: boolean }[];
+}) {
+  return (
+    <div className="scene-dock">
+      {actions.map((action) => (
+        <button
+          key={action.label}
+          type="button"
+          className={action.primary ? 'is-primary' : undefined}
+          disabled={action.disabled}
+          onClick={action.onClick}
+        >
+          {action.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function DoorHit({
   side,
   label,
@@ -443,6 +465,15 @@ export function TempleView({
             </ScenePanel>
           ) : null}
         </figure>
+        <SceneDock
+          actions={[
+            { label: washing ? '净手中' : washed ? '手已洗净' : '净手', onClick: wash, disabled: washing || !visitor || washed },
+            { label: '入寺须知', onClick: () => setPanel('guide') },
+            { label: '出寺', onClick: leave },
+            { label: '往客堂', onClick: enterFromGate, primary: true },
+            { label: '去各处', onClick: openMap },
+          ]}
+        />
       </section>
     );
   }
@@ -494,6 +525,13 @@ export function TempleView({
           <WaysHit onClick={openMap} />
           <p className="scene-caption">山路两侧有小佛像、佛龛和花木。前面是{ahead}，后面是{behind}。</p>
         </figure>
+        <SceneDock
+          actions={[
+            { label: behind, onClick: () => setPlace(road.from === 'gate' ? 'path' : road.from) },
+            { label: `往${ahead}`, onClick: () => setPlace(road.to), primary: true },
+            { label: '去各处', onClick: openMap },
+          ]}
+        />
       </section>
     );
   }
@@ -819,6 +857,30 @@ export function TempleView({
             {error ? <p className="error">{error}</p> : null}
             <p className="scene-caption">{doorNote || (kneelingOpen && !kneelSeat ? '跪拜还没有礼毕。选左右坐垫。' : yardCaption)}</p>
           </figure>
+        ) : null}
+        {scene ? (
+          <SceneDock
+            actions={[
+              ...(showInside
+                ? [{ label: '回到院里', onClick: () => { setEntered(false); setPanel(null); setKneelSeat(null); setDoorNote(''); } }]
+                : [
+                    { label: backName(hall.id), onClick: () => walkBack(hall.id) },
+                    {
+                      label: aheadName(hall.id) === '出寺' ? '出寺' : `往${aheadName(hall.id)}`,
+                      onClick: () => walkOn(hall.id),
+                      primary: true,
+                    },
+                  ]),
+              ...(!showInside && hall.incense ? [{ label: '上香', onClick: () => setYardRite('incense') }] : []),
+              ...(!showInside && hall.paper ? [{ label: '烧纸', onClick: () => setYardRite('paper') }] : []),
+              ...(hall.id === 'tower' ? [{ label: '合十祈福', onClick: () => setYardRite('pray') }, { label: '延寿塔', onClick: () => setPanel('shrine') }] : []),
+              ...(hall.id === 'office' && showInside ? [{ label: '兑换供养', onClick: () => setPanel('shop') }] : []),
+              ...(hall.id === 'pool' ? [{ label: '系红绸', onClick: () => setPanel('wish') }] : []),
+              ...(hall.id === 'library' && showInside ? [{ label: '读心经', onClick: () => setPanel('read') }] : []),
+              ...(hall.id === 'dizang' && showInside ? [{ label: '往生牌', onClick: () => setPanel('memorial') }] : []),
+              { label: '去各处', onClick: openMap },
+            ]}
+          />
         ) : null}
       </article>
     </section>

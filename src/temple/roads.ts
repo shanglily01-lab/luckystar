@@ -23,20 +23,20 @@ export const ROADS: RoadStop[] = [
   { from: 'pool', to: 'library', src: '/temple/road-pool-library.jpg?v=1' },
 ];
 
-export const MAP_PINS: { id: HallId; step: number; label: string; x: number; y: number }[] = [
-  { id: 'gate', step: 1, label: '山门', x: 50, y: 80 },
-  { id: 'office', step: 2, label: '客堂', x: 17, y: 70 },
-  { id: 'maitreya', step: 3, label: '天王殿', x: 50, y: 64 },
-  { id: 'mahavira', step: 4, label: '大雄宝殿', x: 57, y: 30 },
-  { id: 'guanyin', step: 5, label: '观音阁', x: 31, y: 46 },
-  { id: 'wenshu', step: 6, label: '文殊阁', x: 73, y: 40 },
-  { id: 'wenchang', step: 7, label: '文昌阁', x: 88, y: 46 },
-  { id: 'yaoshi', step: 8, label: '药师殿', x: 27, y: 20 },
-  { id: 'tower', step: 9, label: '延寿塔', x: 37, y: 11 },
-  { id: 'dizang', step: 10, label: '地藏殿', x: 44, y: 38 },
-  { id: 'wealth', step: 11, label: '财神庙', x: 86, y: 68 },
-  { id: 'pool', step: 12, label: '许愿池', x: 72, y: 78 },
-  { id: 'library', step: 13, label: '藏经阁', x: 16, y: 38 },
+export const MAP_PINS: { id: HallId; step: number; label: string; x: number; y: number; thumb: string }[] = [
+  { id: 'gate', step: 1, label: '山门', x: 50, y: 80, thumb: '/temple/gate.jpg?v=12' },
+  { id: 'office', step: 2, label: '客堂', x: 17, y: 70, thumb: '/temple/office-yard.jpg?v=9' },
+  { id: 'maitreya', step: 3, label: '天王殿', x: 50, y: 64, thumb: '/temple/maitreya-yard.jpg?v=18' },
+  { id: 'mahavira', step: 4, label: '大雄宝殿', x: 57, y: 30, thumb: '/temple/mahavira-yard.jpg?v=13' },
+  { id: 'guanyin', step: 5, label: '观音阁', x: 31, y: 46, thumb: '/temple/guanyin-yard.jpg?v=14' },
+  { id: 'wenshu', step: 6, label: '文殊阁', x: 73, y: 40, thumb: '/temple/wenshu-yard.jpg?v=9' },
+  { id: 'wenchang', step: 7, label: '文昌阁', x: 88, y: 46, thumb: '/temple/wenchang-yard.jpg?v=9' },
+  { id: 'yaoshi', step: 8, label: '药师殿', x: 27, y: 20, thumb: '/temple/yaoshi-yard.jpg?v=14' },
+  { id: 'tower', step: 9, label: '延寿塔', x: 37, y: 11, thumb: '/temple/tower-yard.jpg?v=3' },
+  { id: 'dizang', step: 10, label: '地藏殿', x: 44, y: 38, thumb: '/temple/dizang-yard.jpg?v=10' },
+  { id: 'wealth', step: 11, label: '财神庙', x: 86, y: 68, thumb: '/temple/wealth-yard.jpg?v=22' },
+  { id: 'pool', step: 12, label: '许愿池', x: 72, y: 78, thumb: '/temple/pool.jpg?v=2' },
+  { id: 'library', step: 13, label: '藏经阁', x: 16, y: 38, thumb: '/temple/library-yard.jpg?v=10' },
 ];
 
 export function roadPlace(from: HallId, to: HallId): Place {
