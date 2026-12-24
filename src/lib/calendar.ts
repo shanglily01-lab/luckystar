@@ -39,11 +39,3 @@ export function lunarText(year: number, month: number, day: number) {
 export function solarText(year: number, month: number, day: number) {
   return `阳历${year}年${month}月${day}日`;
 }
-
-export function ageOn(year: number, month: number, day: number, now = new Date()) {
-  let age = now.getFullYear() - year;
-  const currentMonth = now.getMonth() + 1;
-  const currentDay = now.getDate();
-  if (currentMonth < month || (currentMonth === month && currentDay < day)) age -= 1;
-  return Math.max(0, age);
-}

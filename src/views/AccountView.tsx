@@ -28,8 +28,8 @@ export function AccountView({
           return (
             <section className="sheet">
               <p className="eyebrow">注册完成</p>
-              <h1>填写基础信息</h1>
-              <p className="lead">请填写姓名、出生年月日和性别。阳历、农历都可以填。保存后会生成八字，并按年龄设定头像，然后就可以入寺。</p>
+              <h1>香客登记</h1>
+              <p className="lead">请于香客簿登记姓名、生辰与性别，可选公历或农历。保存后生成八字与头像，即可入寺参礼。</p>
               {account.user.email ? <p className="hint">{account.user.username} · {account.user.email}</p> : null}
               <PrivacyNote />
               <ProfileForm
@@ -82,7 +82,7 @@ export function AccountView({
               </button>
               <button type="button" onClick={() => onOpen('bag')}>
                 <strong>背包</strong>
-                <small>{bagCount ? `现有 ${bagCount} 件供养道具` : '查看已兑换的香、供品和佛像'}</small>
+                <small>{bagCount ? `现有 ${bagCount} 件随身物品` : '查看所请香品、供具与佛像'}</small>
               </button>
               <button type="button" onClick={() => onOpen('checkin')}>
                 <strong>签到</strong>

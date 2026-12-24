@@ -1,0 +1,135 @@
+import { useEffect, useRef, useState } from 'react';
+import { useAuth, type Goods } from '../auth';
+import { imageUrl } from './images';
+import { hallOf, type HallId } from './catalog';
+import { loadBook } from './records';
+import './inventory.css';
+
+export type Trip = { hall: HallId; item: string };
+const tabs = { bag: '背包', shop: '价目表', figures: '我的佛龛', history: '使用记录' };
+const types = { all: '全部', light: '香烛灯供', offering: '花果净水', wish: '祈愿追思', figure: '小佛像' };
+function categoryOf(item: Goods) {
+  if (item.kind === 'figure') return 'figure';
+  if (['incense','sandal','candle','oil','lotus'].includes(item.id)) return 'light';
+  return item.kind === 'offer' ? 'offering' : 'wish';
+}
+const art: Record<string, number> = { candle:0, oil:1, flower:2, fruit:3, water:4, lotus:5, incense:6, sandal:6, paper:7, ribbon:8 };
+const portraits:Record<string,string> = {sakyamuni:'mahavira', maitreya:'maitreya',guanyin:'guanyin',wenshu:'wenshu',yaoshi:'yaoshi',dizang:'dizang'};
+const glyphs: Record<string,string> = { memorial:'愿', shrine:'塔' };
+export function GoodsIcon({id}: {id:string}) {
+  const pos = art[id];
+  if (id.startsWith('figure-')) return <i aria-hidden="true" className="goods-portrait" style={{backgroundImage:'url('+imageUrl('/temple/'+portraits[id.slice(7)]+'.jpg',216)+')'}}/>;
+  return pos === undefined
+    ? <i aria-hidden="true" className="goods-seal">{glyphs[id]}</i>
+    : <i aria-hidden="true" className={pos>=3 && pos<6 ? "goods-art middle-row" : "goods-art"} style={{backgroundPosition: (pos%3)*50+'% '+Math.floor(pos/3)*50+'%'}}/>;
+}
+
+export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin }: {
+  initial?: keyof typeof tabs;
+  onTravel: (trip:Trip)=>void;
+  onCheckin: ()=>void;
+  onLogin: ()=>void;
+}) {
+  const { session, offline, exchangeTemple, consumeTemple } = useAuth();
+  const [tab,setTab] = useState(initial);
+  const [category,setCategory] = useState<keyof typeof types>('all');
+  const [chosen,choose] = useState('');
+  const activeCard = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (chosen) activeCard.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [chosen]);
+  const [busy,setBusy] = useState(false);
+  const [note,setNote] = useState('');
+  if (!session) return <p>{offline ? '暂时无法获取价目表，请检查连接后重试。' : '正在读取道具…'}</p>;
+  if (!session.user && tab !== 'shop') return <button className="primary" onClick={onLogin}>登录后兑换</button>;
+  const {bag,balance,figures = [],itemUses = []} = session;
+  const old = session.user ? loadBook().figures : [];
+  const enshrined = (item:Goods) => figures.includes(item.id) || old.includes(item.name);
+  const owned = bag.filter(g=>g.count > 0);
+  const groups = tab === 'shop'
+    ? Object.keys(types).filter(key => key !== 'all' && (category === 'all' || key === category))
+        .map(key => ({ title: types[key as keyof typeof types], items: bag.filter(g => g.kind !== 'premium' && g.coins !== null && categoryOf(g) === key) }))
+    : [{ title: '', items: owned }];
+  const collection = bag.filter(g=>g.kind==='figure' && enshrined(g));
+  async function transact(item:Goods, buy:boolean) {
+    if (busy) return;
+    setBusy(true);
+    setNote('');
+    try {
+      if (buy) await exchangeTemple(item.id);
+      else await consumeTemple(item.id,'personal');
+      setNote(item.name + (buy ? '已放入背包' : '已请入个人佛龛'));
+      choose(buy ? item.id : '');
+      if (!buy) setTab('figures');
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : '操作未完成，请重试');
+    } finally {setBusy(false);}
+  }
+  function switchTab(next:keyof typeof tabs) {
+    setTab(next);
+    choose('');
+    setNote('');
+  }
+  return <div className="inventory">
+    {session.user ? <><div className="purse"><strong>{balance} 金币</strong>
+      <button disabled={busy} onClick={onCheckin}>{session.checkedInToday ? '邀友得金币' : '签到 +'+session.rewards.checkin} ›</button>
+    </div>
+    <div className="inventory-tabs">
+      {(Object.keys(tabs) as (keyof typeof tabs)[]).map(key=><button key={key} disabled={busy} aria-pressed={tab===key} onClick={()=>switchTab(key)}>{tabs[key]}</button>)}
+    </div>
+    </> : <div className="purse"><span>可直接浏览全部道具</span><button onClick={onLogin}>登录兑换</button></div>}
+    {tab==='shop' && <div className="goods-filter" role="group" aria-label="道具分类">{(Object.keys(types) as (keyof typeof types)[]).map(key =>
+      <button key={key} disabled={busy} aria-pressed={category===key} onClick={()=>{setCategory(key);choose('');setNote('')}}>{types[key]}</button>
+    )}</div>}
+    <div className="inventory-list" key={tab+category}>
+    {note && <p className="goods-notice" role="status">{note}</p>}
+    {tab==='history' ? <>
+      <p>最近 40 次使用 · 兑换扣款见签到页金币记录</p>
+      {!itemUses.length && <p>暂无使用记录。</p>}
+      {itemUses.map(use => <div key={use.id} className="goods-row">
+        <GoodsIcon id={use.goodsId}/><div>{bag.find(g=>g.id===use.goodsId)?.name}
+        <small>{use.hall==='personal' ? '我的佛龛' : hallOf(use.hall as HallId)?.name} · {new Date(use.at).toLocaleString('zh-CN')}</small></div><b>−1</b>
+      </div>)}
+    </> : tab==='figures' ? <>
+      <p>从背包请入小佛像，每种可供奉一尊。</p>
+      <div className="figure-cabinet">{collection.map(item=><div key={item.id}><GoodsIcon id={item.id}/>{item.name}</div>)}</div>
+      {!collection.length && <button onClick={()=>{switchTab('shop');setCategory('figure')}}>往客堂恭请佛像</button>}
+    </> : <>
+      <p>{tab==='shop' ? '轻触价格，确认兑换后收入背包。' : '选取所需物品，前往相应殿堂。'}</p>
+      {tab==='bag' && !owned.length && <button onClick={()=>switchTab('shop')}>暂无物品，往客堂请取 ›</button>}
+      {groups.map(({title,items})=><section key={title} className="goods-group">
+      {title && <h3>{title}<small>{items.length} 款</small></h3>}
+      {items.map(item=>{
+        const premium=item.kind==='premium';
+        const unique=item.kind==='figure';
+        const price=item.coins ?? 0;
+        const blocked=unique && (item.count>0 || enshrined(item));
+        const expanded=chosen===item.id;
+        return <div key={item.id} ref={expanded ? activeCard : null} className="goods-card">
+          <div className="goods-row">
+            <GoodsIcon id={item.id}/>
+            <div><strong>{item.name}</strong> {item.count>0 && <em>× {item.count}</em>}<small>{item.usage}</small></div>
+            {premium ? <small>暂存</small> : tab==='shop' ?
+              <button disabled={busy || blocked} aria-expanded={expanded} onClick={()=>{choose(expanded?'':item.id);setNote('')}}>
+                {price} 金币{blocked && <small>{enshrined(item) ? '已供奉' : '已拥有'}</small>}
+              </button> :
+              <button disabled={busy || unique && enshrined(item)} aria-expanded={expanded} onClick={()=>{choose(expanded?'':item.id);setNote('')}}>
+                {expanded ? '收起' : unique ? enshrined(item) ? '已供奉' : '请入' : '前往'}
+              </button>}
+          </div>
+          {expanded && <div className="goods-choices">
+            {tab==='shop' && !unique && <small className="goods-places">可用地点 · {item.places.map(h => h === 'personal' ? '我的佛龛' : hallOf(h).name).join('、')}</small>}
+            {tab==='shop' && !blocked && (!session.user ? <button onClick={onLogin}>登录后兑换</button> : price>balance ?
+              <button onClick={onCheckin}>还差 {price-balance} 金币 · 去签到或邀请</button> :
+              <button disabled={busy} onClick={()=>void transact(item,true)}>兑换 1 件 · 余 {balance-price} 金币</button>)}
+            {item.count>0 && !premium && (unique ?
+              <button disabled={busy || enshrined(item)} onClick={()=>void transact(item,false)}>请入我的佛龛</button> :
+              item.places.map(hall=>hall!=='personal' && <button disabled={busy} key={hall} onClick={()=>onTravel({item:item.id,hall})}>去{hallOf(hall).name}</button>))}
+          </div>}
+        </div>
+      })}
+      </section>)}
+    </>}
+    </div>
+  </div>
+}

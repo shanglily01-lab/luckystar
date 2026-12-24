@@ -1,0 +1,52 @@
+dialog.hall-rite {
+  width:100vw; height:100dvh; max-width:none; max-height:none; border:none; margin:0;
+  background:#170f0b; color:#ffe8bd; padding:0; overflow:hidden;
+}
+.hall-rite[open] { display:flex; flex-direction:column; }
+.hall-rite::backdrop { background:#120b07; }
+.bow-view { flex:1; min-height:0; min-width:0; position:relative; overflow:hidden; }
+.bow-view > img,.bow-view > canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.bow-view header { position:absolute; inset:0 0 auto; display:flex; align-items:center; justify-content:space-between; padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 28px max(16px,env(safe-area-inset-left)); background:linear-gradient(#100803cd,transparent); text-shadow:0 1px 3px #000; letter-spacing:.08em; }
+.bow-view header button { width:40px; height:40px; font-size:22px; border:1px solid #edc78799; border-radius:50%; color:#ffeac9; background:#29180eaa; }
+.bow-prepare,.bow-caption { flex:none; background:linear-gradient(145deg,#362417,#170f0b); text-align:center; border-top:1px solid #ab7845; overflow:auto; padding:16px 20px calc(16px + env(safe-area-inset-bottom)); }
+.bow-prepare { max-height:52dvh; }
+.bow-prepare h2 { font-size:20px; margin:0 0 8px; color:#ffdb96; letter-spacing:.2em; }
+.bow-prepare .rite-prayer { grid-template-columns:auto 1fr; align-items:center; max-width:540px; margin:auto; gap:8px; }
+.bow-prepare .rite-prayer-text { display:none; }
+.bow-prepare p { margin:0; line-height:1.6; }
+.bow-prepare .rite-prayer > p,.bow-prepare textarea { grid-column:1/-1; }
+.bow-prepare .field span { grid-area:2/1; text-align:left; }
+.bow-prepare .field { display:contents; color:#f2d29b; }
+.bow-prepare .field textarea { width:100%; font-size:16px; line-height:1.55; color:#fff1d4; background:#170d09; padding:10px; resize:vertical; }
+.bow-prepare .rite-prayer-acts { grid-area:2/2; justify-content:flex-end; }
+.bow-prepare .rite-prayer-acts button { margin:0; font-size:13px; padding:4px 10px; }
+.bow-prepare .rite-prayer-acts .hint { font-size:13px; color:#e6cfa9; }
+.bow-prepare > .rite-act { padding:10px 36px; margin:12px 0 0; }
+.bow-caption { max-height:32dvh; color:#ffce7f; font-size:15px; letter-spacing:.09em; }
+.bow-caption p { max-width:44em; margin:6px auto 0; color:#fff0d7; line-height:1.65; font-size:clamp(16px,2vw,21px); overflow-wrap:anywhere; }
+@media (orientation:landscape) {
+  .hall-rite[open][data-phase=prepare] { flex-direction:row; }
+  .bow-prepare { width:clamp(300px,32vw,470px); max-height:none; border-top:none; border-left:1px solid #986834; align-content:safe center; }
+}
+@media (max-height:500px) {
+  .bow-caption { padding:6px 12px; font-size:13px; }
+  .bow-caption p { margin:0 auto; line-height:1.35; }
+  .bow-view header { padding-block:5px; font-size:12px; }
+}
+/* Keep a moving first-person view when the browser cannot create a WebGL context. */
+.bow-fallback,.simple-bow .bow-view canvas { display:none; }
+.simple-bow { --dip:0; }
+.simple-bow .bow-view > img { transform:translateY(calc(-96% * var(--dip))); }
+.simple-bow .bow-fallback { display:block; position:absolute; inset:0; overflow:hidden; }
+.bow-fallback::before {
+  content:""; position:absolute; top:99%; left:50%; width:135vmax; height:100%;
+  transform:translate(-50%,calc(-96% * var(--dip)));
+  background:radial-gradient(circle at 50% 65%,#bb5730 0 2%,#e4ad65 2.2% 2.5%,transparent 2.7% 24%,#e4ad65 24.2% 24.5%,#881e12 24.7% 26%,#d59159 26.1% 26.4%,#571910 26.6% 34%,#432115 34.3%),
+    repeating-conic-gradient(from 0deg at 50% 65%,#962c1b,#ba5229 7deg,#962c1b 14deg);
+}
+.bow-fallback::after {
+  content:""; position:absolute; inset:0;
+  background:url(/temple/wash/prayer.webp) center bottom / auto min(105%,125vw) no-repeat;
+  transform-origin:center bottom;
+  transform:translateY(calc(39% * var(--dip))) scale(calc(1 - .22 * var(--dip)));
+}

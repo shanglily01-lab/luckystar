@@ -65,7 +65,7 @@ export function AuthView({
       setPending(await resend(email));
       setMode('register');
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '没有发出去');
+      setError(reason instanceof Error ? reason.message : '邮件发送失败');
     } finally {
       setBusy(false);
     }
@@ -80,7 +80,7 @@ export function AuthView({
       await verify({ email: pending.email, code });
       onDone();
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : '验证没有完成');
+      setError(reason instanceof Error ? reason.message : '验证未完成');
     } finally {
       setBusy(false);
     }
@@ -97,7 +97,7 @@ export function AuthView({
           </p>
         ) : (
           <p className="lead">
-            验证码还没能发到 {pending.email}。{pending.mailError || '本机还没配置发信邮箱，所以信箱里不会有这封信。'}
+            验证码未能送达 {pending.email}。{pending.mailError || '邮件服务尚未配置，请联系管理员。'}
             {pending.code ? ` 这次的验证码是 ${pending.code}。` : ''}
           </p>
         )}
@@ -130,7 +130,7 @@ export function AuthView({
                   setPending(next);
                   setCode('');
                 })
-                .catch((reason) => setError(reason instanceof Error ? reason.message : '没有发出去'))
+                .catch((reason) => setError(reason instanceof Error ? reason.message : '邮件发送失败'))
                 .finally(() => setBusy(false));
             }}
           >
@@ -203,7 +203,7 @@ export function AuthView({
           <>
             <p className="hint">
               提交后要到邮箱收取验证码。激活后请填写姓名、出生年月日和性别，系统会生成八字并设定头像。
-              {rewards ? ` 激活成功送 ${rewards.register} 金币。填写有效邀请码再加 ${rewards.invitee}，邀请人得 ${rewards.inviter}。` : ''}
+              {rewards ? ` 激活成功送 ${rewards.register} 金币。填写有效邀请码，邀请人得 ${rewards.inviter} 金币。` : ''}
             </p>
             <PrivacyNote />
             <label className="check">
@@ -213,7 +213,7 @@ export function AuthView({
           </>
         ) : (
           <>
-            <p className="hint">登录后右上角是你的头像。点头像进入香客簿，生辰八字、背包和签到分开管理。</p>
+            <p className="hint">登录后轻触右上角头像，可于香客簿查看生辰、背包及签到记录。</p>
             <PrivacyNote compact />
           </>
         )}

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { createContext, memo, useContext, useMemo } from 'react';
 import { sceneImage } from './images';
 import { lightMask } from './rooflines';
 
@@ -30,7 +30,13 @@ const lanterns: Record<string, Lamp[]> = {
   'road-wenchang-yaoshi': row(116,3,2.3,[248,262,282,310,331,349]),
 };
 
+export const NightContext = createContext(false);
+
 export function NightLights({ src }: { src: string }) {
+  return useContext(NightContext) ? <LightLayer src={src} /> : null;
+}
+
+const LightLayer = memo(function LightLayer({ src }: { src: string }) {
   const key = src.split('/').pop()!.split('.')[0];
   const maskImage = useMemo(() => lightMask(key), [key]);
   if (!maskImage) return null;
@@ -45,7 +51,7 @@ export function NightLights({ src }: { src: string }) {
       </svg>
     </span>
   );
-}
+});
 
 export function NightFilters() {
   return (

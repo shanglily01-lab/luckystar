@@ -38,6 +38,7 @@ export type Wish = {
 };
 
 export type Rite = {
+  memorialId?: string;
   id: string;
   hall: string;
   incense: string;

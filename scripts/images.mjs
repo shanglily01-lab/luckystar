@@ -16,7 +16,7 @@ export async function prepareImages() {
     if (cached?.size && cached.mtimeMs >= Math.max(version, (await stat(input)).mtimeMs)) return;
     const image = sharp(input);
     if (width) {
-      await image.resize({ width, withoutEnlargement: true }).webp({ quality: 92, smartSubsample: true }).toFile(target);
+      await image.resize({ width, withoutEnlargement: true }).webp({ quality: width >= 1280 ? 89 : 92, smartSubsample: true }).toFile(target);
     } else {
       await image.webp({ lossless: true, effort: 3 }).toFile(target);
     }
@@ -25,10 +25,13 @@ export async function prepareImages() {
   const jobs = [];
   for (const name of await readdir(root)) {
     if (name.startsWith('visitor-')) jobs.push([name, 240]);
-    else if (/^(gate|pool|.+-yard)\.jpg$/.test(name)) jobs.push([name, 216], [name, 432]);
+    else if (/^(gate|pool|mahavira|maitreya|guanyin|wenshu|yaoshi|dizang|.+-yard)\.jpg$/.test(name)) jobs.push([name, 216], [name, 432]);
+    else if (name === 'offerings.png') jobs.push([name, 540]);
     else if (name.endsWith('.png') && name !== 'wash-hands-basin.png') jobs.push([name, 0]);
-    if (name.endsWith('.jpg') && (await sharp(join(root, name)).metadata()).width === 2560) {
-      jobs.push([name, 1440]);
+    if (name.endsWith('.jpg')) {
+      const { width } = await sharp(join(root, name)).metadata();
+      if (width === 1280) jobs.push([name, 1280]);
+      if (width === 2560) jobs.push([name, 1440], [name, 1920]);
     }
   }
   for (const name of await readdir(join(root, 'poses'))) {

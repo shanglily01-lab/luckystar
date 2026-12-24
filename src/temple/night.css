@@ -67,3 +67,15 @@
 @media (max-width: 820px) and (orientation: portrait) {
   .map-legend .map-thumbnail { width: 100%; }
 }
+
+@media (max-width:820px), (orientation:landscape) and (max-height:500px) {
+  /* Keep full scene lighting and lantern detail, avoid a convolution on every thumbnail. */
+  [data-night="true"] :is(.map-pin img,.map-legend img) {
+    filter:brightness(.72) saturate(.88);
+  }
+  .is-temple .stage-fill { display:none; }
+  .is-temple .topbar { backdrop-filter:none; }
+  .scene .rising-mist { filter:blur(4px); }
+  .scene g:nth-child(even) > .rising-mist { animation:none; opacity:.55; }
+  .scene:has(.scene-panel) :is(.rising-mist,.furnace-fire,.firelight) { animation-play-state:paused; }
+}

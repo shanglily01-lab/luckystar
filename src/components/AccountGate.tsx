@@ -20,16 +20,16 @@ export function AccountGate({
   if (offline || !session) {
     return (
       <section className="sheet narrow">
-        <h1>账户服务没连上</h1>
+        <h1>账户服务暂不可用</h1>
       </section>
     );
   }
   if (!session.user) {
     return (
       <section className="sheet narrow">
-        <h1>还没有登录</h1>
+        <h1>尚未登录</h1>
         <button className="primary" type="button" onClick={onLogin}>
-          去登录或注册
+          登录或注册
         </button>
       </section>
     );

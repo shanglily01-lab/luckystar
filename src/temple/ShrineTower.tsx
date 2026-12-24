@@ -25,13 +25,12 @@ type Props = {
   hasTicket: boolean;
   onClose: () => void;
   onLogin: () => void;
-  onShop: () => void;
   onUse: (id: string) => Promise<void>;
   onSave: (book: Book) => void;
 };
 
 export function ShrineTower(props: Props) {
-  const { book, now, loggedIn, hasTicket, onClose, onShop, onLogin, onSave, onUse } = props;
+  const { book, now, loggedIn, hasTicket, onClose, onLogin, onSave, onUse } = props;
   const active = activeShrines(book, now);
   const occupied = new Map(active.map(item => [locationOf(item), item]));
   const initial = active.length ? locationOf(active[active.length - 1]) : 0;
@@ -74,7 +73,7 @@ export function ShrineTower(props: Props) {
   async function offer(data: FormData) {
     if (pending || completed || typeof picked !== 'number') return;
     if (!loggedIn) return onLogin();
-    if (!hasTicket) return onShop();
+    if (!hasTicket) return;
     const name = String(data.get('name') ?? '').trim();
     if (!selected && !name) return setMessage('请填写供奉人的姓名。');
     if (!selected && active.length >= 20) return setMessage('同时供奉的生祠牌最多为 20 位。');
@@ -159,7 +158,7 @@ export function ShrineTower(props: Props) {
                     <button key={slot} type="button" tabIndex={col === front && (zoomRow === null || row === zoomRow) ? 0 : -1}
                       className={`tower-cell ${zoomRow === row ? 'close-row' : ''} ${item ? 'lit '+deity : 'vacant'}`}
                       aria-label={address(slot) + (item ? ' 已供奉'+statues[deity] : ' 空龛')}
-                      title={address(slot) + (item ? ' · 已供奉' : ' · 可供奉')}
+                      title={address(slot) + (item ? ' · 已供奉' : ' · 预览')}
                       onClick={() => open(slot)} />
                   );
                 })}
@@ -179,18 +178,18 @@ export function ShrineTower(props: Props) {
             )}</div>
           </div>
           <button aria-label="向右转" onClick={() => setTurn(t => t+1)}>›</button>
-          <button onClick={() => setZoomRow(zoomRow === null ? 3 : null)}>{zoomRow === null ? '近看' : '全景'}</button>
+          <button onClick={() => setZoomRow(zoomRow === null ? 3 : null)}>{zoomRow === null ? '近观' : '全景'}</button>
         </div>
         {zoomRow !== null && <div className="tower-levels">
           {floors.map((v,i) => <button key={v} aria-pressed={i===zoomRow} onClick={() => setZoomRow(i)}>{v}排</button>)}
         </div>}
-        <p>左右拖动环视 · 点空龛供奉 · 本层已点亮 {count(floor)} / {perFloor}</p>
+        <p>环视诸龛 · 轻触空龛预览 · 本层已点亮 {count(floor)} / {perFloor}</p>
       </footer>
       <dialog ref={dialog} className="shrine-dialog" aria-label="佛龛供奉" onCancel={e => { e.preventDefault(); if (!pending) open(null); }}>
         <button className="tower-close" aria-label="关闭" disabled={pending} onClick={() => open(null)}>×</button>
         {picked === 'list' ? <>
           <h2>我的供奉</h2>
-          {!active.length && <p>暂无供奉。点选空龛，可供奉观音菩萨或弥勒佛。</p>}
+          {!active.length && <p>暂无供奉。点选空龛，可预览观音菩萨或弥勒佛。</p>}
           {active.map(item => (
             <button className="tower-record" key={item.id} onClick={() => open(locationOf(item))}>
               <i className={'tower-icon '+(item.deity ?? 'guanyin')} />
@@ -235,9 +234,9 @@ export function ShrineTower(props: Props) {
                 open(null);
               }}>确认撤下</button>
             </> : <>
-              <button className="tower-submit" type="submit" disabled={pending}>
-                {pending ? '正在供奉…' : !loggedIn ? '登录后供奉' : !hasTicket ? '去客堂换生祠牌' : (selected ? '续供一年' : '点亮一年')+' · 生祠牌 × 1'}
-              </button>
+              {hasTicket ? <button className="tower-submit" type="submit" disabled={pending}>
+                {pending ? '正在供奉…' : !loggedIn ? '登录后供奉' : (selected ? '续供一年' : '点亮一年')+' · 生祠牌 × 1'}
+              </button> : <p>延寿塔供奉与续供为充值专享，暂未开放。</p>}
               {selected && <button type="button" disabled={pending} onClick={() => setConfirm(true)}>撤下供奉</button>}
             </>}
           </form>

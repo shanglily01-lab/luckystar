@@ -1,6 +1,13 @@
 import { imageUrl } from './images';
 import type { Gender, Profile } from '../types';
-import { ageOn } from '../lib/calendar';
+
+function ageOn(year: number, month: number, day: number, now = new Date()) {
+  let age = now.getFullYear() - year;
+  const currentMonth = now.getMonth() + 1;
+  const currentDay = now.getDate();
+  if (currentMonth < month || (currentMonth === month && currentDay < day)) age -= 1;
+  return Math.max(0, age);
+}
 
 export type AgeBand = 'child' | 'teen' | 'young' | 'middle' | 'elder';
 export type VisitorId =

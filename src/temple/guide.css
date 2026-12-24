@@ -1,0 +1,19 @@
+.scene .guide-open { right:118px; }
+.hall-guide { width:min(510px,94vw); max-height:85dvh; padding:0; color:#f2dfbf; background:#211610; border:1px solid #b38955; border-radius:16px; box-shadow:0 20px 80px #12080699; text-align:left; }
+.hall-guide[open] { display:flex; flex-direction:column; }
+.hall-guide::backdrop { background:#0d080561; }
+.hall-guide header { display:flex; gap:10px; align-items:center; padding:12px 15px; border-bottom:1px solid #be935353; color:#ffdf99; background:#372318; }
+.hall-guide header select,.hall-guide header button { font:inherit; color:#ffedc9; background:#24150d; border:1px solid #91653e; border-radius:8px; padding:6px; }
+.hall-guide header select { flex:1; min-width:0; width:auto; }
+.hall-guide header button { border-radius:50%; width:34px; height:34px; padding:0; font-size:21px; }
+.hall-guide article { padding:18px 22px 26px; overflow:auto; overscroll-behavior:contain; line-height:1.8; font-size:15px; }
+.hall-guide .guide-title { text-align:center; color:#dcaf71; letter-spacing:.28em; font-size:13px; }
+.hall-guide h2 { margin:4px 0 13px; font-size:20px; color:#ffdfa4; text-align:center; }
+.hall-guide h3 { margin:18px 0 6px; color:#f0c481; font-size:16px; }
+.hall-guide h3::before { content:'◇'; margin-right:.45em; }
+.hall-guide p { margin:5px 0; white-space:pre-line; }
+.hall-guide blockquote { border-left:2px solid #ce985c; color:#ffe6b1; background:#482919; margin:12px 0; padding:10px 14px; }
+.hall-guide .guide-route { font-size:13px; color:#deb986; }
+.hall-guide details { padding:8px 0; border-top:1px solid #ad7f4859; }
+.hall-guide summary { cursor:pointer; color:#ffe6b8; }
+.temple-about p { white-space:pre-line; }

@@ -2,7 +2,7 @@ export function PrivacyNote({ compact = false }: { compact?: boolean }) {
   return (
     <aside className={compact ? 'privacy-note is-compact' : 'privacy-note'}>
       <p className="eyebrow">保密方案</p>
-      <h2>你的资料怎么保存、怎么用</h2>
+      <h2>资料保存与使用说明</h2>
       <ol>
         <li>
           <strong>注册时收取：</strong>
@@ -25,12 +25,12 @@ export function PrivacyNote({ compact = false }: { compact?: boolean }) {
           只用于登录、礼佛身份、八字、头像和到访统计。不出售，也不提供给无关第三方。
         </li>
         <li>
-          <strong>你可以：</strong>
-          之后在香客簿的生辰八字里修改基础信息。退出登录后，本机资料仍留在这台设备；清除浏览器数据后，这些资料会一并去掉。
+          <strong>资料管理</strong> ·
+          可于香客簿的「生辰八字」修改资料。退出登录后资料仍保留在本机，清除浏览器数据将一并删除。
         </li>
       </ol>
       {compact ? null : (
-        <p className="hint">请先阅读以上说明。注册即表示你同意按此方案处理账户和基础信息。</p>
+        <p className="hint">请先阅读以上说明。注册即表示您同意按此方案处理账户和基础信息。</p>
       )}
     </aside>
   );

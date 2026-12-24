@@ -17,6 +17,7 @@ function empty() {
     orders: [],
     usedActivations: [],
     bags: [],
+    itemUses: [],
     visits: [],
     traffic: [],
     geoCache: {},
@@ -171,6 +172,7 @@ export function sessionUser(token) {
 }
 
 export function snapshot(user) {
+  const uses = user ? db.itemUses.filter(item => item.userId === user.id) : [];
   const day = todayKey();
   return {
     user: user ? publicUser(user) : null,
@@ -195,10 +197,11 @@ export function snapshot(user) {
           .reverse()
           .map((entry) => ({ delta: entry.delta, reason: entry.reason, at: entry.at }))
       : [],
+    itemUses: uses.slice(-40).reverse(),
+    figures: uses.filter(item => item.kind === 'figure').map(item => item.goodsId),
+    lights: [...new Map(uses.filter(item => item.until && Date.parse(item.until) > Date.now()).map(item => [item.hall, item])).values()],
     bag: TEMPLE_GOODS.map((goods) => ({
-      id: goods.id,
-      name: goods.name,
-      coins: goods.coins,
+      ...goods,
       count: user ? db.bags.find((item) => item.userId === user.id && item.goodsId === goods.id)?.count || 0 : 0,
     })),
   };
@@ -224,7 +227,6 @@ function grantWelcome(user) {
   addCoin(user.id, REWARDS.register, '注册赠送');
   if (user.invitedBy) {
     const inviter = db.users.find((item) => item.id === user.invitedBy);
-    addCoin(user.id, REWARDS.invitee, '使用邀请码');
     if (inviter) addCoin(inviter.id, REWARDS.inviter, `邀请 ${user.username} 注册`);
   }
   user.welcomeGranted = true;
@@ -405,6 +407,11 @@ export function exchangeTemple(user, goodsId) {
   return mutate(() => {
     const goods = TEMPLE_GOODS.find((item) => item.id === goodsId);
     if (!goods) throw httpError(400, '没有这件供品');
+    if (goods.kind === 'premium') throw httpError(403, '延寿塔供奉暂未开放，不能用金币兑换');
+    if (goods.kind === 'figure' && (
+      db.bags.some(item => item.userId === user.id && item.goodsId === goodsId && item.count > 0) ||
+      db.itemUses.some(item => item.userId === user.id && item.goodsId === goodsId)
+    )) throw httpError(409, '这尊佛像已在背包或佛龛中');
     if (balanceOf(user.id) < goods.coins) throw httpError(402, '金币不够。可以签到，或邀请朋友');
     addCoin(user.id, -goods.coins, `兑换${goods.name}`, todayKey(), {
       kind: 'exchange',
@@ -418,12 +425,23 @@ export function exchangeTemple(user, goodsId) {
   });
 }
 
-export function consumeTemple(user, goodsId) {
+export function consumeTemple(user, goodsId, hall) {
   return mutate(() => {
-    if (!TEMPLE_GOODS.some((item) => item.id === goodsId)) throw httpError(400, '没有这件供品');
-    const row = db.bags.find((item) => item.userId === user.id && item.goodsId === goodsId);
+    const goods = TEMPLE_GOODS.find(item => item.id === goodsId);
+    if (!goods) throw httpError(400, '没有这件供品');
+    if (goods.kind === 'premium') throw httpError(403, '延寿塔供奉与续供暂未开放');
+    if (!goods.places.includes(hall)) throw httpError(400, '这件道具不能在此处使用');
+    const row = db.bags.find(item => item.userId === user.id && item.goodsId === goodsId);
     if (!row || row.count < 1) throw httpError(400, '背包里没有这件供品');
+    const previous = db.itemUses.findLast(item => item.userId === user.id && item.goodsId === goodsId && item.hall === hall);
+    if (goods.kind === 'figure' && previous) throw httpError(409, '佛龛已有这尊佛像');
+    const use = { id: id('use'), userId: user.id, goodsId, kind: goods.kind, hall, at: new Date().toISOString() };
+    if (goodsId === 'oil') {
+      const start = Math.max(Date.now(), Date.parse(previous?.until) || 0);
+      use.until = new Date(start + 7 * 86400000).toISOString();
+    }
     row.count -= 1;
+    db.itemUses.push(use);
     return snapshot(user);
   });
 }

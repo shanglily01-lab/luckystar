@@ -1,6 +1,6 @@
 import { useId, type CSSProperties } from 'react';
 
-const variants = import.meta.glob<string>('../generated/temple/*.webp', {
+const variants = import.meta.glob<string>(['../generated/temple/*.webp', '!../generated/temple/offerings-*.webp', '!../generated/temple/panorama-*.webp'], {
   eager: true, query: '?url', import: 'default',
 });
 
@@ -12,10 +12,10 @@ export function imageUrl(src: string, width = 0) {
 export function sceneImage(src: string) {
   const medium = imageUrl(src, 1440);
   return {
-    src, width: 16, height: 9,
-    srcSet: medium === src ? undefined : `${medium} 1440w, ${src} 2560w`,
-    // Portrait scenes scroll horizontally at full stage height.
-    sizes: '(max-width: 820px) and (orientation: portrait) max(100vw, 178dvh), 100vw',
+    src: medium === src ? imageUrl(src, 1280) : src, width: 16, height: 9,
+    srcSet: medium === src ? undefined : `${medium} 1440w, ${imageUrl(src, 1920)} 1920w, ${src} 2560w`,
+    // Portrait scenes pan at full height. Keep fine details without requesting 2560px on phones.
+    sizes: '(max-width: 820px) and (min-resolution: 3.5dppx) 480px, (max-width: 820px) and (min-resolution: 2.5dppx) 548px, (max-width: 820px) and (min-resolution: 2dppx) 768px, (max-width: 820px) and (orientation: portrait) 960px, (max-height: 500px) 480px, 100vw',
   };
 }
 

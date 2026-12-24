@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+// The store persists beside its module. Never load a developer's live database in tests.
+test('temple rewards, inventory and usage', async t => {
+  const root = await mkdtemp(join(tmpdir(), 'luckystar-economy-'));
+  t.after(() => rm(root, {recursive:true, force:true}));
+  for (const file of ['store.mjs','economy.mjs','visits.mjs']) {
+    await copyFile(new URL(file, import.meta.url), join(root,file));
+  }
+  const store = await import(pathToFileURL(join(root,'store.mjs')).href);
+  const signup = (username, inviteCode) => store.register({username, email:username+'@example.test', password:'testing-only', inviteCode});
+  await store.addTraffic({bytesIn:100,bytesOut:200});
+  const a = await signup('first');
+  const result = await store.activate(a.token);
+  const user = store.sessionUser(result.token);
+  const current = () => store.snapshot(user);
+  assert.equal(current().balance,50);
+  const b = await signup('second',current().user.inviteCode);
+  assert.equal(current().balance,50);
+  const second = await store.verifyCode({email:b.email, code:b.code});
+  assert.equal(second.snapshot.balance,50);
+  await store.activate(a.token);
+  assert.equal(current().balance,70);
+  const checks = await Promise.allSettled([store.checkin(user), store.checkin(user)]);
+  assert.equal(checks.filter(c=>c.status==='fulfilled').length,1);
+  assert.equal(current().balance,80);
+  const buy = id => store.exchangeTemple(user,id);
+  const use = (id,hall) => store.consumeTemple(user,id,hall);
+  const count = id => current().bag.find(g=>g.id===id).count;
+  await assert.rejects(buy('shrine'),{status:403});
+  await assert.rejects(use('shrine','tower'),{status:403});
+  await buy('flower');
+  assert.equal(current().balance,75);
+  assert.equal(count('flower'),1);
+  await assert.rejects(use('flower','tower'));
+  await assert.rejects(use('flower','pool'));
+  await use('flower','guanyin');
+  assert.equal(count('flower'),0);
+  assert.equal(current().balance,75);
+  await assert.rejects(use('flower','guanyin'));
+  await buy('oil');
+  await buy('oil');
+  await use('oil','mahavira');
+  const expiry = Date.parse(current().lights[0].until);
+  await use('oil','mahavira');
+  assert.equal(current().lights.length,1);
+  assert.equal(Date.parse(current().lights[0].until)-expiry,7*86400000);
+  assert.equal(current().itemUses.length,3);
+  await assert.rejects(buy('memorial'),{status:402});
+  assert.equal(count('memorial'),0);
+  assert.equal(current().balance,35);
+  const other = store.sessionUser(second.token);
+  assert.equal(store.snapshot(other).itemUses.length,0);
+  for (const name of ['third','fourth','fifth','sixth','seventh','eighth','ninth']) {
+    await store.activate((await signup(name,second.snapshot.user.inviteCode)).token);
+  }
+  await store.exchangeTemple(other,'figure-guanyin');
+  await assert.rejects(store.exchangeTemple(other,'figure-guanyin'),{status:409});
+  await store.consumeTemple(other,'figure-guanyin','personal');
+  await assert.rejects(store.exchangeTemple(other,'figure-guanyin'),{status:409});
+  assert.deepEqual(store.snapshot(other).figures,['figure-guanyin']);
+});

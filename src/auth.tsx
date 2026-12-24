@@ -17,6 +17,13 @@ export type PendingMail = {
   code?: string;
 };
 
+export type Goods = {
+  id: string; name: string; coins: number | null; count: number;
+  kind: 'ritual' | 'offer' | 'figure' | 'premium';
+  usage: string;
+  places: import('./temple/catalog').HallId[] | ['personal'];
+};
+export type ItemUse = { id: string; goodsId: string; hall: string; at: string; until?: string };
 export type Session = {
   user: AccountUser | null;
   balance: number;
@@ -24,9 +31,12 @@ export type Session = {
   invited: { username: string; at: string }[];
   unlocks: string[];
   costs: Record<string, number>;
-  rewards: { register: number; invitee: number; inviter: number; checkin: number };
+  rewards: { register: number; inviter: number; checkin: number };
   ledger: { delta: number; reason: string; at: string }[];
-  bag: { id: string; name: string; coins: number; count: number }[];
+  bag: Goods[];
+  itemUses: ItemUse[];
+  lights: ItemUse[];
+  figures: string[];
 };
 
 type AuthValue = {
@@ -43,7 +53,7 @@ type AuthValue = {
   checkin: () => Promise<void>;
   unlock: (feature: string) => Promise<void>;
   exchangeTemple: (goodsId: string) => Promise<void>;
-  consumeTemple: (goodsId: string) => Promise<void>;
+  consumeTemple: (goodsId: string, hall: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -119,8 +129,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(await request<Session>('/api/temple/exchange', { goodsId }));
   }
 
-  async function consumeTemple(goodsId: string) {
-    setSession(await request<Session>('/api/temple/consume', { goodsId }));
+  async function consumeTemple(goodsId: string, hall: string) {
+    setSession(await request<Session>('/api/temple/consume', { goodsId, hall }));
   }
 
   return (

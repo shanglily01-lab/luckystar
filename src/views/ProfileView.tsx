@@ -1,3 +1,4 @@
+import { findCity } from '../data/cities';
 import { useMemo } from 'react';
 import { AccountGate } from '../components/AccountGate';
 import { ProfileForm } from '../components/ProfileForm';
@@ -9,12 +10,10 @@ import type { Profile } from '../types';
 
 export function ProfileView({
   profile,
-  cityName,
   onLogin,
   onSave,
 }: {
   profile: Profile | null;
-  cityName: string;
   onLogin: () => void;
   onSave: (profile: Profile) => void;
 }) {
@@ -29,7 +28,7 @@ export function ProfileView({
           <p className="lead">填写姓名、出生年月日和性别。保存后生成八字，并按年龄设定头像。</p>
           {profile ? (
             <p className="who">
-              {profile.name} · {profile.gender === 'male' ? '男' : '女'} · {solarText(profile.year, profile.month, profile.day)} · {lunarText(profile.year, profile.month, profile.day)} · {pad(profile.hour)}:{pad(profile.minute)} · {cityName}
+              {profile.name} · {profile.gender === 'male' ? '男' : '女'} · {solarText(profile.year, profile.month, profile.day)} · {lunarText(profile.year, profile.month, profile.day)} · {pad(profile.hour)}:{pad(profile.minute)} · {findCity(profile.cityId).name}
             </p>
           ) : null}
           <ProfileForm

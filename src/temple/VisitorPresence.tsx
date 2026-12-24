@@ -10,17 +10,17 @@ export function VisitorNeedProfile({
   onFill: () => void;
 }) {
   return (
-    <div className="visitor-pick" role="dialog" aria-labelledby="visitor-pick-title">
-      <p className="eyebrow">入寺身份</p>
-      <h2 id="visitor-pick-title">{loggedIn ? '先填写基础信息' : '先登录或注册'}</h2>
+    <div className={loggedIn ? "visitor-pick" : "visitor-pick is-guest"} role="dialog" aria-labelledby="visitor-pick-title">
+      <p className="eyebrow">入寺参礼</p>
+      <h2 id="visitor-pick-title">{loggedIn ? '请填写香客资料' : '请登录或注册'}</h2>
       <p className="hint">
         {loggedIn
           ? '填写姓名、出生年月日和性别。系统会生成八字，并按年龄设定头像。'
-          : '右上角可以直接登录或注册。注册并激活后，需要填写姓名、生辰和性别。'}
+          : '请于右上方登录或注册。账户激活后，请在香客簿登记姓名、生辰与性别。'}
       </p>
       <div className="actions">
         <button className="primary" type="button" onClick={onFill}>
-          {loggedIn ? '去填写' : '去登录或注册'}
+          {loggedIn ? '填写香客簿' : '登录或注册'}
         </button>
       </div>
     </div>
@@ -76,7 +76,7 @@ export function VisitorIncense({ visitor, kind, lit = true }: { visitor: Visitor
   return (
     <div className={lit ? 'visitor-pov incense is-lit' : 'visitor-pov incense'}>
       <HandImage src={visitor.incense} />
-      <span>{lit ? `你双手举着点燃的三支${kind}，齐眉` : `你双手拿着三支${kind}，还没有点燃`}</span>
+      <span>{lit ? `双手恭举三支${kind}，齐眉` : `双手恭持三支${kind}，待燃`}</span>
     </div>
   );
 }

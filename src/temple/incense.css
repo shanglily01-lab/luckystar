@@ -149,9 +149,9 @@
 .incense-rite .rite-pan { overflow: hidden; }
 .incense-rite .rite-view .plaque { z-index: 2; }
 .incense-rite .rite-prayer .field { color: #ead4a9; }
-.incense-rite .rite-prayer input { color: #fff5df; }
+.incense-rite .rite-prayer textarea { color: #fff5df; }
 .incense-rite .rite-prayer .rite-prayer-text { display: none; }
-.incense-rite .rite-prayer .rite-prayer-acts:has(.hint) { display: none; }
+.incense-rite .rite-prayer .rite-prayer-acts .hint { font-size: .8rem; }
 .incense-rite .rite-view::before {
   content: '';
   position: absolute;
@@ -169,8 +169,7 @@
 .incense-rite .rite-act { justify-self: center; margin: 0 auto; }
 .incense-rite .rite-hud .hint { font-size: .87rem; }
 .incense-rite .offering-count { font-size: .86rem; color: #ead4a9; letter-spacing: .12em; }
-.incense-rite .rite-hud .still-count, .incense-rite .rite-hud .still-label { display: none; }
-.incense-rite .rite-prayer .field input { width: 100%; min-width: 0; }
+.incense-rite .rite-prayer .field textarea { width:100%; min-width:0; font-size:16px; resize:vertical; }
 @media (min-width: 821px) and (min-height: 501px) {
   .incense-rite .rite-hud {
     left: 1.6%;

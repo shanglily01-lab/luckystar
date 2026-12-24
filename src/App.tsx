@@ -1,17 +1,18 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from './auth';
-import { findCity } from './data/cities';
-import { AuthView } from './views/AuthView';
-import { AccountView } from './views/AccountView';
-import { ProfileView } from './views/ProfileView';
-import { BagView } from './views/BagView';
-import { CheckinView } from './views/CheckinView';
 import { loadProfile, saveProfile } from './lib/storage';
 import { syncVisitor, visitorFromProfile } from './temple/visitor';
 import type { Profile, ViewId } from './types';
+import type { Trip } from './temple/Inventory';
 import { TempleView } from './temple/TempleView';
-import { AdminView } from './views/AdminView';
-import { NightFilters } from './temple/NightLights';
+import { NightContext, NightFilters } from './temple/NightLights';
+
+const AuthView = lazy(() => import('./views/AuthView').then(m => ({ default: m.AuthView })));
+const AccountView = lazy(() => import('./views/AccountView').then(m => ({ default: m.AccountView })));
+const ProfileView = lazy(() => import('./views/ProfileView').then(m => ({ default: m.ProfileView })));
+const BagView = lazy(() => import('./views/BagView').then(m => ({ default: m.BagView })));
+const CheckinView = lazy(() => import('./views/CheckinView').then(m => ({ default: m.CheckinView })));
+const AdminView = lazy(() => import('./views/AdminView').then(m => ({ default: m.AdminView })));
 
 let visitSent = false;
 const NIGHT_KEY = 'luckystar.temple.night';
@@ -22,7 +23,13 @@ export function App() {
   const view = history[history.length - 1] ?? 'temple';
   const previous = history.length > 1 ? history[history.length - 2] : null;
   const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
-  const [flash, setFlash] = useState('');
+  const [flash, setFlash] = useState<{ text: string; temporary?: boolean } | null>(null);
+  useEffect(() => {
+    if (!flash?.temporary) return;
+    const timer = window.setTimeout(() => setFlash(null), 2000);
+    return () => window.clearTimeout(timer);
+  }, [flash]);
+  const trip = useRef<Trip | null>(null);
   const [templeHome, setTempleHome] = useState(0);
   const [night, setNight] = useState(() => {
     try { return localStorage.getItem(NIGHT_KEY) === '1'; }
@@ -58,11 +65,11 @@ export function App() {
         params.delete('activate');
         const query = params.toString();
         window.history.replaceState({}, '', query ? `${window.location.pathname}?${query}` : window.location.pathname);
-        setFlash('邮箱已激活，注册金币已到账。请填写姓名、生辰和性别。');
+        setFlash({ text: '邮箱已激活，注册金币已到账。请填写姓名、生辰和性别。' });
         setHistory(['temple', 'account']);
       })
       .catch((reason) => {
-        setFlash(reason instanceof Error ? reason.message : '激活没有完成');
+        setFlash({ text: reason instanceof Error ? reason.message : '账户激活未完成' });
         setHistory(['temple', 'auth']);
       });
   }, [ready, activate]);
@@ -72,19 +79,22 @@ export function App() {
     saveProfile(next);
     setProfile(next);
     syncVisitor(next);
-    setFlash(first ? '基础信息已保存，八字和头像已按生辰生成。' : '资料已保存，八字和头像已按生辰生成。');
+    setFlash({ text: '资料已保存', temporary: true });
     setHistory(first ? ['temple'] : ['temple', 'account']);
   }
 
   function open(next: ViewId) {
+    setFlash(null);
     setHistory((prev) => (prev[prev.length - 1] === next ? prev : [...prev, next]));
   }
 
   function back() {
+    setFlash(null);
     setHistory((prev) => (prev.length > 1 ? prev.slice(0, -1) : ['temple']));
   }
 
   function show(next: ViewId) {
+    setFlash(null);
     if (next === 'temple') {
       setHistory(['temple']);
       setTempleHome((n) => n + 1);
@@ -100,7 +110,7 @@ export function App() {
 
   function afterAuth() {
     if (!profile) {
-      setFlash('请填写姓名、出生年月日和性别。保存后会生成八字，并按年龄设定头像。');
+      setFlash({ text: '请于香客簿填写姓名、生辰及性别。保存后将生成八字与头像。' });
       setHistory(['temple', 'account']);
       return;
     }
@@ -113,7 +123,6 @@ export function App() {
     if (next) sessionStorage.setItem('luckystar.invite', next);
   }
 
-  const cityName = profile ? findCity(profile.cityId).name : '';
   const loggedIn = Boolean(session?.user);
   const isAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/');
 
@@ -145,7 +154,7 @@ export function App() {
           </div>
         </header>
         <main className="frame">
-          <AdminView />
+          <Suspense fallback={<p role="status">正在加载管理页面…</p>}><AdminView /></Suspense>
         </main>
       </div>
     );
@@ -153,7 +162,7 @@ export function App() {
 
   return (
     <div className={view === 'temple' ? 'app is-temple' : 'app'} data-night={view === 'temple' && night}>
-      {view === 'temple' && <NightFilters />}
+      {view === 'temple' && night && <NightFilters />}
       <header className="topbar">
         <div className="frame bar">
           <div className="bar-row">
@@ -176,6 +185,9 @@ export function App() {
                 </svg>
                 <span>{night ? '日间' : '夜间'}</span>
               </button>
+            )}
+            {view === 'temple' && loggedIn && profile && (
+              <button className="account-chip pack-link" onClick={() => open('bag')} aria-label="打开背包">背包</button>
             )}
             {!ready ? (
               <span className="account-chip">…</span>
@@ -210,13 +222,15 @@ export function App() {
       </header>
 
       <main className={view === 'temple' ? 'frame is-stage' : 'frame'}>
-        {flash ? <p className="flash">{flash}</p> : null}
+        {flash && <p role="status" className={flash.temporary ? 'save-notice' : 'flash'}>{flash.text}</p>}
         {previous && view !== 'temple' ? (
           <button className="back" type="button" onClick={back}>
             {previous === 'temple' ? '返回栖云寺' : '返回'}
           </button>
         ) : null}
         <ViewBoundary resetKey={view}>
+        <NightContext.Provider value={night}>
+        <Suspense fallback={<p role="status">正在加载…</p>}>
         {view === 'temple' ? (
           <TempleView
             profile={profile}
@@ -224,6 +238,8 @@ export function App() {
             onAccount={() => open('account')}
             onCheckin={() => open('checkin')}
             homeKey={templeHome}
+            trip={trip.current}
+            onArrive={() => { trip.current = null; }}
           />
         ) : null}
         {view === 'auth' ? (
@@ -243,9 +259,9 @@ export function App() {
           />
         ) : null}
         {view === 'profile' ? (
-          <ProfileView profile={profile} cityName={cityName} onLogin={() => openAuth('login')} onSave={save} />
+          <ProfileView profile={profile} onLogin={() => openAuth('login')} onSave={save} />
         ) : null}
-        {view === 'bag' ? <BagView onLogin={() => openAuth('login')} onTemple={() => show('temple')} /> : null}
+        {view === 'bag' ? <BagView onLogin={() => openAuth('login')} onCheckin={() => open('checkin')} onTravel={next => { trip.current = next; show('temple'); }} /> : null}
         {view === 'checkin' ? <CheckinView onLogin={() => openAuth('login')} /> : null}
         {view !== 'temple' && view !== 'auth' && view !== 'account' && view !== 'profile' && view !== 'bag' && view !== 'checkin' ? (
           <TempleView
@@ -255,6 +271,8 @@ export function App() {
             onCheckin={() => open('checkin')}
           />
         ) : null}
+        </Suspense>
+        </NightContext.Provider>
         </ViewBoundary>
       </main>
     </div>
@@ -265,7 +283,7 @@ class ViewBoundary extends Component<{ resetKey: ViewId; children: ReactNode }, 
   state = { error: '' };
 
   static getDerivedStateFromError(error: unknown) {
-    return { error: error instanceof Error ? error.message : '这一页没有排出来' };
+    return { error: error instanceof Error ? error.message : '页面暂时无法显示' };
   }
 
   componentDidUpdate(prev: { resetKey: ViewId }) {
@@ -276,7 +294,7 @@ class ViewBoundary extends Component<{ resetKey: ViewId; children: ReactNode }, 
     if (this.state.error) {
       return (
         <section className="sheet">
-          <h1>这一页没有排出来</h1>
+          <h1>页面暂时无法显示</h1>
           <p>{this.state.error}</p>
         </section>
       );

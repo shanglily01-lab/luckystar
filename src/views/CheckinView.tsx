@@ -42,7 +42,7 @@ export function CheckinView({ onLogin }: { onLogin: () => void }) {
               <div>
                 <p className="eyebrow">香客簿</p>
                 <h1>签到</h1>
-                <p className="lead">每日签到领取金币。邀请和金币记录也放在这里。</p>
+                <p className="lead">每日签到可领 {account.rewards.checkin} 金币，北京时间零点更新。</p>
               </div>
               <div className="score-orb">
                 <b>{account.balance}</b>
@@ -57,9 +57,9 @@ export function CheckinView({ onLogin }: { onLogin: () => void }) {
             {message ? <p className="hint">{message}</p> : null}
             {error ? <p className="error">{error}</p> : null}
 
-            <h2>邀请</h2>
+            <h2>邀友同参</h2>
             <p className="lead">
-              朋友用你的邀请码注册并激活后，你得 {account.rewards.inviter} 金币，对方额外得 {account.rewards.invitee} 金币。
+              亲友凭邀请码注册并激活后，您可获 {account.rewards.inviter} 金币，对方获得注册奖励 {account.rewards.register} 金币。
             </p>
             <div className="invite-box">
               <strong>{account.user.inviteCode}</strong>
@@ -80,7 +80,7 @@ export function CheckinView({ onLogin }: { onLogin: () => void }) {
                 ))}
               </ul>
             ) : (
-              <p className="hint">还没有人使用你的邀请码。</p>
+              <p className="hint">暂无邀约记录。</p>
             )}
 
             <h2>金币记录</h2>

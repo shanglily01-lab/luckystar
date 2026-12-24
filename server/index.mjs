@@ -65,17 +65,36 @@ function safeFile(pathname) {
   return full;
 }
 
-function serveStatic(res, pathname) {
+function serveStatic(req, res, pathname) {
   if (!existsSync(dist)) return false;
   const requested = safeFile(pathname);
   const file = requested && existsSync(requested) ? requested : join(dist, 'index.html');
   if (!existsSync(file)) return false;
-  const size = statSync(file).size;
+  const ext = extname(file);
+  const canCompress = ['.js', '.css', '.html'].includes(ext) && existsSync(file + '.gz');
+  const gzip = canCompress && (req.headers['accept-encoding'] || '').split(',').some(value => {
+    const [encoding, quality] = value.trim().toLowerCase().split(/\s*;\s*q=/);
+    return encoding === 'gzip' && (quality === undefined || Number(quality) > 0);
+  });
+  const path = gzip ? file + '.gz' : file;
+  const { size, mtimeMs } = statSync(path);
+  const tag = 'W/"' + size + '-' + Math.trunc(mtimeMs) + '"';
+  const hashed = file.startsWith(join(dist, 'assets') + sep);
+  res.setHeader('Cache-Control', ext === '.html' ? 'no-cache'
+    : hashed ? 'public, max-age=31536000, immutable' : 'public, max-age=3600');
+  res.setHeader('ETag', tag);
+  if (canCompress) res.setHeader('Vary', 'Accept-Encoding');
+  if (req.headers['if-none-match'] === tag) {
+    res.writeHead(304);
+    res.end();
+    return true;
+  }
+  if (gzip) res.setHeader('Content-Encoding', 'gzip');
   res.writeHead(200, {
-    'Content-Type': TYPES[extname(file)] || 'application/octet-stream',
+    'Content-Type': TYPES[ext] || 'application/octet-stream',
     'Content-Length': size,
   });
-  createReadStream(file).pipe(res);
+  createReadStream(path).pipe(res);
   addTraffic({ bytesIn: 0, bytesOut: size }).catch(() => {});
   return true;
 }
@@ -295,11 +314,11 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/temple/consume') {
       const body = await readBody(req);
-      send(res, 200, await consumeTemple(user, String(body.goodsId || '')));
+      send(res, 200, await consumeTemple(user, String(body.goodsId || ''), String(body.hall || '')));
       return;
     }
 
-    if (req.method === 'GET' && !url.pathname.startsWith('/api') && serveStatic(res, url.pathname)) return;
+    if (req.method === 'GET' && !url.pathname.startsWith('/api') && serveStatic(req, res, url.pathname)) return;
 
     send(res, 404, { error: '没有这个接口' });
   } catch (error) {
