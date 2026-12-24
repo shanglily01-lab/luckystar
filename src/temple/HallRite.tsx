@@ -125,8 +125,8 @@ export function HallRite({ hall, visitor, seat, photo, onCancel, onDone }: {
       </header>
     </div>
     {phase==='prepare' ? <section className="bow-prepare">
-      <h2>礼拜祈愿</h2>
-      <PrayerField label="礼拜词" hint="合掌三礼，每拜间隔五秒，礼毕自动返回。" prayer={prayer} onChange={setPrayer}/>
+      <h2>{hall.focus}</h2>
+      <PrayerField hallId={hall.id} label="礼拜词" hint="双手合十，至心三礼，每拜间隔五秒，礼毕自动返回。" prayer={prayer} onChange={setPrayer}/>
       <button type="button" className="rite-act" disabled={!ready} onClick={()=>setPhase('bow')}>{ready?'开始礼拜':'正在准备拜垫…'}</button>
     </section> : <section className="bow-caption">
       <div role="status">{phase==='bow' ? '第'+['一','二','三'][round-1]+'拜 · 至心顶礼' : '合掌静心 · '+seconds+' 秒后行第'+(round===1?'二':'三')+'拜'}</div>

@@ -1,0 +1,45 @@
+button.choose-prayer {
+  padding:7px 12px; border:1px solid #d9ac69; border-radius:18px;
+  background:#50311c; color:#ffdf99; font-size:14px; line-height:1.5; white-space:nowrap;
+}
+.rite-prayer:has(.choose-prayer) .rite-prayer-acts { gap:8px; align-items:center; flex-wrap:wrap; }
+.rite-prayer:has(.choose-prayer) .rite-prayer-text { display:none; }
+.rite-prayer:has(.choose-prayer) > .hint { grid-column:1/-1; font-size:13px; }
+dialog.prayer-picker {
+  width:min(520px,96vw); max-width:none; max-height:88dvh; padding:0; margin:auto;
+  text-align:left; border:1px solid #ae8050; border-radius:16px; background:#20140e; color:#ffdfaa;
+  overflow:hidden; letter-spacing:normal;
+}
+.prayer-picker[open] { display:flex; flex-direction:column; }
+.prayer-picker::backdrop { background:#0c0604b8; }
+.prayer-picker header { display:flex; align-items:center; justify-content:space-between; padding:8px 12px 6px 18px; font-size:17px; }
+.prayer-picker header button { min-width:40px; min-height:40px; font-size:23px; background:none; border:0; color:inherit; }
+.prayer-groups { display:grid; grid-template-columns:repeat(3,1fr); padding:0 12px 10px; gap:6px; border-bottom:1px solid #704932; }
+.prayer-groups button { min-height:40px; padding:4px; background:#322116; color:#f0dabb; border:1px solid #79543c; border-radius:8px; font-size:14px; }
+.prayer-groups button[aria-pressed=true] { background:#803526; color:#fff3cc; border-color:#efbc73; }
+.prayer-list { overflow-y:auto; overscroll-behavior:contain; padding:12px; }
+.prayer-list button {
+  display:block; width:100%; padding:12px 14px; font-size:15px; line-height:1.65; text-align:left;
+  background:#302016; color:#f1dfc8; border:1px solid #694329; border-radius:10px; white-space:normal;
+}
+.prayer-list button + button { margin-top:9px; }
+.prayer-list button[aria-pressed=true],.prayer-list button:hover { background:#47281a; border-color:#d3a465; }
+.prayer-list strong { display:flex; justify-content:space-between; color:#ffdb91; font-size:16px; margin-bottom:3px; }
+.prayer-list strong span { font-size:13px; font-weight:400; }
+@media(max-height:500px) {
+  dialog.prayer-picker { max-height:96dvh; }
+  .prayer-picker header { padding-block:0; }
+}
+dialog.tower-prayer {
+  background:#23170f; color:#ffdfa6; border:1px solid #b58653; border-radius:14px;
+  padding:16px; text-align:center; width:min(420px,94vw); max-height:90dvh; margin:auto; overflow:auto;
+}
+.tower-prayer::backdrop { background:#0c06049c; }
+.tower-prayer .tower-close { position:absolute; top:5px; right:5px; width:40px; height:40px; color:inherit; font-size:21px; border:none; background:none; }
+.tower-prayer .visitor-pose { margin:8px auto; }
+.tower-prayer .visitor-pose img { width:auto; height:min(18dvh,150px); margin:auto; }
+.tower-prayer p { margin:6px 0; }
+.tower-prayer .field { color:#ffdfaa; }
+.tower-prayer .field textarea { width:100%; font-size:16px; color:#fff3dc; background:#150d09; }
+.tower-prayer > .rite-act { margin-top:10px; }
+@media (max-height:620px) { .tower-prayer .visitor-pose { display:none; } }

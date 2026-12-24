@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { useAuth } from '../auth';
+import { goodsPlaces, useAuth } from '../auth';
 import { hallOf, type HallId } from './catalog';
 import { GoodsIcon } from './Inventory';
 
@@ -15,7 +15,7 @@ export function Altar({hall,now,focus,onShop,onLogin,panel}:{
   const [visit,setVisit]=useState<Record<string,string[]>>(()=>JSON.parse(sessionStorage.getItem(key(user)) || '{}'));
   const [pending,setPending]=useState(false);
   const [note,setNote]=useState('');
-  const goods=(session?.bag ?? []).filter(g=>g.kind==='offer' && g.places.some(place=>place===hall));
+  const goods=(session?.bag ?? []).filter(g=>g.kind==='offer' && goodsPlaces(g).includes(hall));
   const light=session?.lights?.find(item=>item.hall===hall && Date.parse(item.until!)>now);
   const shown=goods.filter(g=>g.id==='oil' ? light : visit[hall]?.includes(g.id));
   const [selected,setSelected]=useState(focus);

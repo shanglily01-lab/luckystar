@@ -93,7 +93,7 @@ export function AuthView({
         <h1>输入验证码</h1>
         {pending.mailed ? (
           <p className="lead">
-            验证码已发到 {pending.email}。请到邮箱查看 6 位数字，24 小时内有效。激活后注册金币才会到账。
+            验证码已发到 {pending.email}。请到邮箱查看 6 位数字，24 小时内有效。激活后，金币和随喜礼品将一同到账。
           </p>
         ) : (
           <p className="lead">
@@ -203,7 +203,7 @@ export function AuthView({
           <>
             <p className="hint">
               提交后要到邮箱收取验证码。激活后请填写姓名、出生年月日和性别，系统会生成八字并设定头像。
-              {rewards ? ` 激活成功送 ${rewards.register} 金币。填写有效邀请码，邀请人得 ${rewards.inviter} 金币。` : ''}
+              {rewards ? ` 激活成功送 ${rewards.register} 金币、清香三炉、清水三碗、纸钱三把。填写有效邀请码，邀请人得 ${rewards.inviter} 金币。` : ''}
             </p>
             <PrivacyNote />
             <label className="check">

@@ -1,9 +1,9 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { makeHand } from './handRig';
+import { ritualHand } from './ritualHand';
 import type { VisitorLook } from './visitor';
 
-export type Grip = { x: number; y: number; angle: number };
+export type Grip = { x: number; y: number; angle: number; bow: number };
 
 export async function incenseHands(canvas: HTMLCanvasElement, visitor: VisitorLook | null, signal: AbortSignal) {
   const model = await new GLTFLoader().loadAsync('/temple/wash/hand.glb');
@@ -12,7 +12,7 @@ export async function incenseHands(canvas: HTMLCanvasElement, visitor: VisitorLo
   const scene = new T.Scene();
   const camera = new T.OrthographicCamera(-8/9,8/9,.5,-.5,.01,3);
   camera.position.z = 1.2;
-  const hands = [-1,1].map(side => makeHand(model.scene,side,visitor));
+  const hands = [-1,1].map(side => ritualHand(model.scene,side,visitor,true));
   const sky = new T.HemisphereLight(0xffefd9,0x9f8678,1.5);
   const sunlight = new T.DirectionalLight(0xffe1b8,2.1);
   sunlight.position.set(-.3,.65,.4);
@@ -38,22 +38,17 @@ export async function incenseHands(canvas: HTMLCanvasElement, visitor: VisitorLo
     });
     renderer.dispose();
   }, {once:true});
-  const contact = new T.Vector3();
+
   return (grips: Grip[], night: boolean, lighting: boolean) => {
     sky.intensity = night ? .86 : 1.5;
     sunlight.color.set(night ? 0xffaf73 : 0xffe1b8);
     fire.intensity = lighting ? .15 : .012;
     hands.forEach((hand,i) => {
       const grip = grips[i];
-      const side = i ? 1 : -1;
-      hand.root.position.set(0,0,0);
-      hand.root.rotation.z = -grip.angle;
-      hand.root.scale.set(side*1.65,1.65,1.65);
-      hand.pose([0,0,0,55,-39,-49,57],0,79);
-      // Keep the pinch point fixed to the moving shaft as the wrists rotate.
-      hand.tips[0].getWorldPosition(contact);
-      hand.root.position.set(grip.x-.5-contact.x,.5-grip.y-contact.y,0);
-      hand.arm.rotation.set(.78,.71,-.6,'YXZ');
+      hand.root.position.set(grip.x-.5,.5-grip.y,0);
+      hand.root.rotation.set(-.33-.46*grip.bow,0,-grip.angle,'ZXY');
+      hand.root.scale.set((i?1:-1)*1.4,1.4,1.4);
+      hand.arm.rotation.set(.16+.25*grip.bow,0,.59+(i?1:-1)*grip.angle*.65,'ZXY');
     });
     renderer.render(scene,camera);
   };

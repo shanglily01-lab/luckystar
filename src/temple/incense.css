@@ -35,11 +35,7 @@
   opacity: 1;
   filter: drop-shadow(0 6px 7px #1409059c);
 }
-.offering-censer:not(:disabled) {
-  pointer-events: auto;
-  cursor: pointer;
-  filter: drop-shadow(0 0 8px #ffb64a9c);
-}
+
 .offering-stick {
   position: absolute;
   height: 38%;
@@ -160,15 +156,24 @@
   pointer-events: none;
   background: radial-gradient(ellipse at 50% 45%, transparent 30%, #140b073d 70%, #090501b3);
 }
-.incense-rite .rite-view.offering-bowing { animation: offering-bow 2.65s ease-in-out both; }
-@keyframes offering-bow {
-  0%,100% { transform: none; }
-  40%,57% { transform: translateY(-8%) scale(1.18); }
-}
+.incense-courtyard { position:relative; width:100%; transform-origin:50% 100%; }
+.incense-rite[data-step=bowing] .incense-courtyard { will-change:transform; }
+.incense-rite .incense-title { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.incense-title .rite-leave { flex:none; border:1px solid #ac8156; border-radius:18px; }
+.incense-rite .rite-prayer { grid-template-columns:auto 1fr; align-items:center; gap:6px; }
+.incense-rite .rite-prayer > p,.incense-rite .rite-prayer textarea { grid-column:1/-1; }
+.incense-rite .rite-prayer .field { display:contents; }
+.incense-rite .rite-prayer .field span { grid-area:2/1; }
+.incense-rite .rite-prayer .rite-prayer-acts { grid-area:2/2; justify-content:flex-end; }
+.incense-rite .rite-prayer-acts > button { min-height:36px; margin:0; padding:5px 9px; font-size:13px; }
+.incense-rite .incense-pick { gap:8px; margin:0; position:sticky; bottom:0; }
+.incense-rite .incense-bundle { display:flex; flex:1; width:auto; align-items:center; justify-content:center; padding:5px; font-size:14px; min-height:44px; background:#6c3022; border-color:#bd8850; }
+.incense-rite .incense-bundle[data-preferred=true] { border-color:#ffdc84; }
+.incense-rite .incense-bundle img { width:16px; height:32px; }
+
 .incense-rite .rite-hud { text-align: center; }
 .incense-rite .rite-act { justify-self: center; margin: 0 auto; }
 .incense-rite .rite-hud .hint { font-size: .87rem; }
-.incense-rite .offering-count { font-size: .86rem; color: #ead4a9; letter-spacing: .12em; }
 .incense-rite .rite-prayer .field textarea { width:100%; min-width:0; font-size:16px; resize:vertical; }
 @media (min-width: 821px) and (min-height: 501px) {
   .incense-rite .rite-hud {
@@ -183,18 +188,25 @@
     padding: 18px 12px;
     gap: 14px;
   }
-  .incense-rite .incense-pick { gap: 6px; }
-  .incense-rite .incense-bundle { width: min(45%,82px); }
+  .incense-rite .incense-pick { flex-wrap:wrap; }
+  .incense-rite .incense-bundle { min-width:112px; }
 }
 @media (max-width: 820px) and (orientation: portrait) {
-  .incense-rite .rite-hud { height: min(244px, 37dvh); max-height: 40dvh; overflow: auto; margin: 6px auto; align-content: safe center; }
-  .incense-rite .rite-prayer-text { max-height: 3em; overflow: auto; }
-  .incense-rite .incense-bundle img { height: 54px; width: 22px; }
-  .incense-rite .incense-pick { margin: 2px; }
-  .incense-rite .rite-pan { overflow-x: auto; }
+  .incense-rite .rite-hud { max-height:60dvh; overflow:auto; margin:0 auto; padding:8px 12px calc(8px + env(safe-area-inset-bottom)); gap:6px; }
+  .incense-rite .rite-prayer textarea { min-height:58px; height:64px; padding:6px; }
+  .incense-rite .incense-courtyard, .incense-rite .incense-courtyard > .rite-bg { width:100%; height:100%; object-fit:contain; }
+  .incense-rite .rite-pan { overflow-x:auto; }
+  .incense-rite .rite-prayer-label { font-size:13px; }
+}
+@media (orientation:landscape) and (max-height:500px) {
+  .temple.is-rite .incense-rite { display:flex; flex-direction:row; height:100%; align-items:center; }
+  .incense-rite .rite-pan { flex:1; min-width:0; }
+  .incense-rite .rite-hud { width:clamp(260px,38vw,370px); max-height:100%; margin:0; overflow:auto; }
+  .incense-rite .rite-view .rite-bg { width:100%; height:auto; max-height:none; }
+  .incense-rite .rite-view { width:100%; overflow:hidden; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .offering-stage *, .incense-rite .rite-view.offering-bowing {
+  .offering-stage * {
     animation: none !important;
     transition: none;
   }

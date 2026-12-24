@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ARTICLES, PATH, hallOf, type HallId } from './catalog';
+import { ARTICLES, PATH, entryLabel, hallOf, type HallId } from './catalog';
 import './guide.css';
 
 export function HallGuide({ initial, onClose }: { initial: HallId; onClose: () => void }) {
@@ -24,14 +24,18 @@ export function HallGuide({ initial, onClose }: { initial: HallId; onClose: () =
     <article key={id}>
       <div className="guide-title">{folk ? '民间信俗' : hall.incense ? '佛门殿堂' : '寺院巡礼'}</div>
       <h2>{hall.mantra || hall.name}</h2>
+      <section className="guide-focus">
+        <strong>{hall.focus}</strong>
+        <p>{hall.seek}</p>
+      </section>
       <p>{hall.note}</p>
       <h3>{hall.incense ? folk ? '神像与典故' : '尊像与表法' : '所见与寓意'}</h3>
       <p>{hall.imageMeaning}</p>
-      <h3>发愿与践行</h3><p>{hall.seek}</p>
+      <h3>发愿文</h3>
       <blockquote>{hall.prayer}</blockquote>
       <h3>{folk ? '礼敬之仪' : '参礼之仪'}</h3>
       <p>{hall.etiquette}</p>
-      {hall.incense && <p className="guide-route">本寺参礼次第 · 院中上香 → 侧门入殿 → 拜垫三礼</p>}
+      {hall.incense && <p className="guide-route">由侧门{entryLabel(hall.id)}，择左右拜垫行三礼。院中拈香随愿。</p>}
       {hall.paper && <p className="guide-route">院外化宝炉供民俗寄愿，焚化纸钱全凭自愿。</p>}
       <h3>佛门常识</h3>
       {ARTICLES.map(item=><details key={item.title}><summary>{item.title}</summary><p>{item.body}</p></details>)}

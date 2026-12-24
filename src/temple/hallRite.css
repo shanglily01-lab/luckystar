@@ -19,7 +19,7 @@ dialog.hall-rite {
 .bow-prepare .field { display:contents; color:#f2d29b; }
 .bow-prepare .field textarea { width:100%; font-size:16px; line-height:1.55; color:#fff1d4; background:#170d09; padding:10px; resize:vertical; }
 .bow-prepare .rite-prayer-acts { grid-area:2/2; justify-content:flex-end; }
-.bow-prepare .rite-prayer-acts button { margin:0; font-size:13px; padding:4px 10px; }
+.bow-prepare .rite-prayer-acts > button { min-height:36px; margin:0; font-size:13px; padding:4px 10px; }
 .bow-prepare .rite-prayer-acts .hint { font-size:13px; color:#e6cfa9; }
 .bow-prepare > .rite-act { padding:10px 36px; margin:12px 0 0; }
 .bow-caption { max-height:32dvh; color:#ffce7f; font-size:15px; letter-spacing:.09em; }

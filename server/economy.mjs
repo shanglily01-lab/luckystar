@@ -9,16 +9,18 @@ export const COSTS = {
 
 export const REWARDS = { register: 50, inviter: 20, checkin: 10 };
 
+export const WELCOME_GOODS = { incense: 3, water: 3, paper: 3 };
+
 const halls = ['maitreya', 'mahavira', 'guanyin', 'wenshu', 'wenchang', 'yaoshi', 'dizang', 'wealth'];
 const goods = (id, name, coins, kind, usage, places = halls) => ({ id, name, coins, kind, usage, places });
 
 export const TEMPLE_GOODS = [
   goods('incense', '清香一炉', 5, 'ritual', '八座殿院的香炉前，点燃并插上三支清香，消耗一炉。'),
   goods('sandal', '檀香一炉', 15, 'ritual', '八座殿院的香炉前，点燃并插上三支檀香，消耗一炉。'),
-  goods('paper', '纸钱一份', 10, 'ritual', '在天王殿、大雄宝殿、地藏殿或财神庙的化宝炉焚化，也可供给地藏殿往生牌。', ['dizang','wealth','maitreya','mahavira']),
+  goods('paper', '纸钱一把', 10, 'ritual', '在天王殿、大雄宝殿、地藏殿或财神庙的化宝炉焚化，也可供给地藏殿往生牌。', ['dizang','wealth','maitreya','mahavira']),
   goods('ribbon', '许愿红绸一条', 10, 'ritual', '在许愿池写下心愿，系一条红绸。还愿免费。', ['pool']),
   goods('memorial', '往生牌', 50, 'ritual', '在地藏殿填写故人姓名，立一块往生牌。之后可免费寄语。', ['dizang']),
-  goods('water', '净水一杯', 2, 'offer', '进入任一供养殿堂，点「供养」奉上净水，本次参拜可见。'),
+  goods('water', '清水一碗', 2, 'offer', '进入任一供养殿堂，点「供养」奉上清水，本次参拜可见。'),
   goods('flower', '鲜花一束', 5, 'offer', '在殿内点「供养」，将鲜花摆上供桌，本次参拜可见。'),
   goods('fruit', '鲜果一份', 5, 'offer', '在殿内点「供养」，将鲜果摆上供桌，本次参拜可见。'),
   goods('candle', '蜡烛一对', 5, 'offer', '在殿内点「供养」，点亮一对红烛，本次参拜可见。'),

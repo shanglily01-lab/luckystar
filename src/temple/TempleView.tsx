@@ -7,7 +7,7 @@ import { sceneImage } from './images';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from '../auth';
 import type { Profile } from '../types';
-import { ARTICLES, DEAD_RELATIONS, WISH_KINDS, hallOf, nextHall, prevHall, type HallId } from './catalog';
+import { ARTICLES, DEAD_RELATIONS, WISH_KINDS, entryLabel, hallOf, nextHall, prevHall, type HallId } from './catalog';
 import { ShrineTower } from './ShrineTower';
 import { loadBook, saveBook, type Book } from './records';
 import { VisitorNeedProfile, VisitorWash } from './VisitorPresence';
@@ -139,7 +139,10 @@ function WaysHit({ onClick }: { onClick: () => void }) {
   );
 }
 
-function ScenePan({ watch, children }: { watch: string; children: ReactNode }) {
+function ScenePan({ watch, title, focus, note, etiquette, entrances, children }: { watch: string; title: string; focus?: string; note?: string; etiquette?: string; entrances?: ReactNode; children: ReactNode }) {
+  const [detail, setDetail] = useState<string | null>(null);
+  const zoomed = detail === watch;
+
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -169,8 +172,24 @@ function ScenePan({ watch, children }: { watch: string; children: ReactNode }) {
       el.removeEventListener('scroll', syncCaption);
       window.removeEventListener('resize', center);
     };
-  }, [watch]);
-  return <div className="scene-pan" ref={ref}>{children}</div>;
+  }, [watch, zoomed]);
+  return <>
+    <div className="scene-heading">
+      <div><strong>{title}</strong>{focus && <span>{focus}</span>}</div>
+      <button type="button" aria-pressed={zoomed} onClick={()=>setDetail(zoomed ? null : watch)}>
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
+          <circle cx="8" cy="8" r="6"/><path d="M12.5 12.5 18 18M5 8h6"/>{!zoomed && <path d="M8 5v6"/>}
+        </svg>
+        {zoomed ? '恢复全景' : '放大细看'}
+      </button>
+    </div>
+    <div className={zoomed ? 'scene-pan is-zoomed' : 'scene-pan'} ref={ref}>{children}</div>
+    {entrances}
+    {note && !zoomed && <div className="scene-context">
+      <p>{note}</p>
+      {etiquette && <p><b>参礼提示</b>{etiquette}</p>}
+    </div>}
+  </>;
 }
 
 function SceneDock({
@@ -195,49 +214,26 @@ function SceneDock({
   );
 }
 
-function DoorHit({
-  side,
-  label,
-  sign,
-  disabled = false,
-  onClick,
-}: {
+function DoorHit({ side, label, onClick }: {
   side: 'left' | 'right' | 'center' | 'tower';
   label: string;
-  sign?: string;
-  disabled?: boolean;
   onClick: () => void;
 }) {
-  const marker = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const el = marker.current;
-    if (!el || !('IntersectionObserver' in window)) return;
-    // Portrait scenes pan horizontally. Keep the doorway clickable even when its sign is clipped.
-    const observer = new IntersectionObserver(([entry]) => {
-      el.classList.toggle('is-clipped', entry.intersectionRatio < .99);
-    }, { root: el.closest('.scene-pan'), threshold: .99 });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [sign]);
+  return <button className={`door-hit door-${side}`} type="button" onClick={onClick} aria-label={label} />;
+}
 
-  return (
-    <button
-      className={`door-hit door-${side}${sign ? ' is-entry' : ''}`}
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      aria-label={label}
-    >
-      {sign ? (
-        <span ref={marker} className="entry-sign" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M2.5 8 8 3l5.5 5M2.5 13 8 8l5.5 5" />
-          </svg>
-          {sign}
-        </span>
-      ) : <span className="tip">{label}</span>}
-    </button>
-  );
+// Keep the actual doorways tappable, with a separate, unobstructed row of signs.
+function Entrances({ id, onEnter }: { id: HallId; onEnter: () => void }) {
+  const doors = id === 'tower' ? [''] : id === 'office' || id === 'library' || id === 'gate'
+    ? ['左门', '正门', '右门'] : ['左门', '右门'];
+  return <nav className="entrances" aria-label={hallOf(id).name + '入口'}>
+    {doors.map(door => <button key={door} type="button" className="entry-sign" onClick={onEnter}>
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M2.5 8 8 3l5.5 5M2.5 13 8 8l5.5 5" />
+      </svg>
+      {door}{entryLabel(id)}
+    </button>)}
+  </nav>;
 }
 
 function ScenePanel({
@@ -544,25 +540,23 @@ export function TempleView({
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(id))} />
         {!visitor && <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
         {washing && visitor ? <VisitorWash visitor={visitor} onDone={finishWash} /> : null}
-        <ScenePan watch="gate">
+        <ScenePan watch="gate" title="山門" entrances={washed && <Entrances id="gate" onEnter={enterFromGate} />} note={hallOf('gate').note} etiquette={hallOf('gate').etiquette}>
         <figure className="scene scene-gate">
           <img className="facade" {...sceneImage('/temple/gate.jpg?v=12')} alt="棲雲寺" />
           <NightLights src={'/temple/gate.jpg?v=12'} />
           <Plaque text="棲雲寺" />
-          <span className="couplet right tone-red" tabIndex={0}>
+          <span className="couplet right tone-red">
             {[...COUPLETS.gate!.upper].map((ch, index) => <i key={index}>{ch}</i>)}
-            <em className="zoom">{COUPLETS.gate!.upper}</em>
           </span>
-          <span className="couplet left tone-red" tabIndex={0}>
+          <span className="couplet left tone-red">
             {[...COUPLETS.gate!.lower].map((ch, index) => <i key={index}>{ch}</i>)}
-            <em className="zoom">{COUPLETS.gate!.lower}</em>
           </span>
           <button className={washing ? 'wash-hit is-washing' : 'wash-hit'} type="button" onClick={wash} disabled={washing} aria-label="净手">
             <span className="tip">{washing ? '净手中' : washed ? '手已洗净' : '石盆净手'}</span>
           </button>
-          <DoorHit side="left" label="入寺，前往客堂" sign={washed ? '入寺' : undefined} onClick={enterFromGate} />
-          <DoorHit side="center" label="入寺，前往客堂" sign={washed ? '入寺' : undefined} onClick={enterFromGate} />
-          <DoorHit side="right" label="入寺，前往客堂" sign={washed ? '入寺' : undefined} onClick={enterFromGate} />
+          <DoorHit side="left" label="入寺，前往客堂" onClick={enterFromGate} />
+          <DoorHit side="center" label="入寺，前往客堂" onClick={enterFromGate} />
+          <DoorHit side="right" label="入寺，前往客堂" onClick={enterFromGate} />
           <button className="notice-board" type="button" onClick={() => setPanel('guide')} aria-label="入寺须知">
             <span>入寺须知</span>
           </button>
@@ -620,19 +614,17 @@ export function TempleView({
         <StageFill src={scene.src} />
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(id))} />
         {!visitor && <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
-        <ScenePan watch={place}>
+        <ScenePan watch={place} title={behind + ' · 往' + ahead}>
         <figure className={scene.src.includes('road-gate-office') ? 'scene scene-road scene-road-office' : 'scene scene-road'}>
           <img className="facade" {...sceneImage(scene.src)} alt={`${behind}通往${ahead}的山路`} />
           <NightLights src={scene.src} />
           {scene.src.includes('road-gate-office') ? (
             <>
-              <span className="couplet right tone-red" tabIndex={0}>
+              <span className="couplet right tone-red">
                 {[...'一径松风迎客履'].map((ch, index) => <i key={index}>{ch}</i>)}
-                <em className="zoom">一径松风迎客履</em>
               </span>
-              <span className="couplet left tone-red" tabIndex={0}>
+              <span className="couplet left tone-red">
                 {[...'三门云影入堂心'].map((ch, index) => <i key={index}>{ch}</i>)}
-                <em className="zoom">三门云影入堂心</em>
               </span>
             </>
           ) : null}
@@ -666,16 +658,14 @@ export function TempleView({
   const showInside = Boolean(scene?.inside && entered);
   const picture = showInside ? scene?.inside : scene?.cover;
   const frontOpen = hall.id === 'office' || hall.id === 'library';
-  const entryAction = hall.id === 'office' ? '入客堂' : hall.id === 'library' ? '入阁' : '入殿';
+  const entryAction = entryLabel(hall.id);
   const hallBurn = burnState(burns[hall.id], now);
 
   function chooseSeat(seat: 'left' | 'right') {
-    if (!offered.includes(hall.id)) return setDoorNote('请先于殿院上香');
     setKneelSeat(seat);
   }
 
   function inquire() {
-    if (!offered.includes(hall.id)) return setDoorNote('上香礼毕后，再向'+hall.back?.name+'问讯');
     setPanel('inquiry');
   }
 
@@ -774,7 +764,6 @@ export function TempleView({
     />;
   }
 
-  const kneelingOpen = Boolean(hall.incense && showInside && offered.includes(hall.id) && !bowed.includes(hall.id));
   const yardCaption = hall.id === 'office'
     ? (showInside ? '轻触柜台，可再阅道具价目表。' : '由任一门入客堂，阅览道具价目表。')
     : hall.id === 'library'
@@ -785,10 +774,10 @@ export function TempleView({
           ? '塔前合掌祈愿，入塔瞻礼佛龛。'
         : hall.incense && !showInside
             ? (offered.includes(hall.id)
-              ? (hallBurn === 'spent' ? '供香已尽，请由侧门入殿。' : '上香已毕，请由侧门入殿。')
-              : (hall.paper ? '炉前拈香，侧门入殿。化宝炉供民俗寄愿。' : '炉前拈香，侧门入殿。'))
+              ? (hallBurn === 'spent' ? '供香已尽，请由侧门'+entryAction+'。' : '上香已毕，请由侧门'+entryAction+'。')
+              : '可直接由侧门'+entryAction+'礼拜，拈香随愿。')
             : hall.incense && showInside
-              ? (bowed.includes(hall.id) ? '三礼已毕，静心回向。' : offered.includes(hall.id) ? '请择左右拜垫，合掌礼拜。' : '请先于殿院上香，再入殿礼拜。')
+              ? (bowed.includes(hall.id) ? '三礼已毕，静心回向。' : '请择左右拜垫，合掌礼拜。')
               : hall.seek;
 
   return (
@@ -797,7 +786,7 @@ export function TempleView({
       <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(id))} />
       {!visitor && <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
       {washing && visitor && hall.id === 'gate' ? <VisitorWash visitor={visitor} onDone={finishWash} /> : null}
-      {kneelSeat && showInside && hall.incense && offered.includes(hall.id) && !bowed.includes(hall.id) && (
+      {kneelSeat && showInside && hall.incense && !bowed.includes(hall.id) && (
         <HallRite hall={hall} visitor={visitor} seat={kneelSeat} photo={picture!}
           onCancel={()=>setKneelSeat(null)}
           onDone={()=>{
@@ -810,7 +799,10 @@ export function TempleView({
       )}
       <article className={scene ? 'hall scene-hall' : 'hall'}>
         {scene ? (
-          <ScenePan watch={`${hall.id}:${showInside ? 'in' : 'yard'}`}>
+          <ScenePan key={picture} title={hall.name} focus={hall.focus}
+            entrances={!showInside && (scene.inside || hall.id==='tower') &&
+              <Entrances id={hall.id} onEnter={hall.id==='tower' ? () => setPanel('shrine') : enterSide} />}
+            note={showInside ? hall.imageMeaning : hall.note} etiquette={hall.etiquette} watch={`${hall.id}:${showInside ? 'in' : 'yard'}`}>
           <figure className={`scene scene-${hall.id}${showInside ? ' is-inside' : ''}`}>
             <img className={showInside ? 'inside' : 'facade'} {...sceneImage(picture || '')} alt={hall.name} />
             <NightLights src={picture || ''} />
@@ -821,25 +813,21 @@ export function TempleView({
             ) : null}
             {!showInside && COUPLETS[hall.id] ? (
               <>
-                <span className={`couplet right ${COUPLET_TONE[hall.id] || ''}`} tabIndex={0}>
+                <span className={`couplet right ${COUPLET_TONE[hall.id] || ''}`}>
                   {[...COUPLETS[hall.id]!.upper].map((ch, index) => <i key={index}>{ch}</i>)}
-                  <em className="zoom">{COUPLETS[hall.id]!.upper}</em>
                 </span>
-                <span className={`couplet left ${COUPLET_TONE[hall.id] || ''}`} tabIndex={0}>
+                <span className={`couplet left ${COUPLET_TONE[hall.id] || ''}`}>
                   {[...COUPLETS[hall.id]!.lower].map((ch, index) => <i key={index}>{ch}</i>)}
-                  <em className="zoom">{COUPLETS[hall.id]!.lower}</em>
                 </span>
               </>
             ) : null}
             {!showInside && SIDE_COUPLETS[hall.id] ? (
               <>
-                <span className={`couplet flank right ${COUPLET_TONE[hall.id] || ''}`} tabIndex={0}>
+                <span className={`couplet flank right ${COUPLET_TONE[hall.id] || ''}`}>
                   {[...SIDE_COUPLETS[hall.id]!.upper].map((ch, index) => <i key={index}>{ch}</i>)}
-                  <em className="zoom">{SIDE_COUPLETS[hall.id]!.upper}</em>
                 </span>
-                <span className={`couplet flank left ${COUPLET_TONE[hall.id] || ''}`} tabIndex={0}>
+                <span className={`couplet flank left ${COUPLET_TONE[hall.id] || ''}`}>
                   {[...SIDE_COUPLETS[hall.id]!.lower].map((ch, index) => <i key={index}>{ch}</i>)}
-                  <em className="zoom">{SIDE_COUPLETS[hall.id]!.lower}</em>
                 </span>
               </>
             ) : null}
@@ -858,19 +846,19 @@ export function TempleView({
             {!showInside && hall.incense ? <YardCenser burn={hallBurn} onOpen={() => setYardRite('incense')} /> : null}
             {hall.id === 'tower' ? (
               <>
-                <DoorHit side="tower" label="入塔参观" sign="入塔" onClick={() => setPanel('shrine')} />
+                <DoorHit side="tower" label="入塔参观" onClick={() => setPanel('shrine')} />
                 <button className="pray-hit" type="button" onClick={() => setYardRite('pray')} aria-label="双手合十祈福">
                   <span className="tip">合十祈福</span>
                 </button>
               </>
             ) : scene.inside && !showInside ? (
               <>
-                <DoorHit side="left" label={`左侧门${entryAction}`} sign={entryAction} onClick={enterSide} />
-                <DoorHit side="right" label={`右侧门${entryAction}`} sign={entryAction} onClick={enterSide} />
+                <DoorHit side="left" label={`左侧门${entryAction}`} onClick={enterSide} />
+                <DoorHit side="right" label={`右侧门${entryAction}`} onClick={enterSide} />
                 {frontOpen ? (
-                  <DoorHit side="center" label={`正门${entryAction}`} sign={entryAction} onClick={enterSide} />
+                  <DoorHit side="center" label={`正门${entryAction}`} onClick={enterSide} />
                 ) : (
-                  <DoorHit side="center" label="请由侧门入殿" onClick={() => setDoorNote('正门暂闭，请由左右侧门入殿。')} />
+                  <DoorHit side="center" label={'请由侧门'+entryAction} onClick={() => setDoorNote('正门暂闭，请由左右侧门'+entryAction+'。')} />
                 )}
               </>
             ) : null}
@@ -923,9 +911,7 @@ export function TempleView({
               </button>
             ) : null}
             {hall.id === 'tower' && yardRite === 'pray' ? (
-              <div className="rite-layer">
-                <TowerPrayer visitor={visitor} onLeave={() => setYardRite(null)} />
-              </div>
+              <TowerPrayer visitor={visitor} onLeave={() => setYardRite(null)} />
             ) : null}
             {((showInside && hall.incense) || hall.id==='pool') && <>
               <button className="supply-open" onClick={()=>{setFocus('menu');setPanel('altar')}}>{hall.id==='pool'?'点莲花灯':'供养'}</button>
@@ -975,7 +961,7 @@ export function TempleView({
                 <Inquiry back={hall.back} />
               </ScenePanel>
             ) : null}
-            <p className="scene-caption">{doorNote || (kneelingOpen && !kneelSeat ? '请择左右拜垫，至心礼拜。' : yardCaption)}</p>
+            <p className="scene-caption"><strong className="scene-focus">{hall.focus}</strong>{doorNote || yardCaption}</p>
           </figure>
           </ScenePan>
         ) : null}
@@ -985,7 +971,6 @@ export function TempleView({
               ...(showInside
                 ? [{ label: '返回殿院', onClick: () => { setEntered(false); setPanel(null); setKneelSeat(null); setDoorNote(''); } }]
                 : [
-                    ...(scene.inside ? [{ label: frontOpen ? entryAction : '侧门入殿', onClick: enterSide, primary: true }] : []),
                     { label: backName(hall.id), onClick: () => walkBack(hall.id) },
                     {
                       label: aheadName(hall.id) === '出寺' ? '出寺' : `往${aheadName(hall.id)}`,
@@ -994,16 +979,16 @@ export function TempleView({
                     },
                   ]),
               ...(showInside && hall.incense && !bowed.includes(hall.id) && !kneelSeat
-                ? offered.includes(hall.id) ? [
+                ? [
                     { label: '左垫礼拜', onClick: () => chooseSeat('left') },
                     { label: '右垫礼拜', onClick: () => chooseSeat('right') },
-                  ] : [{ label: '往院上香', onClick: () => {setEntered(false); setYardRite('incense');} }]
+                  ]
                 : []),
               ...(showInside && hall.back && !kneelSeat ? [{label: '问讯', onClick: inquire}] : []),
               ...(!showInside && hall.incense ? [{ label: '上香', onClick: () => setYardRite('incense') }] : []),
               { label: '参礼导览', onClick: () => setGuideOpen(true) },
               ...(!showInside && hall.paper ? [{ label: '焚化纸钱', onClick: () => openFurnace() }] : []),
-              ...(hall.id === 'tower' ? [{ label: '合十祈福', onClick: () => setYardRite('pray') }, { label: '入塔参观', onClick: () => setPanel('shrine'), primary: true }] : []),
+              ...(hall.id === 'tower' ? [{ label: '合十祈福', onClick: () => setYardRite('pray') }] : []),
               ...(hall.id === 'office' && showInside ? [{ label: '道具价目表', onClick: () => setPanel('shop') }] : []),
               ...((showInside && hall.incense) || hall.id==='pool' ? [{label:hall.id==='pool'?'点莲花灯':'供养',onClick:()=>{setFocus('menu');setPanel('altar')}}] : []),
               ...(hall.id === 'pool' ? [{ label: '系红绸', onClick: () => setPanel('wish') }] : []),

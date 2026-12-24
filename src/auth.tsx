@@ -1,4 +1,6 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { HALLS, type HallId } from './temple/catalog';
+import { TEMPLE_GOODS } from '../server/economy.mjs';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 export type AccountUser = {
   id: string;
@@ -21,7 +23,8 @@ export type Goods = {
   id: string; name: string; coins: number | null; count: number;
   kind: 'ritual' | 'offer' | 'figure' | 'premium';
   usage: string;
-  places: import('./temple/catalog').HallId[] | ['personal'];
+  places?: (HallId | 'personal')[];
+  place?: string | string[];
 };
 export type ItemUse = { id: string; goodsId: string; hall: string; at: string; until?: string };
 export type Session = {
@@ -65,13 +68,45 @@ async function request<T>(path: string, body?: unknown): Promise<T> {
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
   });
-  const data = await response.json().catch(() => ({}));
+  const data = await response.json().catch(() => null);
+  if (!data || typeof data !== 'object') throw new Error('未收到有效回执，请刷新并核对余额及背包。');
   if (!response.ok) throw new Error(typeof data.error === 'string' ? data.error : '请求失败');
   return data as T;
 }
 
+const destinations = new Set<string>(['personal', ...HALLS.map(hall => hall.id)]);
+
+// Accept legacy place, current places, or a partial item without either field.
+// Only use known destinations when building labels and travel buttons.
+export function goodsPlaces(item: Goods): (HallId | 'personal')[] {
+  for (const raw of [item.places, item.place, TEMPLE_GOODS.find(g => g.id === item.id)?.places]) {
+    const values = typeof raw === 'string' ? [raw] : raw;
+    if (!Array.isArray(values)) continue;
+    if (!values.length) return [];
+    const valid = values.filter((id): id is HallId | 'personal' => typeof id === 'string' && destinations.has(id));
+    if (valid.length) return [...new Set(valid)];
+  }
+  return [];
+}
+
+// Older API versions only return id, name, coins and count. Never replace
+// a server price or balance with a client default.
+function withGoodsInfo(session: Session | null): Session | null {
+  if (!session) return null;
+  const bag = (Array.isArray(session.bag) ? session.bag : []).map(item => {
+    const info = TEMPLE_GOODS.find(goods => goods.id === item.id);
+    return {
+      ...item,
+      kind: info?.kind === 'premium' ? info.kind : item.kind ?? info?.kind ?? 'ritual',
+      usage: item.usage ?? info?.usage ?? '',
+    };
+  });
+  return { ...session, bag };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [rawSession, setSession] = useState<Session | null>(null);
+  const session = useMemo(() => withGoodsInfo(rawSession), [rawSession]);
   const [ready, setReady] = useState(false);
   const [offline, setOffline] = useState(false);
 
@@ -126,7 +161,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function exchangeTemple(goodsId: string) {
-    setSession(await request<Session>('/api/temple/exchange', { goodsId }));
+    const next = await request<Session>('/api/temple/exchange', { goodsId });
+    if (!Array.isArray(next.bag) || !Number.isFinite(next.balance)) {
+      throw new Error('兑换回执不完整，请刷新并核对余额及背包。');
+    }
+    setSession(next);
   }
 
   async function consumeTemple(goodsId: string, hall: string) {

@@ -65,7 +65,7 @@ export function App() {
         params.delete('activate');
         const query = params.toString();
         window.history.replaceState({}, '', query ? `${window.location.pathname}?${query}` : window.location.pathname);
-        setFlash({ text: '邮箱已激活，注册金币已到账。请填写姓名、生辰和性别。' });
+        setFlash({ text: '邮箱已激活，注册金币与供品已到账。请填写姓名、生辰和性别。' });
         setHistory(['temple', 'account']);
       })
       .catch((reason) => {

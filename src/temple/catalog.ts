@@ -15,10 +15,22 @@ export type HallId =
   | 'wealth'
   | 'pool';
 
+export function entryLabel(id: HallId) {
+  switch (id) {
+    case 'guanyin': case 'wenshu': case 'wenchang': case 'library': return '入阁';
+    case 'wealth': return '入庙';
+    case 'office': return '入客堂';
+    case 'tower': return '入塔';
+    case 'gate': return '入寺';
+    default: return '入殿';
+  }
+}
+
 export type Hall = {
   id: HallId;
   name: string;
   kicker: string;
+  focus: string;
   statue: string;
   mantra: string;
   seek: string;
@@ -38,6 +50,7 @@ export const HALLS: Hall[] = [
     id: 'gate',
     name: '山門',
     kicker: '入寺',
+    focus: '净手摄心',
     statue: 'gate',
     mantra: '',
     seek: '净手摄心，恭敬入寺。',
@@ -54,6 +67,7 @@ export const HALLS: Hall[] = [
     id: 'office',
     name: '客堂',
     kicker: '兑换',
+    focus: '请香供养',
     statue: 'office',
     mantra: '',
     seek: '随力供养，贵在发心。',
@@ -70,6 +84,7 @@ export const HALLS: Hall[] = [
     id: 'library',
     name: '藏經閣',
     kicker: '阅读',
+    focus: '闻法明理',
     statue: 'library',
     mantra: '',
     seek: '闻法思惟，依教奉行。',
@@ -86,6 +101,7 @@ export const HALLS: Hall[] = [
     id: 'maitreya',
     name: '彌勒 · 天王殿',
     kicker: '中轴第一殿',
+    focus: '宽心解忧 · 广结善缘',
     statue: 'maitreya',
     mantra: '南无当来下生弥勒尊佛',
     seek: '愿学宽容，常生欢喜，善待一切来者。',
@@ -103,6 +119,7 @@ export const HALLS: Hall[] = [
     id: 'mahavira',
     name: '大雄寶殿',
     kicker: '主殿',
+    focus: '阖家平安 · 福慧双修',
     statue: 'sakyamuni',
     mantra: '南无本师释迦牟尼佛',
     seek: '感念佛恩，愿家眷安和，身口意常行善法。',
@@ -119,6 +136,7 @@ export const HALLS: Hall[] = [
     id: 'guanyin',
     name: '觀音閣',
     kicker: '配殿',
+    focus: '亲眷安宁 · 家庭和合',
     statue: 'guanyin',
     mantra: '南无观世音菩萨',
     seek: '为亲眷安宁、家庭和合发愿，也愿自己能体恤他人。',
@@ -135,6 +153,7 @@ export const HALLS: Hall[] = [
     id: 'wenshu',
     name: '文殊閣',
     kicker: '配殿',
+    focus: '开启智慧 · 明辨是非',
     statue: 'wenshu',
     mantra: '南无文殊师利菩萨',
     seek: '愿于学业、抉择与处世之际，明辨是非，远离偏执。',
@@ -151,6 +170,7 @@ export const HALLS: Hall[] = [
     id: 'wenchang',
     name: '文昌閣',
     kicker: '民间',
+    focus: '学业考试 · 求职立业',
     statue: 'wenchang',
     mantra: '文昌帝君',
     seek: '为求学、应试与立业陈愿，以笃学守信自勉。',
@@ -167,6 +187,7 @@ export const HALLS: Hall[] = [
     id: 'yaoshi',
     name: '藥師殿',
     kicker: '配殿',
+    focus: '身心安康 · 消解病苦',
     statue: 'yaoshi',
     mantra: '南无消灾延寿药师佛',
     seek: '为病者及照护者祈愿身心安稳。祈愿可作精神慰藉，就医用药仍请遵医嘱。',
@@ -183,6 +204,7 @@ export const HALLS: Hall[] = [
     id: 'tower',
     name: '延壽塔',
     kicker: '生祠',
+    focus: '祈福延寿 · 亲眷康泰',
     statue: 'tower',
     mantra: '',
     seek: '祈愿亲眷身心康泰，福慧增长。',
@@ -199,6 +221,7 @@ export const HALLS: Hall[] = [
     id: 'dizang',
     name: '地藏殿',
     kicker: '配殿',
+    focus: '追思先人 · 回向亡亲',
     statue: 'dizang',
     mantra: '南无地藏王菩萨',
     seek: '追念故亲，以善行回向亡者，亦愿在世眷属平安。',
@@ -215,6 +238,7 @@ export const HALLS: Hall[] = [
     id: 'wealth',
     name: '財神廟',
     kicker: '民间',
+    focus: '正财丰足 · 事业顺遂',
     statue: 'zhaogongming',
     mantra: '财神',
     seek: '愿生计安稳，经营有道，取财有义，余力济人。',
@@ -232,6 +256,7 @@ export const HALLS: Hall[] = [
     id: 'pool',
     name: '許願池',
     kicker: '庭中',
+    focus: '寄愿祈福 · 践行所愿',
     statue: 'pool',
     mantra: '',
     seek: '发愿宜具体，践愿贵持久。',
@@ -274,10 +299,10 @@ export const WISH_KINDS = ['平安', '前程', '婚姻', '财运', '健康', '�
 export const WEALTH_ASKS = ['稳定收入', '生意', '周转'] as const;
 
 export const ARTICLES = [
-  { title: '参礼次第', body: '本寺参礼自山门净手始。经客堂，礼天王殿、大雄宝殿，再随愿参访各殿。殿外可拈香，入殿请循左右侧门，礼敬时可选两侧拜垫。各寺仪轨有别，实地参访请依常住引导。' },
+  { title: '参礼次第', body: '本寺参礼自山门净手始。经客堂，礼天王殿、大雄宝殿，再随愿参访各殿。拈香随愿，亦可直接由左右侧门进入，礼敬时可选两侧拜垫。各寺仪轨有别，实地参访请依常住引导。' },
   { title: '合掌与问讯', body: '合掌时十指并拢，两掌相合，置于胸前，以示收摄身心。问讯时合掌躬身，徐徐直身。顶礼则屈膝俯身，额触拜垫，以表谦恭。行动不便者也可合掌致敬。' },
   { title: '拈香与供养', body: '香、花、灯、果、净水皆可表敬意。三支香可借喻戒、定、慧。本寺画面中三支同燃，持香三拜，每拜间隔五秒，礼毕一同入炉。此为场景交互节奏，香品多寡与价格不衡量发心深浅。' },
   { title: '发愿与回向', body: '发愿，是立下愿意践行的善念。回向，是将所修善行的功德，愿与他人共享。譬如为亲人祈安，也可发愿多加陪伴，并愿天下孤独者皆有依怙。' },
-  { title: '民俗与追思', body: '焚化纸钱是民间寄托哀思、祈安纳福的习俗。本寺仅在部分殿院设虚拟化宝炉，随愿参与。礼佛、入殿、追思均无须焚纸。也可默念、献花、行善回向。' },
+  { title: '民俗与追思', body: '焚化纸钱是民间寄托哀思、祈安纳福的习俗。本寺仅在部分殿院设虚拟化宝炉，随愿参与。礼佛、参访、追思均无须焚纸。也可默念、献花、行善回向。' },
   { title: '心经', body: '《般若波罗蜜多心经》节选 · 唐玄奘译\n\n观自在菩萨，行深般若波罗蜜多时，照见五蕴皆空，度一切苦厄。\n\n五蕴指色、受、想、行、识。观照身心因缘和合、时时迁变，是学习放下执著的起点。' },
 ];

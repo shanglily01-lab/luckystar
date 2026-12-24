@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useAuth, type Goods } from '../auth';
+import { goodsPlaces, useAuth, type Goods } from '../auth';
 import { imageUrl } from './images';
 import { hallOf, type HallId } from './catalog';
 import { loadBook } from './records';
@@ -7,7 +7,7 @@ import './inventory.css';
 
 export type Trip = { hall: HallId; item: string };
 const tabs = { bag: '背包', shop: '价目表', figures: '我的佛龛', history: '使用记录' };
-const types = { all: '全部', light: '香烛灯供', offering: '花果净水', wish: '祈愿追思', figure: '小佛像' };
+const types = { all: '全部', light: '香烛灯供', offering: '花果清水', wish: '祈愿追思', figure: '小佛像' };
 function categoryOf(item: Goods) {
   if (item.kind === 'figure') return 'figure';
   if (['incense','sandal','candle','oil','lotus'].includes(item.id)) return 'light';
@@ -34,10 +34,13 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin }: {
   const [tab,setTab] = useState(initial);
   const [category,setCategory] = useState<keyof typeof types>('all');
   const [chosen,choose] = useState('');
+  const confirmation = useRef<HTMLDialogElement>(null);
   const activeCard = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (chosen) activeCard.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [chosen]);
+    if (!chosen) return;
+    if (tab === 'shop') confirmation.current?.showModal();
+    else activeCard.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [chosen, tab]);
   const [busy,setBusy] = useState(false);
   const [note,setNote] = useState('');
   if (!session) return <p>{offline ? '暂时无法获取价目表，请检查连接后重试。' : '正在读取道具…'}</p>;
@@ -50,6 +53,8 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin }: {
     ? Object.keys(types).filter(key => key !== 'all' && (category === 'all' || key === category))
         .map(key => ({ title: types[key as keyof typeof types], items: bag.filter(g => g.kind !== 'premium' && g.coins !== null && categoryOf(g) === key) }))
     : [{ title: '', items: owned }];
+  const purchase = tab === 'shop' ? bag.find(g => g.id === chosen) : undefined;
+  const places = purchase ? goodsPlaces(purchase) : [];
   const collection = bag.filter(g=>g.kind==='figure' && enshrined(g));
   async function transact(item:Goods, buy:boolean) {
     if (busy) return;
@@ -59,10 +64,12 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin }: {
       if (buy) await exchangeTemple(item.id);
       else await consumeTemple(item.id,'personal');
       setNote(item.name + (buy ? '已放入背包' : '已请入个人佛龛'));
-      choose(buy ? item.id : '');
+      choose('');
       if (!buy) setTab('figures');
     } catch (err) {
-      setNote(err instanceof Error ? err.message : '操作未完成，请重试');
+      choose('');
+      setNote(err instanceof TypeError ? '连接中断，请刷新核对余额和背包，避免重复兑换。' :
+        err instanceof Error ? err.message : '操作未完成，请重试');
     } finally {setBusy(false);}
   }
   function switchTab(next:keyof typeof tabs) {
@@ -81,8 +88,23 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin }: {
     {tab==='shop' && <div className="goods-filter" role="group" aria-label="道具分类">{(Object.keys(types) as (keyof typeof types)[]).map(key =>
       <button key={key} disabled={busy} aria-pressed={category===key} onClick={()=>{setCategory(key);choose('');setNote('')}}>{types[key]}</button>
     )}</div>}
-    <div className="inventory-list" key={tab+category}>
     {note && <p className="goods-notice" role="status">{note}</p>}
+    {purchase && <dialog className="goods-confirm" ref={confirmation} aria-label="确认兑换"
+      onCancel={event=>{event.stopPropagation(); if (busy) event.preventDefault(); else choose('');}}>
+      <h3>{purchase.name} · {purchase.coins} 金币</h3>
+      <p>{purchase.usage}</p>
+      {purchase.kind!=='figure' && places.length>0 &&
+        <p>可用地点 · {places.map(h=>h==='personal'?'我的佛龛':hallOf(h)?.name).filter(Boolean).join('、')}</p>}
+      <div className="goods-choices">
+        <button disabled={busy} onClick={()=>choose('')}>取消</button>
+        {!session.user ? <button onClick={onLogin}>登录后兑换</button> :
+          (purchase.coins ?? 0)>balance ? <button onClick={onCheckin}>还差 {(purchase.coins ?? 0)-balance} 金币 · 去签到或邀请</button> :
+          <button disabled={busy} onClick={()=>void transact(purchase,true)}>
+            {busy?'正在兑换…':'兑换 1 件 · 余 '+(balance-(purchase.coins ?? 0))+' 金币'}
+          </button>}
+      </div>
+    </dialog>}
+    <div className="inventory-list" key={tab+category}>
     {tab==='history' ? <>
       <p>最近 40 次使用 · 兑换扣款见签到页金币记录</p>
       {!itemUses.length && <p>暂无使用记录。</p>}
@@ -117,14 +139,10 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin }: {
                 {expanded ? '收起' : unique ? enshrined(item) ? '已供奉' : '请入' : '前往'}
               </button>}
           </div>
-          {expanded && <div className="goods-choices">
-            {tab==='shop' && !unique && <small className="goods-places">可用地点 · {item.places.map(h => h === 'personal' ? '我的佛龛' : hallOf(h).name).join('、')}</small>}
-            {tab==='shop' && !blocked && (!session.user ? <button onClick={onLogin}>登录后兑换</button> : price>balance ?
-              <button onClick={onCheckin}>还差 {price-balance} 金币 · 去签到或邀请</button> :
-              <button disabled={busy} onClick={()=>void transact(item,true)}>兑换 1 件 · 余 {balance-price} 金币</button>)}
+          {expanded && tab==='bag' && <div className="goods-choices">
             {item.count>0 && !premium && (unique ?
               <button disabled={busy || enshrined(item)} onClick={()=>void transact(item,false)}>请入我的佛龛</button> :
-              item.places.map(hall=>hall!=='personal' && <button disabled={busy} key={hall} onClick={()=>onTravel({item:item.id,hall})}>去{hallOf(hall).name}</button>))}
+              goodsPlaces(item).map(hall=>hall!=='personal' && <button disabled={busy} key={hall} onClick={()=>onTravel({item:item.id,hall})}>去{hallOf(hall).name}</button>))}
           </div>}
         </div>
       })}

@@ -135,3 +135,15 @@
   .scene-office.is-inside .inventory { padding:5px; }
   .scene-office .goods-filter button { font-size:12px; }
 }
+dialog.goods-confirm {
+  margin:auto; box-sizing:border-box; width:min(390px,94vw); max-height:90dvh;
+  overflow:auto; padding:18px; background:#2a1a12; color:#ffdd9d;
+  border:1px solid #c69a60; border-radius:14px; text-align:left;
+}
+.goods-confirm::backdrop { background:#090604bb; }
+.goods-confirm h3 { font-size:18px; margin:0 0 12px; }
+.inventory .goods-confirm p { font-size:15px; line-height:1.65; color:#f6e5cc; }
+.goods-confirm .goods-choices { margin:16px 0 0; }
+.goods-confirm button { min-height:44px; }
+.goods-confirm button:last-child { background:#803527; }
+.inventory .goods-notice { flex:none; margin:4px 0; }

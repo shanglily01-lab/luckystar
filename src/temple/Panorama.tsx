@@ -3,7 +3,7 @@ import { HallGuide } from './HallGuide';
 import { NightLights } from './NightLights';
 import { MapThumbnail } from './images';
 import { MAP_PINS, type Place } from './roads';
-import type { HallId } from './catalog';
+import { hallOf, type HallId } from './catalog';
 import { VisitorNeedProfile } from './VisitorPresence';
 import type { VisitorLook } from './visitor';
 
@@ -63,7 +63,7 @@ export function Panorama({
             <i>{pin.step}</i>
             <span className="map-pin-card">
               <MapThumbnail src={pin.thumb} />
-              <b>{pin.label}</b>
+              <b>{pin.label}<small>{hallOf(pin.id).focus.split(' · ')[0]}</small></b>
             </span>
           </button>
         ))}
@@ -86,7 +86,7 @@ export function Panorama({
           <li key={pin.id}>
             <button type="button" onClick={() => pick(pin.id)}>
               <MapThumbnail src={pin.thumb} />
-              <span>{pin.step} {pin.label}</span>
+              <span>{pin.step} {pin.label}<small>{hallOf(pin.id).focus.split(' · ')[0]}</small></span>
             </button>
           </li>
         ))}

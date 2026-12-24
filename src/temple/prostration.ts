@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { makeHand } from './handRig';
+import { ritualHand } from './ritualHand';
 import type { VisitorLook } from './visitor';
 
 const ease = (t:number) => .5 - .5 * Math.cos(Math.PI * T.MathUtils.clamp(t,0,1));
@@ -82,7 +82,14 @@ export async function createProstration(canvas:HTMLCanvasElement, photo:HTMLImag
   renderer.shadowMap.type=T.PCFShadowMap;
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(54,1,.015,8);
-  const hands = [-1,1].map(side=>makeHand(model.scene,side,visitor));
+  const hands = [-1,1].map(side=>ritualHand(model.scene,side,visitor));
+  const joined=new T.Group();
+  joined.add(...hands.map(h=>h.root));
+  // Keep the foreground within the near field even at the deepest bow.
+  const foreground=new T.Group();
+  foreground.scale.setScalar(.43);
+  foreground.add(joined);
+  camera.add(foreground);
   const sky = new T.HemisphereLight(0xffedda,0xbc8970,1.42);
   const sun = new T.DirectionalLight(0xffdfb6,2.1);
   sun.position.set(-.5,1.45,-.85);
@@ -91,7 +98,9 @@ export async function createProstration(canvas:HTMLCanvasElement, photo:HTMLImag
   Object.assign(sun.shadow.camera,{left:-.6,right:.6,top:.6,bottom:-.6,near:.1,far:2.4});
   sun.shadow.mapSize.set(512,512);
   sun.shadow.normalBias=.001;
-  scene.add(sky,sun,sun.target,...hands.map(h=>h.root));
+  const fill=new T.DirectionalLight(0xffe7d6,1.2);
+  fill.position.set(.6,.7,.8);
+  scene.add(sky,sun,sun.target,camera,fill);
   // The HTML image has 16×9 layout attributes. Upload its actual decoded pixels.
   const hall = new T.Texture(pixels);
   hall.colorSpace=T.SRGBColorSpace;
@@ -124,24 +133,21 @@ export async function createProstration(canvas:HTMLCanvasElement, photo:HTMLImag
     const nod=pulse(t,.07,.48,.61,.98);
     const bow=reduced?nod*.13:nod;
     const lower=reduced?0:pulse(t,.12,.5,.60,.94);
-    camera.position.set(0,.97-.65*lower,-.246*bow);
+    camera.position.set(0,.97-.47*lower,-.246*bow);
     camera.rotation.x=-.87*bow;
-    camera.fov=T.MathUtils.radToDeg(2*Math.atan(.51+(reduced?0:bow)*Math.max(.10,.62/aspect-.51)));
+    camera.fov=T.MathUtils.radToDeg(2*Math.atan(.51+.065*bow));
     camera.updateProjectionMatrix();
+    fill.intensity=night?.55:1.2;
     sky.intensity=night?.87:1.46;
     sun.color.set(night?0xffae68:0xffe1be);
     altar.material.color.set(night?0xffdfbc:0xffffff);
-    hands.forEach((hand,i)=>{
-      // Right hand leads to the mat. Both palms turn upward, turn back and rejoin.
-      const reach=reduced?0:pulse(t,i===1?.09:.126,i===1?.343:.402,i===1?.727:.675,i===1?.955:.93);
-      const open=reduced?0:pulse(t,.39,.49,.60,.70);
-      const salute=pulse(t,0,.06,.08,.2);
-      const x=.014+reach*.103;
-      const y=.805-.657*reach+.036*salute+.011*open-(reduced?.045*nod:0);
-      const z=-.438-.13*reach;
-      hand.pose([x,y,z,reach*7,-64*(1-reach),-90*(1-reach)-180*open,3+open*7]);
-      hand.arm.rotation.set(.83*(1-reach)-.1*reach,.56-.35*reach,-.7*(1-reach),'YXZ');
-    });
+    // Bow with the palms together. The wrists follow the chest, lagging
+    // slightly behind the eyes at the start and end of the bow.
+    const salute=pulse(t,0,.10,.14,.32);
+    const dip=pulse(t,.16,.52,.61,.97);
+    joined.position.set(0,-.164+.027*salute-.018*dip,-.50+.035*bow);
+    joined.rotation.set(-.23-.24*bow,.26-.15*bow,.015*salute,'XYZ');
+    for (const hand of hands) hand.arm.rotation.set(-.48+.18*bow,0,.49+.09*salute,'ZXY');
     renderer.render(scene,camera);
   }
   resize();

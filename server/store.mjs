@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { COSTS, FEATURE_LABEL, REWARDS, TEMPLE_GOODS, todayKey } from './economy.mjs';
+import { COSTS, FEATURE_LABEL, REWARDS, TEMPLE_GOODS, WELCOME_GOODS, todayKey } from './economy.mjs';
 import { lookupRegion, privateRegion } from './visits.mjs';
 
 const file = join(dirname(fileURLToPath(import.meta.url)), 'data', 'db.json');
@@ -225,6 +225,9 @@ function issueActivation(user) {
 function grantWelcome(user) {
   if (user.welcomeGranted) return;
   addCoin(user.id, REWARDS.register, '注册赠送');
+  for (const [goodsId, count] of Object.entries(WELCOME_GOODS)) {
+    db.bags.push({ userId: user.id, goodsId, count });
+  }
   if (user.invitedBy) {
     const inviter = db.users.find((item) => item.id === user.invitedBy);
     if (inviter) addCoin(inviter.id, REWARDS.inviter, `邀请 ${user.username} 注册`);

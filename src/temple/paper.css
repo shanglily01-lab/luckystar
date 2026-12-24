@@ -33,7 +33,6 @@
   .paper-rite .rite-prayer .field { gap:9px; }
   .paper-rite .rite-prayer .hint { font-size:12px; }
   .paper-rite .rite-prayer textarea { height:64px; }
-  .temple.is-rite .incense-rite .rite-hud:has(.rite-prayer) { height:min(286px,40dvh); }
 }
 .paper-progress { height:2px; background:linear-gradient(90deg,#a34723,#ffdb88); transform-origin:left; animation:paper-progress linear both; }
 @keyframes paper-progress { from { transform:scaleX(0); } to { transform:scaleX(1); } }

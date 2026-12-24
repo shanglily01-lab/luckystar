@@ -17,3 +17,7 @@
 .hall-guide details { padding:8px 0; border-top:1px solid #ad7f4859; }
 .hall-guide summary { cursor:pointer; color:#ffe6b8; }
 .temple-about p { white-space:pre-line; }
+
+.guide-focus { padding:12px 14px; border:1px solid #996732; border-radius:10px; margin:12px 0 16px; background:#432719; }
+.guide-focus strong { display:block; color:#ffda8f; font-size:18px; text-align:center; }
+.hall-guide .guide-focus p { margin-bottom:0; }
