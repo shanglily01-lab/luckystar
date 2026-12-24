@@ -1,3 +1,7 @@
+import { PaperFurnace } from './Vessels';
+import { IncenseStage, LIGHT_MS, PLACE_MS, BOW_MS, offerings, type IncenseStep } from './IncenseStage';
+import { NightLights } from './NightLights';
+import { HandImage, imageUrl, sceneImage } from './images';
 import { useEffect, useRef, useState } from 'react';
 import { visitorPoses, type VisitorLook } from './visitor';
 
@@ -46,7 +50,7 @@ function VisitorPose({
 }) {
   const body = (
     <>
-      <img src={src} alt="" />
+      <img src={imageUrl(src, 480)} alt="" />
       <figcaption>{action || caption}</figcaption>
     </>
   );
@@ -186,30 +190,10 @@ function PrayerField({
   );
 }
 
-function RiteHands({
-  src,
-  lit,
-  unlit,
-  bowing,
-  lowering,
-}: {
-  src: string;
-  lit?: boolean;
-  unlit?: boolean;
-  bowing?: boolean;
-  lowering?: boolean;
-}) {
-  const cls = [
-    'rite-hands',
-    lit ? 'is-lit' : '',
-    unlit ? 'is-unlit' : '',
-    bowing ? 'is-bowing' : '',
-    lowering ? 'is-lowering' : '',
-  ].filter(Boolean).join(' ');
+function RiteHands({ src, lowering }: { src: string; lowering: boolean }) {
   return (
-    <div className={cls} aria-hidden="true">
-      <img src={src} alt="" />
-      {lit ? <i className="rite-flame" /> : null}
+    <div className={lowering ? 'rite-hands is-lowering' : 'rite-hands'} aria-hidden="true">
+      <HandImage src={src} />
     </div>
   );
 }
@@ -314,92 +298,78 @@ export function YardRite({
   onWays?: () => void;
 }) {
   const [entered, setEntered] = useState(already);
-  const [step, setStep] = useState<'take' | 'light' | 'lighting' | 'hold' | 'still' | 'bowing' | 'insert' | 'inserting' | 'done'>(already ? 'done' : 'take');
+  const [step, setStep] = useState<IncenseStep>(already ? 'done' : 'take');
   const [kind, setKind] = useState(incenseCount ? 'incense' : 'sandal');
   const [prayer, setPrayer] = useState(defaultPrayer);
   const [bow, setBow] = useState(0);
+  const [placed, setPlaced] = useState(already ? 3 : 0);
   const [localError, setLocalError] = useState('');
+  const inserting = useRef(false);
   const label = kind === 'sandal' ? '檀香' : '清香';
-  const stilling = step === 'still';
-  const elapsed = useStill(stilling);
-  const hands = visitor?.incense ?? '/temple/pov-incense-man-young.png';
+  const elapsed = useStill(step === 'still');
   const blocked = !washed || (!incenseCount && !sandalCount);
   const blockedText = !washed ? '手还没有净。先回山门净手，再来上香。' : '香已用完。先去客堂取香。';
   const leaveLabel = !washed ? '回山门净手' : '去客堂取香';
+  const panRef = usePanCenter(`${hallId}:${entered}:${step}`);
+  const isBowing = step === 'bowing';
+  const isPlacing = step === 'insert' || step === 'inserting';
 
   useEffect(() => {
-    setPrayer(defaultPrayer);
-  }, [defaultPrayer]);
-
-  useEffect(() => {
-    if (step !== 'lighting') return;
-    const timer = window.setTimeout(() => setStep('hold'), 1400);
-    return () => window.clearTimeout(timer);
-  }, [step]);
-
-  useEffect(() => {
-    if (step !== 'bowing') return;
+    if (step !== 'lighting' && step !== 'bowing') return;
     const timer = window.setTimeout(() => {
-      const next = bow + 1;
-      setBow(next);
-      setStep(next >= 3 ? 'insert' : 'still');
-    }, 1600);
+      if (step === 'lighting') setStep('hold');
+      else {
+        setBow(bow + 1);
+        setStep(bow === 2 ? 'done' : 'still');
+      }
+    }, step === 'lighting' ? LIGHT_MS : BOW_MS);
     return () => window.clearTimeout(timer);
   }, [step, bow]);
 
-  async function insertIncense() {
+  const placeTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(placeTimer.current), []);
+
+  function insertIncense() {
+    if (step !== 'insert' || inserting.current || placed >= 3 || already) return;
+    inserting.current = true;
     setLocalError('');
     setStep('inserting');
-    try {
-      await onUse(kind);
+    placeTimer.current = window.setTimeout(async () => {
+      if (placed < 2) {
+        setPlaced(placed + 1);
+        setStep('insert');
+        inserting.current = false;
+        return;
+      }
+      // A bundle is one inventory item. Never charge for an individual stick.
+      try {
+        await onUse(kind);
+      } catch (reason) {
+        setLocalError(reason instanceof Error ? reason.message : '这炉香没有插上');
+        setStep('insert');
+        inserting.current = false;
+        return;
+      }
+      setPlaced(3);
+      setStep('still');
       onDone(label, prayer.trim());
-      setStep('done');
-    } catch (reason) {
-      setLocalError(reason instanceof Error ? reason.message : '这炉香没有插上');
-      setStep('insert');
-    }
+    }, PLACE_MS);
   }
 
-  const showHands = entered && step !== 'take' && step !== 'done';
-  const lit = step === 'lighting' || step === 'hold' || step === 'still' || step === 'bowing' || step === 'insert' || step === 'inserting';
-  const unlit = step === 'light';
-  const bowing = step === 'bowing';
-  const lowering = step === 'insert' || step === 'inserting';
-  const panRef = usePanCenter(`${hallId}:${entered}:${step}:${already}`);
-
   return (
-    <div className={bowing ? 'rite-scene is-bowing' : 'rite-scene'}>
+    <div className="rite-scene incense-rite">
       <div className="rite-pan" ref={panRef}>
-      <div className={`${bowing ? 'rite-view is-bowing' : lowering ? 'rite-view is-lowering' : 'rite-view'} scene scene-${hallId}`}>
-        <img className="rite-bg" src={cover} alt={hallName} />
-        <RitePlaque text={plaque} />
-        {onWays ? (
-          <button className="ways-hit" type="button" onClick={onWays} aria-label="快速到达">
-            快速到达
-          </button>
-        ) : null}
-        {showHands ? <RiteHands src={hands} lit={lit} unlit={unlit} bowing={bowing} lowering={lowering} /> : null}
-        {(step === 'insert' || step === 'inserting' || step === 'done' || already) ? (
-          <button
-            className={step === 'inserting' || burn === 'lit' || step === 'done' ? 'rite-censer is-yard is-lit' : 'rite-censer is-yard'}
-            type="button"
-            disabled={step !== 'insert'}
-            onClick={() => void insertIncense()}
-            aria-label="把三支香插入香炉"
-          >
-            <img src="/temple/censer.png?v=11" alt="" />
-            {step === 'inserting' || burn === 'lit' || burn === 'spent' || step === 'done' ? (
-              <img
-                className={burn === 'spent' ? 'burn-sticks is-spent' : 'burn-sticks'}
-                src={burn === 'spent' ? '/temple/incense-sticks.png?v=3' : '/temple/incense-lit.png?v=3'}
-                alt=""
-              />
-            ) : null}
-          </button>
-        ) : null}
+        <div className={`rite-view scene scene-${hallId}${isBowing ? ' offering-bowing' : ''}`}>
+          <img className="rite-bg" {...sceneImage(cover)} alt={hallName} />
+          <NightLights src={cover} />
+          <RitePlaque text={plaque} />
+          {onWays && (!entered || step === 'take' || step === 'done') ? (
+            <button className="ways-hit" type="button" onClick={onWays} aria-label="快速到达">快速到达</button>
+          ) : null}
+          <IncenseStage step={step} placed={placed} visitor={visitor} sandal={kind === 'sandal'}
+            spent={burn === 'spent'} onInsert={insertIncense} />
+        </div>
       </div>
-      </div>
-
         {!entered && !already ? (
           <RiteGate
             title="上香"
@@ -412,28 +382,25 @@ export function YardRite({
           />
         ) : null}
 
-        {entered && step !== 'done' && !already ? (
-          <div className="rite-hud">
-            {localError ? <p className="error">{localError}</p> : null}
-            <p className="rite-step">
-              上香 · {step === 'take' ? '取香' : step === 'light' || step === 'lighting' ? '点燃' : step === 'hold' ? '持香朝殿' : step === 'still' || step === 'bowing' ? `静思礼拜 ${Math.min(bow + 1, 3)} / 3` : '插香'}
-            </p>
-            <p className="hint">{rhythmHint()}</p>
 
-            {step === 'take' ? (
-              <div>
-                <p>以自己的眼睛看殿。取三支香，点燃后再朝寺庙礼拜。</p>
-                <p className="hint">清香 {incenseCount}，檀香 {sandalCount}。</p>
+      {entered && (
+        <div className="rite-hud">
+          <p className="rite-step">{hallName} · {step === 'take' ? '取香' : step === 'light' ? '点香' : step === 'lighting' ? '晃灭明火' : step === 'hold' ? '举香齐眉' : isPlacing ? '敬香' : step === 'done' ? '焚香礼毕' : '合掌礼拜'}</p>
+          {localError && <p className="error">{localError}</p>}
+          {step === 'take' ? (
+            <div>
+              <p>取一炉香，三支同敬。</p>
+              <p className="hint">清香 {incenseCount} 炉 · 檀香 {sandalCount} 炉</p>
                 <div className="incense-pick">
                   {incenseCount ? (
                     <button className="incense-bundle" type="button" onClick={() => { setKind('incense'); setStep('light'); }}>
-                      <img src="/temple/incense-sticks.png?v=3" alt="" />
+                      <img src={imageUrl('/temple/incense-sticks.png?v=3')} alt="" />
                       <span>清香</span>
                     </button>
                   ) : null}
                   {sandalCount ? (
                     <button className="incense-bundle is-sandal" type="button" onClick={() => { setKind('sandal'); setStep('light'); }}>
-                      <img src="/temple/incense-sticks.png?v=3" alt="" />
+                      <img src={imageUrl('/temple/incense-sticks.png?v=3')} alt="" />
                       <span>檀香</span>
                     </button>
                   ) : null}
@@ -441,60 +408,40 @@ export function YardRite({
               </div>
             ) : null}
 
-            {step === 'light' || step === 'lighting' ? (
-              <div>
-                <p>{step === 'lighting' ? '三支香已经点燃。烟慢慢起来。' : `双手拿着三支${label}。点一下手中的香，把三支点燃。`}</p>
-                {step === 'light' ? (
-                  <button className="rite-act" type="button" onClick={() => setStep('lighting')}>点香</button>
-                ) : (
-                  <p className="hint">香已点燃，请持香站定。</p>
-                )}
-              </div>
-            ) : null}
 
-            {step === 'hold' ? (
-              <div>
-                <p>三支{label}已经点燃。举香齐眉，面向{hallName}。</p>
-                <PrayerField prayer={prayer} onChange={setPrayer} hint={`${hallName}默认祈祷，也可以说出自己的祈祷。`} />
-                <button className="rite-act" type="button" onClick={() => setStep('still')}>面向寺庙，开始静思</button>
-              </div>
-            ) : null}
-
-            {step === 'still' ? (
-              <div>
-                <p>拿着点燃的三支香，朝{hallName}静思。心里默念祈祷。</p>
-                <p className="rite-prayer-text">{prayer}</p>
-                <StillMind elapsed={elapsed} readyLabel="可以拜了" />
-                <button className="rite-act" type="button" disabled={elapsed < STILL_MIN} onClick={() => setStep('bowing')}>
-                  {elapsed < STILL_MIN ? `静思中 · ${STILL_MIN - elapsed} 秒后可拜` : '朝寺庙拜一下'}
-                </button>
-              </div>
-            ) : null}
-
-            {step === 'bowing' ? (
-              <div>
-                <p>{BOW_LINES[Math.min(bow, 2)]}</p>
-                <p className="hint">视线随这一拜低下去。这一拜做完，再起身。</p>
-              </div>
-            ) : null}
-
-            {step === 'insert' || step === 'inserting' ? (
-              <div>
-                <p>三拜礼毕。把点燃的三支香插入香炉。香要留在殿外，不要带进殿里。</p>
-                {step === 'insert' ? <p className="hint">点香炉，把三支香插进去。</p> : <p className="hint">香已插入，正在燃烧。</p>}
-              </div>
-            ) : null}
-          </div>
-        ) : null}
-
-        {(already || step === 'done') ? (
-          <div className="rite-hud is-done">
-            {burn === 'spent' ? <p className="hint">你插在香炉里的香已经焚净。</p> : null}
-            {burn === 'lit' || step === 'done' ? <p className="hint">你插的三支香正在炉中燃烧冒烟。</p> : null}
-            <p>焚香礼毕。可以退出，再从侧门进殿跪拜。</p>
+          {step === 'light' && <>
+            <p>双手持稳三支{label}，将香头靠近烛火。</p>
+            <button className="rite-act" type="button" onClick={() => setStep('lighting')}>点香</button>
+          </>}
+          {step === 'lighting' && <p>轻晃香枝，待明火熄灭。</p>}
+          {step === 'hold' && <>
+            <PrayerField prayer={prayer} onChange={setPrayer} hint="举香齐眉，默念心愿。" />
+            <button className="rite-act" type="button" onClick={() => setStep('insert')}>上前敬香</button>
+          </>}
+          {isPlacing && <>
+            <p className="offering-count">第{['一','二','三'][placed]}支 · {offerings[placed]}</p>
+            <p className="hint">{step === 'inserting' ? '将香轻轻插稳。' : '轻点香炉，先中、再右、后左。'}</p>
+            <button className="rite-act" type="button" disabled={step==='inserting'} onClick={insertIncense}>
+              {step==='inserting' ? '正在插香…' : '插入第' + ['一','二','三'][placed] + '支'}
+            </button>
+          </>}
+          {(step === 'still' || isBowing) && <>
+            <p className="offering-count">第 {bow+1} 拜 / 3</p>
+            {isBowing ? <p>{BOW_LINES[bow]}</p> : <>
+              {prayer && <p className="rite-prayer-text">{prayer}</p>}
+              <StillMind elapsed={elapsed} readyLabel="可以拜了" />
+              <button className="rite-act" type="button" disabled={elapsed < STILL_MIN} onClick={() => setStep('bowing')}>
+                {elapsed < STILL_MIN ? `合掌静思 · ${STILL_MIN - elapsed} 秒` : '躬身礼拜'}
+              </button>
+            </>}
+          </>}
+          {step === 'done' && <>
+            <p>{burn === 'spent' ? '炉中香已焚净。' : '三支香已安放炉中。'}</p>
+            <p className="hint">请从侧门进殿跪拜。</p>
             <button className="rite-act" type="button" onClick={onLeave}>礼毕，回到院里</button>
-          </div>
-        ) : null}
+          </>}
+        </div>
+      )}
     </div>
   );
 }
@@ -691,7 +638,8 @@ export function PaperRite({
     <div className="rite-scene">
       <div className="rite-pan" ref={panRef}>
       <div className={`${step === 'burning' ? 'rite-view is-lowering' : 'rite-view'} scene scene-${hallId}`}>
-        <img className="rite-bg" src={cover} alt={hallName} />
+        <img className="rite-bg" {...sceneImage(cover)} alt={hallName} />
+        <NightLights src={cover} />
         <RitePlaque text={plaque} />
         {onWays ? (
           <button className="ways-hit" type="button" onClick={onWays} aria-label="快速到达">
@@ -726,7 +674,7 @@ export function PaperRite({
               onClick={() => void burn()}
               aria-label="把纸钱放入炉中焚化"
             >
-              <img src="/temple/burner.png?v=3" alt="" />
+              <PaperFurnace />
               <span>{step === 'burning' ? '纸钱正在炉中焚化' : `${hallName}外的化宝炉`}</span>
             </button>
             {step === 'ready' ? (

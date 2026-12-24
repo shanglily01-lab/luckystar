@@ -1,4 +1,7 @@
+export type Deity = 'guanyin' | 'maitreya';
+
 export type Shrine = {
+  deity?: Deity;
   id: string;
   relation: string;
   name: string;
@@ -80,11 +83,4 @@ export function addYear(iso: string) {
 
 export function activeShrines(book: Book, now = Date.now()) {
   return book.shrines.filter((item) => !item.withdrawn && new Date(item.until).getTime() > now);
-}
-
-export function nextSlot(book: Book) {
-  const used = new Set(activeShrines(book).map((item) => item.slot));
-  let slot = 0;
-  while (used.has(slot)) slot += 1;
-  return slot;
 }

@@ -1,3 +1,4 @@
+import { imageUrl } from './images';
 import type { Gender, Profile } from '../types';
 import { ageOn } from '../lib/calendar';
 
@@ -43,7 +44,7 @@ function look(id: VisitorId, gender: Gender, band: AgeBand, hint: string): Visit
     hint,
     gender,
     band,
-    portrait: `/temple/visitor-${who}-${band}.jpg`,
+    portrait: imageUrl(`/temple/visitor-${who}-${band}.jpg`, 240),
     wash: `/temple/pov-wash-${who}-${band}.png?v=2`,
     incense: `/temple/pov-incense-${who}-${band}.png`,
   };

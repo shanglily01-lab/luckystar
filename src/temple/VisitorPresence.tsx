@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from 'react';
+import { HandImage } from './images';
 import type { VisitorLook } from './visitor';
 
 export function VisitorNeedProfile({
@@ -25,53 +27,47 @@ export function VisitorNeedProfile({
   );
 }
 
-export function VisitorBar({
-  visitor,
-  callName,
-}: {
-  visitor: VisitorLook;
-  callName: string;
-}) {
-  return (
-    <div className="visitor-bar">
-      <img src={visitor.portrait} alt="" />
-      <div>
-        <strong>{callName}</strong>
-        <span>{visitor.label}</span>
-      </div>
-    </div>
-  );
-}
+export function VisitorWash({ visitor, onDone }: { visitor: VisitorLook; onDone: () => void }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [mode, setMode] = useState<'live' | 'video' | 'still'>('live');
+  useEffect(() => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    let timer: number;
+    function fallback() {
+      if (signal.aborted) return;
+      controller.abort();
+      window.clearTimeout(timer);
+      setMode('video');
+    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || mode === 'still') {
+      setMode('still');
+      timer = window.setTimeout(onDone, 1800);
+    } else if (mode === 'video') {
+      timer = window.setTimeout(onDone, 12000);
+    } else {
+      const target = canvas.current!;
+      target.addEventListener('webglcontextlost', fallback, { signal });
+      timer = window.setTimeout(fallback, 12000);
+      import('./washScene').then(async ({ startWash }) => {
+        if (signal.aborted) return;
+        await startWash(target, visitor, signal, onDone);
+        if (!signal.aborted) window.clearTimeout(timer);
+      }).catch(fallback);
+    }
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [visitor, onDone, mode]);
 
-const WASH_FROM_TOP = new Set(['man-child', 'man-young', 'woman-elder', 'woman-teen']);
-
-export function VisitorWash({ visitor }: { visitor: VisitorLook }) {
-  const fromTop = WASH_FROM_TOP.has(visitor.id);
   return (
-    <div className={fromTop ? 'wash-play wash-from-top' : 'wash-play'} aria-hidden="true">
-      <img className="wash-close-bg" src="/temple/wash-basin.jpg?v=2" alt="" />
-      <span className="wash-close-shade" />
-      <span className="wash-basin-water">
-        <i className="wash-ripple r1" />
-        <i className="wash-ripple r2" />
-        <i className="wash-ripple r3" />
-        <i className="wash-ripple r4" />
-      </span>
-      <div className="wash-hands-stage">
-        <div className="wash-hands-orient">
-          <img className="wash-hand" src={visitor.wash} alt="" />
-          <span className="wash-wet-sheen" />
-        </div>
-      </div>
-      <span className="wash-submerge" />
-      <span className="wash-water-film" />
-      <i className="wash-splash s1" />
-      <i className="wash-splash s2" />
-      <i className="wash-splash s3" />
-      <i className="wash-splash s4" />
-      <i className="wash-drip d1" />
-      <i className="wash-drip d2" />
-      <i className="wash-drip d3" />
+    <div className="wash-play" role="status">
+      {mode === 'still' ? <img className="wash-still" src="/temple/wash-hands-basin.png" alt="" />
+        : mode === 'video' ? <video src="/temple/wash/rinse.mp4" muted playsInline autoPlay
+          onEnded={onDone} onError={() => setMode('still')} />
+        : <canvas ref={canvas} />}
+      <span>正在净手…</span>
     </div>
   );
 }
@@ -79,7 +75,7 @@ export function VisitorWash({ visitor }: { visitor: VisitorLook }) {
 export function VisitorIncense({ visitor, kind, lit = true }: { visitor: VisitorLook; kind: string; lit?: boolean }) {
   return (
     <div className={lit ? 'visitor-pov incense is-lit' : 'visitor-pov incense'}>
-      <img src={visitor.incense} alt="" />
+      <HandImage src={visitor.incense} />
       <span>{lit ? `你双手举着点燃的三支${kind}，齐眉` : `你双手拿着三支${kind}，还没有点燃`}</span>
     </div>
   );

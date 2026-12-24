@@ -9,7 +9,7 @@ export type RoadStop = {
 };
 
 export const ROADS: RoadStop[] = [
-  { from: 'gate', to: 'office', src: '/temple/road-gate-office.jpg?v=1' },
+  { from: 'gate', to: 'office', src: '/temple/road-gate-office.jpg?v=2' },
   { from: 'office', to: 'maitreya', src: '/temple/road-office-maitreya.jpg?v=2' },
   { from: 'maitreya', to: 'mahavira', src: '/temple/road-maitreya-mahavira.jpg?v=1' },
   { from: 'mahavira', to: 'guanyin', src: '/temple/road-mahavira-guanyin.jpg?v=1' },

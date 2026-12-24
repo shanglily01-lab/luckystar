@@ -11,8 +11,10 @@ import { syncVisitor, visitorFromProfile } from './temple/visitor';
 import type { Profile, ViewId } from './types';
 import { TempleView } from './temple/TempleView';
 import { AdminView } from './views/AdminView';
+import { NightFilters } from './temple/NightLights';
 
 let visitSent = false;
+const NIGHT_KEY = 'luckystar.temple.night';
 
 export function App() {
   const { session, ready, activate } = useAuth();
@@ -22,6 +24,16 @@ export function App() {
   const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
   const [flash, setFlash] = useState('');
   const [templeHome, setTempleHome] = useState(0);
+  const [night, setNight] = useState(() => {
+    try { return localStorage.getItem(NIGHT_KEY) === '1'; }
+    catch { return false; }
+  });
+
+  function toggleNight() {
+    setNight(!night);
+    try { localStorage.setItem(NIGHT_KEY, night ? '0' : '1'); }
+    catch { /* The switch still works when browser storage is disabled. */ }
+  }
   const activating = useRef(false);
   const [inviteCode, setInviteCode] = useState(() => {
     const fromUrl = new URLSearchParams(window.location.search).get('invite')?.trim().toUpperCase() || '';
@@ -140,7 +152,8 @@ export function App() {
   }
 
   return (
-    <div className={view === 'temple' ? 'app is-temple' : 'app'}>
+    <div className={view === 'temple' ? 'app is-temple' : 'app'} data-night={view === 'temple' && night}>
+      {view === 'temple' && <NightFilters />}
       <header className="topbar">
         <div className="frame bar">
           <div className="bar-row">
@@ -151,6 +164,19 @@ export function App() {
                 <small>入寺礼佛</small>
               </span>
             </button>
+            {view === 'temple' && (
+              <button className="light-switch" type="button" onClick={toggleNight}
+                aria-label="夜间模式" aria-pressed={night} title={night ? '切换到日间模式' : '切换到夜间模式'}>
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  {night ? <>
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
+                  </> : <path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z" />}
+                </svg>
+                <span>{night ? '日间' : '夜间'}</span>
+              </button>
+            )}
             {!ready ? (
               <span className="account-chip">…</span>
             ) : loggedIn ? (

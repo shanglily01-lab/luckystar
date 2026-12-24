@@ -1,0 +1,40 @@
+import { mkdir, readdir, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+import sharp from 'sharp';
+
+// Vite fingerprints the generated files. The public originals remain available at full resolution.
+export async function prepareImages() {
+  const root = 'public/temple';
+  const output = 'src/generated/temple';
+  await mkdir(output, { recursive: true });
+  const version = (await stat('scripts/images.mjs')).mtimeMs;
+
+  async function encode(name, width) {
+    const input = join(root, name);
+    const target = join(output, name.split('/').pop().replace(/\.\w+$/, '') + '-' + width + '.webp');
+    const cached = await stat(target).catch(() => null);
+    if (cached?.size && cached.mtimeMs >= Math.max(version, (await stat(input)).mtimeMs)) return;
+    const image = sharp(input);
+    if (width) {
+      await image.resize({ width, withoutEnlargement: true }).webp({ quality: 92, smartSubsample: true }).toFile(target);
+    } else {
+      await image.webp({ lossless: true, effort: 3 }).toFile(target);
+    }
+  }
+
+  const jobs = [];
+  for (const name of await readdir(root)) {
+    if (name.startsWith('visitor-')) jobs.push([name, 240]);
+    else if (/^(gate|pool|.+-yard)\.jpg$/.test(name)) jobs.push([name, 216], [name, 432]);
+    else if (name.endsWith('.png') && name !== 'wash-hands-basin.png') jobs.push([name, 0]);
+    if (name.endsWith('.jpg') && (await sharp(join(root, name)).metadata()).width === 2560) {
+      jobs.push([name, 1440]);
+    }
+  }
+  for (const name of await readdir(join(root, 'poses'))) {
+    if (/-(bow|kneel|kowtow)\.jpg$/.test(name)) jobs.push(['poses/' + name, 480]);
+  }
+  for (let i = 0; i < jobs.length; i += 4) {
+    await Promise.all(jobs.slice(i, i + 4).map(([name, width]) => encode(name, width)));
+  }
+}

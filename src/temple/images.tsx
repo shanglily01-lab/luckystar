@@ -1,0 +1,48 @@
+import { useId, type CSSProperties } from 'react';
+
+const variants = import.meta.glob<string>('../generated/temple/*.webp', {
+  eager: true, query: '?url', import: 'default',
+});
+
+export function imageUrl(src: string, width = 0) {
+  const name = src.split('/').pop()?.split('.')[0];
+  return variants[`../generated/temple/${name}-${width}.webp`] ?? src;
+}
+
+export function sceneImage(src: string) {
+  const medium = imageUrl(src, 1440);
+  return {
+    src, width: 16, height: 9,
+    srcSet: medium === src ? undefined : `${medium} 1440w, ${src} 2560w`,
+    // Portrait scenes scroll horizontally at full stage height.
+    sizes: '(max-width: 820px) and (orientation: portrait) max(100vw, 178dvh), 100vw',
+  };
+}
+
+export function MapThumbnail({ src }: { src: string }) {
+  const small = imageUrl(src, 216);
+  return (
+    <span className="map-thumbnail">
+      <img src={small} alt="" width={216} height={122} decoding="async"
+        srcSet={`${small} 216w, ${imageUrl(src, 432)} 432w`}
+        sizes="(max-width: 820px) and (orientation: portrait) calc(25vw - 30px), 72px" />
+    </span>
+  );
+}
+
+export function HandImage({ src }: { src: string }) {
+  const id = useId();
+  // These six RGB overlays were rendered over black. Keep the RGBA assets untouched.
+  const matte = /pov-incense-(man|woman)-(child|teen|elder)\.png/.test(src);
+  return <>
+    {matte && <svg width="0" height="0" style={{ position: 'absolute' }} aria-hidden="true">
+      <filter id={id} colorInterpolationFilters="sRGB" primitiveUnits="objectBoundingBox">
+        <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  1.1 1.1 1.1 0 -0.06" result="smoke" />
+        <feColorMatrix in="SourceGraphic" y="0.45" height="0.55"
+          values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  12 12 12 0 -0.52" result="hands" />
+        <feMerge><feMergeNode in="smoke" /><feMergeNode in="hands" /></feMerge>
+      </filter>
+    </svg>}
+    <img src={imageUrl(src)} alt="" style={matte ? { '--hand-matte': `url(#${id})` } as CSSProperties : undefined} />
+  </>;
+}

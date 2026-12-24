@@ -45,8 +45,12 @@ const TYPES = {
   '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8',
   '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
   '.ico': 'image/x-icon',
   '.webp': 'image/webp',
+  '.glb': 'model/gltf-binary',
+  '.mp4': 'video/mp4',
   '.woff2': 'font/woff2',
 };
 
