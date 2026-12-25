@@ -24,8 +24,9 @@ export function GoodsIcon({id}: {id:string}) {
     : <i aria-hidden="true" className={pos>=3 && pos<6 ? "goods-art middle-row" : "goods-art"} style={{backgroundPosition: (pos%3)*50+'% '+Math.floor(pos/3)*50+'%'}}/>;
 }
 
-export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin }: {
+export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin, quick }: {
   initial?: keyof typeof tabs;
+  quick?: { ids: string[]; onBought: (id:string)=>void };
   onTravel: (trip:Trip)=>void;
   onCheckin: ()=>void;
   onLogin: ()=>void;
@@ -51,7 +52,7 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin }: {
   const owned = bag.filter(g=>g.count > 0);
   const groups = tab === 'shop'
     ? Object.keys(types).filter(key => key !== 'all' && (category === 'all' || key === category))
-        .map(key => ({ title: types[key as keyof typeof types], items: bag.filter(g => g.kind !== 'premium' && g.coins !== null && categoryOf(g) === key) }))
+        .map(key => ({ title: types[key as keyof typeof types], items: bag.filter(g => g.kind !== 'premium' && g.coins !== null && categoryOf(g) === key && (!quick || quick.ids.includes(g.id))) })).filter(group=>group.items.length)
     : [{ title: '', items: owned }];
   const purchase = tab === 'shop' ? bag.find(g => g.id === chosen) : undefined;
   const places = purchase ? goodsPlaces(purchase) : [];
@@ -65,7 +66,8 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin }: {
       else await consumeTemple(item.id,'personal');
       setNote(item.name + (buy ? '已放入背包' : '已请入个人佛龛'));
       choose('');
-      if (!buy) setTab('figures');
+      if (buy) quick?.onBought(item.id);
+      else setTab('figures');
     } catch (err) {
       choose('');
       setNote(err instanceof TypeError ? '连接中断，请刷新核对余额和背包，避免重复兑换。' :
@@ -81,11 +83,11 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin }: {
     {session.user ? <><div className="purse"><strong>{balance} 金币</strong>
       <button disabled={busy} onClick={onCheckin}>{session.checkedInToday ? '邀友得金币' : '签到 +'+session.rewards.checkin} ›</button>
     </div>
-    <div className="inventory-tabs">
+    {!quick && <div className="inventory-tabs">
       {(Object.keys(tabs) as (keyof typeof tabs)[]).map(key=><button key={key} disabled={busy} aria-pressed={tab===key} onClick={()=>switchTab(key)}>{tabs[key]}</button>)}
-    </div>
+    </div>}
     </> : <div className="purse"><span>可直接浏览全部道具</span><button onClick={onLogin}>登录兑换</button></div>}
-    {tab==='shop' && <div className="goods-filter" role="group" aria-label="道具分类">{(Object.keys(types) as (keyof typeof types)[]).map(key =>
+    {!quick && tab==='shop' && <div className="goods-filter" role="group" aria-label="道具分类">{(Object.keys(types) as (keyof typeof types)[]).map(key =>
       <button key={key} disabled={busy} aria-pressed={category===key} onClick={()=>{setCategory(key);choose('');setNote('')}}>{types[key]}</button>
     )}</div>}
     {note && <p className="goods-notice" role="status">{note}</p>}
@@ -117,7 +119,7 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin }: {
       <div className="figure-cabinet">{collection.map(item=><div key={item.id}><GoodsIcon id={item.id}/>{item.name}</div>)}</div>
       {!collection.length && <button onClick={()=>{switchTab('shop');setCategory('figure')}}>往客堂恭请佛像</button>}
     </> : <>
-      <p>{tab==='shop' ? '轻触价格，确认兑换后收入背包。' : '选取所需物品，前往相应殿堂。'}</p>
+      <p>{quick ? '轻触价格确认兑换，收入背包后回到当前场景。' : tab==='shop' ? '轻触价格，确认兑换后收入背包。' : '选取所需物品，前往相应殿堂。'}</p>
       {tab==='bag' && !owned.length && <button onClick={()=>switchTab('shop')}>暂无物品，往客堂请取 ›</button>}
       {groups.map(({title,items})=><section key={title} className="goods-group">
       {title && <h3>{title}<small>{items.length} 款</small></h3>}
@@ -150,4 +152,25 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin }: {
     </>}
     </div>
   </div>
+}
+
+export function QuickShop({ids,onClose,onLogin,onCheckin,onTravel}: {
+  ids:string[];
+  onClose:(bought?:string)=>void;
+  onLogin:()=>void;
+  onCheckin:()=>void;
+  onTravel:(trip:Trip)=>void;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(()=>{
+    const el = dialog.current!;
+    el.showModal();
+    return ()=>el.close();
+  },[]);
+  return <dialog ref={dialog} className="quick-shop" aria-label="请取供品" onCancel={()=>onClose()}>
+    <header><h2>请取供品</h2>
+      <button type="button" onClick={()=>onClose()} aria-label="关闭购买">×</button>
+    </header>
+    <Inventory initial="shop" quick={{ids,onBought:onClose}} onTravel={onTravel} onLogin={onLogin} onCheckin={onCheckin} />
+  </dialog>;
 }

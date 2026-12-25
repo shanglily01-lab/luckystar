@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useAuth, type PendingMail } from '../auth';
+import './authView.css';
 import { PrivacyNote } from '../components/PrivacyNote';
 
 export function AuthView({
@@ -24,12 +25,22 @@ export function AuthView({
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState<PendingMail | null>(null);
   const [showResend, setShowResend] = useState(false);
+  const privacy = useRef<HTMLDialogElement>(null);
+  const [visible, setVisible] = useState(false);
   const rewards = session?.rewards;
+  const registering = mode === 'register';
+
+  function switchMode(next: 'login' | 'register') {
+    setMode(next);
+    setVisible(false);
+    setError('');
+    setShowResend(false);
+    setPending(null);
+    setCode('');
+  }
 
   useEffect(() => {
-    setMode(initialMode);
-    setError('');
-    setPending(null);
+    switchMode(initialMode);
   }, [initialMode]);
 
   async function submit(event: FormEvent) {
@@ -88,12 +99,11 @@ export function AuthView({
 
   if (pending) {
     return (
-      <section className="sheet narrow">
-        <p className="eyebrow">账户</p>
+      <section className="auth-card verify-card">
         <h1>输入验证码</h1>
         {pending.mailed ? (
           <p className="lead">
-            验证码已发到 {pending.email}。请到邮箱查看 6 位数字，24 小时内有效。激活后，金币和随喜礼品将一同到账。
+            验证码已发送至 {pending.email}，请在 24 小时内完成激活。
           </p>
         ) : (
           <p className="lead">
@@ -105,21 +115,21 @@ export function AuthView({
           <label>
             验证码
             <input
-              inputMode="numeric"
+              required disabled={busy} maxLength={6} pattern="[0-9]{6}" inputMode="numeric"
               autoComplete="one-time-code"
               value={code}
               placeholder="6 位数字"
               onChange={(event) => setCode(event.target.value)}
             />
           </label>
-          {error ? <p className="error">{error}</p> : null}
+          {error ? <p role="alert" className="error">{error}</p> : null}
           <button className="primary" type="submit" disabled={busy}>
             {busy ? '提交中…' : '确认激活'}
           </button>
         </form>
-        <div className="actions">
+        <div className="auth-links">
           <button
-            className="ghost"
+            className="auth-link"
             type="button"
             disabled={busy}
             onClick={() => {
@@ -137,12 +147,11 @@ export function AuthView({
             再发一次
           </button>
           <button
-            className="ghost"
+            className="auth-link"
             type="button"
             disabled={busy}
             onClick={() => {
-              setPending(null);
-              setMode('login');
+              switchMode('login');
             }}
           >
             去登录
@@ -153,97 +162,70 @@ export function AuthView({
   }
 
   return (
-    <section className="sheet narrow">
-      <p className="eyebrow">账户</p>
-      <h1>{mode === 'register' ? '注册栖云寺' : '登录'}</h1>
-      <div className="tabs">
-        <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>
-          登录
-        </button>
-        <button type="button" className={mode === 'register' ? 'on' : ''} onClick={() => setMode('register')}>
-          注册
-        </button>
+    <section className="auth-card">
+      <div className="auth-modes" role="group" aria-label="账户操作">
+        <button type="button" aria-pressed={!registering} disabled={busy} onClick={()=>switchMode('login')}>登录</button>
+        <button type="button" aria-pressed={registering} disabled={busy} onClick={()=>switchMode('register')}>注册</button>
       </div>
+      {registering && rewards && <p className="auth-gift">
+        激活赠 <strong>{rewards.register} 金币</strong>，清香、清水、纸钱各三份
+      </p>}
       <form className="form" onSubmit={submit}>
-        <label>
-          用户名
-          <input value={username} onChange={(event) => setUsername(event.target.value)} />
+        <label>用户名
+          <input name="username" required autoComplete="username" autoCapitalize="none" spellCheck={false}
+            placeholder={registering?'请设置用户名':'请输入用户名'} value={username} onChange={e=>setUsername(e.target.value)} />
         </label>
-        {mode === 'register' ? (
-          <label>
-            邮箱
-            <input
-              type="email"
-              value={email}
-              placeholder="用来接收验证码"
-              onChange={(event) => setEmail(event.target.value)}
-            />
-          </label>
-        ) : null}
-        <label>
-          密码
-          <input
-            type="password"
-            value={password}
-            autoComplete="off"
-            onChange={(event) => setPassword(event.target.value)}
-          />
-        </label>
-        {mode === 'register' ? (
-          <label>
-            邀请码
-            <input
-              value={inviteCode}
-              placeholder="可不填"
-              onChange={(event) => onInviteCode(event.target.value.toUpperCase())}
-            />
-          </label>
-        ) : null}
-        {mode === 'register' ? (
-          <>
-            <p className="hint">
-              提交后要到邮箱收取验证码。激活后请填写姓名、出生年月日和性别，系统会生成八字并设定头像。
-              {rewards ? ` 激活成功送 ${rewards.register} 金币、清香三炉、清水三碗、纸钱三把。填写有效邀请码，邀请人得 ${rewards.inviter} 金币。` : ''}
-            </p>
-            <PrivacyNote />
+        {registering && <label>邮箱
+          <input type="email" required name="email" autoComplete="email" value={email}
+            placeholder="用于接收激活验证码" onChange={e=>setEmail(e.target.value)} />
+        </label>}
+        <div className="auth-password">
+          <label htmlFor="account-password">密码</label>
+          <input id="account-password" type={visible?'text':'password'} name="password" required={registering}
+            placeholder={registering?'请设置密码':'请输入密码'} value={password} maxLength={64}
+            autoComplete={registering?'new-password':'current-password'} onChange={e=>setPassword(e.target.value)} />
+          <button type="button" onClick={()=>setVisible(!visible)} aria-label={visible?'隐藏密码':'显示密码'}>
+            <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+              <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
+              {!visible && <path d="M4 4L20 20" />}
+            </svg>
+          </button>
+        </div>
+        {registering && <>
+          <details className="auth-invite" open={!!inviteCode || undefined}>
+            <summary>邀请码（选填）</summary>
+            <input aria-label="邀请码" value={inviteCode} placeholder="填写好友邀请码" onChange={e=>onInviteCode(e.target.value.toUpperCase())}/>
+            {rewards && <small>激活后，邀请人可获 {rewards.inviter} 金币。</small>}
+          </details>
+          <div className="auth-agreement">
             <label className="check">
-              <input type="checkbox" checked={agreed} onChange={(event) => setAgreed(event.target.checked)} />
-              我已阅读并同意保密方案
+              <input type="checkbox" checked={agreed} onChange={e=>setAgreed(e.target.checked)}/>我已阅读并同意
             </label>
-          </>
-        ) : (
-          <>
-            <p className="hint">登录后轻触右上角头像，可于香客簿查看生辰、背包及签到记录。</p>
-            <PrivacyNote compact />
-          </>
-        )}
-        {error ? <p className="error">{error}</p> : null}
+            <button type="button" className="auth-link" onClick={()=>privacy.current?.showModal()}>《保密方案》</button>
+          </div>
+        </>}
+        {error && <p className="error" role="alert">{error}</p>}
         <button className="primary" type="submit" disabled={busy}>
-          {busy ? '提交中…' : mode === 'register' ? '注册并发送验证码' : '登录'}
+          {busy?'提交中…':registering?'注册并发送验证码':'登录'}
         </button>
       </form>
-      {mode === 'login' ? (
-        showResend ? (
-          <form className="form" onSubmit={sendAgain}>
-            <label>
-              重发验证码
-              <input
-                type="email"
-                value={email}
-                placeholder="注册时填写的邮箱"
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </label>
-            <button className="ghost" type="submit" disabled={busy}>
-              再发一封
-            </button>
-          </form>
-        ) : (
-          <button className="textish" type="button" onClick={() => setShowResend(true)}>
-            没收到验证码
-          </button>
-        )
-      ) : null}
+      {!registering && <>
+        <div className="auth-links">
+          <button className="auth-link" type="button" onClick={()=>privacy.current?.showModal()}>保密方案</button>
+          <button className="auth-link" type="button" aria-expanded={showResend}
+            onClick={()=>setShowResend(!showResend)}>{showResend?'收起':'没收到验证码？'}</button>
+        </div>
+        {showResend && <form className="form auth-resend" onSubmit={sendAgain}>
+          <label>注册邮箱
+            <input type="email" required autoComplete="email" value={email} placeholder="注册时填写的邮箱" onChange={e=>setEmail(e.target.value)} />
+          </label>
+          <button className="ghost" type="submit" disabled={busy}>重新发送验证码</button>
+        </form>}
+      </>}
+      <dialog className="auth-privacy" ref={privacy} aria-label="保密方案">
+        <header><strong>保密方案</strong><button type="button" aria-label="关闭说明" onClick={()=>privacy.current?.close()}>×</button></header>
+        <PrivacyNote compact={!registering} />
+      </dialog>
     </section>
   );
 }

@@ -92,6 +92,7 @@ p { line-height: 1.75; }
   border-color: transparent;
   color: #fffaf3;
 }
+.account-privacy summary { cursor:pointer; color:var(--seal); font-size:14px; padding:6px 0; }
 .privacy-note {
   margin: 12px 0 4px;
   padding: 14px 16px;
@@ -1352,6 +1353,7 @@ button.paper-burn:disabled { cursor: default; }
   border:1px solid #d7a658; border-radius:8px; color:#fff0cb;
   background:linear-gradient(#833d2a,#552319);
 }
+.hall-actions .entry-sign[data-primary=false] { background:#342116; color:#ffdfaa; }
 .entry-sign svg { color:#ffd37d; }
 .entry-sign:hover { background:#903c25; }
 .entry-sign:focus-visible { outline:2px solid #fff; outline-offset:2px; }
@@ -2599,4 +2601,60 @@ button.paper-burn:disabled { cursor: default; }
   .map-legend .map-thumbnail { display:none; }
   .map-legend button { padding:4px 0; width:100%; font-size:12px; align-content:center; }
   .temple.is-stage .scene-pan .scene:has(.rite-layer) .rite-layer { position:absolute; inset:0; padding:6px; grid-template-rows:minmax(0,1fr); }
+}
+
+/* One suggested action per scene, distinct from optional offerings and navigation. */
+.app .temple :is(.entry-sign:not([data-primary=false]), .scene-dock .is-primary, .scene-road .walk-ahead .way-sign,
+  .scene-dock [data-next], .scene-map .ways-hit[data-next], .scene-map [data-next] .way-sign,
+  .supply-choice[data-next], .primary, .rite-act:not(.rite-prayer-acts *), .incense-bundle[data-preferred=true],
+  .goods-confirm button:last-child):not(:disabled) {
+  background:linear-gradient(#ffe498,#f3bd45);
+  border-color:#ffe9ac;
+  color:#452408;
+  text-shadow:none;
+  box-shadow:inset 0 1px #fff1be,0 2px 6px #1c0c0555;
+  font-weight:650;
+}
+.app .tower-interior .tower-submit:not(:disabled) {
+  color:#452408; background:linear-gradient(#ffe498,#f3bd45); border-color:#ffe9ac;
+}
+.scene-more {
+  width:min(88vw,340px);
+  padding:16px;
+  border:1px solid #ac8148;
+  border-radius:18px;
+  background:#251810;
+}
+.scene-more[open] { display:grid; gap:10px; }
+.scene-more::backdrop { background:#100802ad; }
+.scene-dock .scene-more button:last-child { border-color:transparent; background:transparent; }
+.coin-grants fieldset {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));
+  gap:14px; padding:0; border:0; min-width:0; margin:0;
+}
+.coin-grants label,.coin-grants select { min-width:0; max-width:100%; }
+.coin-grants .grant-review { padding:14px; background:#b784301a; border:1px solid #b7843066; border-radius:12px; }
+.grant-review .ghost { margin-right:10px; }
+.coin-grants h2 { margin-top:22px; }
+.is-home .scene-map .ways-hit { right:auto; left:10px; }
+.is-home .scene-map .guide-open { left:116px; }
+.entrance-count {
+  position:absolute; top:10px; right:10px; z-index:6;
+  display:flex; align-items:center; gap:6px; white-space:nowrap;
+  padding:6px 12px; border-radius:24px; border:1px solid #e7cb8c99;
+  background:#211509e8; color:#ffefcb; font-size:14px;
+  pointer-events:none; user-select:none;
+}
+.entrance-count strong { font-size:17px; line-height:1.2; color:#ffda80; font-variant-numeric:tabular-nums; }
+@media(max-width:820px), (max-height:500px) {
+  .entrance-count { top:5px; right:5px; font-size:12px; gap:3px; padding:4px 7px; }
+  .entrance-count strong { font-size:14px; }
+  .entrance-count svg { display:none; }
+}
+@media (orientation:landscape) and (max-height:500px) and (min-width:540px) {
+  .entrance-count { right:calc(50% - 50vw + 16px); }
+}
+@media (orientation:portrait) and (max-height:560px), (orientation:landscape) and (max-width:539px) {
+  .temple.is-stage.is-home:has(.scene-map) .scene-map { margin-top:32px; overflow:visible; }
+  .entrance-count { top:-30px; right:calc(50% - 50vw + 10px); }
 }

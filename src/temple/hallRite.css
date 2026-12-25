@@ -4,8 +4,39 @@ dialog.hall-rite {
 }
 .hall-rite[open] { display:flex; flex-direction:column; }
 .hall-rite::backdrop { background:#120b07; }
-.bow-view { flex:1; min-height:0; min-width:0; position:relative; overflow:hidden; }
-.bow-view > img,.bow-view > canvas { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.bow-view { flex:1; min-height:0; min-width:0; position:relative; overflow:hidden; container-type:size; }
+/* Crop the entire 16:9 scene around the selected seat, including its occupant. */
+.bow-stage {
+  position:absolute;
+  width:max(100%, 177.77778cqh);
+  aspect-ratio:16/9;
+  left:var(--seat-x);
+  top:var(--seat-y);
+  transform:translate(calc(-1 * var(--seat-x)),calc(-1 * var(--seat-y)));
+}
+.bow-stage > img { position:absolute; inset:0; width:100%; height:100%; }
+.bow-seat {
+  position:absolute;
+  left:var(--seat-x);
+  top:var(--seat-y);
+  width:min(calc(1.34 * var(--pad-size)), 51cqh, 78cqw);
+  aspect-ratio:320/352;
+  transform:translate(-50%,-85%);
+}
+.bow-seat::before {
+  content:"";
+  position:absolute;
+  inset:74% 11% 4%;
+  background:radial-gradient(ellipse,#1d0803f2 8%,#230b05a6 44%,transparent 71%);
+}
+.bow-seat .pilgrim {
+  inset:0;
+  height:100%;
+  transform:none;
+  transform-origin:50% 85%;
+  left:-4%;
+}
+.bow-view[data-seat=left] .bow-seat .pilgrim { left:4%; transform:scaleX(-1); }
 .bow-view header { position:absolute; inset:0 0 auto; display:flex; align-items:center; justify-content:space-between; padding:calc(12px + env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 28px max(16px,env(safe-area-inset-left)); background:linear-gradient(#100803cd,transparent); text-shadow:0 1px 3px #000; letter-spacing:.08em; }
 .bow-view header button { width:40px; height:40px; font-size:22px; border:1px solid #edc78799; border-radius:50%; color:#ffeac9; background:#29180eaa; }
 .bow-prepare,.bow-caption { flex:none; background:linear-gradient(145deg,#362417,#170f0b); text-align:center; border-top:1px solid #ab7845; overflow:auto; padding:16px 20px calc(16px + env(safe-area-inset-bottom)); }
@@ -33,20 +64,7 @@ dialog.hall-rite {
   .bow-caption p { margin:0 auto; line-height:1.35; }
   .bow-view header { padding-block:5px; font-size:12px; }
 }
-/* Keep a moving first-person view when the browser cannot create a WebGL context. */
-.bow-fallback,.simple-bow .bow-view canvas { display:none; }
-.simple-bow { --dip:0; }
-.simple-bow .bow-view > img { transform:translateY(calc(-96% * var(--dip))); }
-.simple-bow .bow-fallback { display:block; position:absolute; inset:0; overflow:hidden; }
-.bow-fallback::before {
-  content:""; position:absolute; top:99%; left:50%; width:135vmax; height:100%;
-  transform:translate(-50%,calc(-96% * var(--dip)));
-  background:radial-gradient(circle at 50% 65%,#bb5730 0 2%,#e4ad65 2.2% 2.5%,transparent 2.7% 24%,#e4ad65 24.2% 24.5%,#881e12 24.7% 26%,#d59159 26.1% 26.4%,#571910 26.6% 34%,#432115 34.3%),
-    repeating-conic-gradient(from 0deg at 50% 65%,#962c1b,#ba5229 7deg,#962c1b 14deg);
-}
-.bow-fallback::after {
-  content:""; position:absolute; inset:0;
-  background:url(/temple/wash/prayer.webp) center bottom / auto min(105%,125vw) no-repeat;
-  transform-origin:center bottom;
-  transform:translateY(calc(39% * var(--dip))) scale(calc(1 - .22 * var(--dip)));
+.bow-view header select {
+  width:auto; margin:0 12px 0 auto; color:#ffedcb; background:#271810cb;
+  border:1px solid #bd995e; border-radius:18px; padding:8px; font-size:14px;
 }

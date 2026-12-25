@@ -1,10 +1,12 @@
-import { useState } from 'react';
+import { lazy, useState } from 'react';
 import { useAuth } from '../auth';
 import { AccountGate } from '../components/AccountGate';
-import { ProfileForm } from '../components/ProfileForm';
 import { PrivacyNote } from '../components/PrivacyNote';
 import { visitorFromProfile } from '../temple/visitor';
 import type { Profile, ViewId } from '../types';
+
+// Keep calendar and city data out of the home page and the avatar menu.
+const ProfileForm = lazy(() => import('../components/ProfileForm').then(m => ({ default: m.ProfileForm })));
 
 export function AccountView({
   profile,
@@ -31,7 +33,10 @@ export function AccountView({
               <h1>香客登记</h1>
               <p className="lead">请于香客簿登记姓名、生辰与性别，可选公历或农历。保存后生成八字与头像，即可入寺参礼。</p>
               {account.user.email ? <p className="hint">{account.user.username} · {account.user.email}</p> : null}
-              <PrivacyNote />
+              <details className="account-privacy">
+                <summary>查看保密方案</summary>
+                <PrivacyNote compact />
+              </details>
               <ProfileForm
                 initial={null}
                 title="基础信息"

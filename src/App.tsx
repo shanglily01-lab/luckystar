@@ -1,3 +1,5 @@
+import { AccountView } from './views/AccountView';
+import { SoundSwitch } from './temple/HallSound';
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from './auth';
 import { loadProfile, saveProfile } from './lib/storage';
@@ -8,18 +10,25 @@ import { TempleView } from './temple/TempleView';
 import { NightContext, NightFilters } from './temple/NightLights';
 
 const AuthView = lazy(() => import('./views/AuthView').then(m => ({ default: m.AuthView })));
-const AccountView = lazy(() => import('./views/AccountView').then(m => ({ default: m.AccountView })));
 const ProfileView = lazy(() => import('./views/ProfileView').then(m => ({ default: m.ProfileView })));
 const BagView = lazy(() => import('./views/BagView').then(m => ({ default: m.BagView })));
 const CheckinView = lazy(() => import('./views/CheckinView').then(m => ({ default: m.CheckinView })));
 const AdminView = lazy(() => import('./views/AdminView').then(m => ({ default: m.AdminView })));
+
+// Read once outside React so StrictMode cannot consume a pending retry twice.
+const retryView: unknown = window.history.state?.retryView;
+const initialViews: ViewId[] = ['temple'];
+if (retryView === 'account' || retryView === 'profile' || retryView === 'bag' || retryView === 'checkin' || retryView === 'auth') {
+  initialViews.push(retryView);
+  window.history.replaceState({...window.history.state, retryView:null}, '');
+}
 
 let visitSent = false;
 const NIGHT_KEY = 'luckystar.temple.night';
 
 export function App() {
   const { session, ready, activate } = useAuth();
-  const [history, setHistory] = useState<ViewId[]>(['temple']);
+  const [history, setHistory] = useState<ViewId[]>(initialViews);
   const view = history[history.length - 1] ?? 'temple';
   const previous = history.length > 1 ? history[history.length - 2] : null;
   const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
@@ -30,6 +39,7 @@ export function App() {
     return () => window.clearTimeout(timer);
   }, [flash]);
   const trip = useRef<Trip | null>(null);
+  const [entranceCount, setEntranceCount] = useState(()=>100 + Math.floor(Math.random()*101));
   const [templeHome, setTempleHome] = useState(0);
   const [night, setNight] = useState(() => {
     try { return localStorage.getItem(NIGHT_KEY) === '1'; }
@@ -110,7 +120,7 @@ export function App() {
 
   function afterAuth() {
     if (!profile) {
-      setFlash({ text: '请于香客簿填写姓名、生辰及性别。保存后将生成八字与头像。' });
+      setFlash(null);
       setHistory(['temple', 'account']);
       return;
     }
@@ -134,6 +144,8 @@ export function App() {
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path: `${window.location.pathname}${window.location.search}` || '/' }),
+    }).then(response=>response.json()).then(({entranceCount})=>{
+      if (Number.isSafeInteger(entranceCount) && entranceCount >= 100) setEntranceCount(entranceCount);
     }).catch(() => undefined);
   }, [isAdmin]);
 
@@ -161,7 +173,7 @@ export function App() {
   }
 
   return (
-    <div className={view === 'temple' ? 'app is-temple' : 'app'} data-night={view === 'temple' && night}>
+    <div className={view === 'temple' ? 'app is-temple' : view === 'auth' ? 'app is-auth' : 'app'} data-night={view === 'temple' && night}>
       {view === 'temple' && night && <NightFilters />}
       <header className="topbar">
         <div className="frame bar">
@@ -186,10 +198,13 @@ export function App() {
                 <span>{night ? '日间' : '夜间'}</span>
               </button>
             )}
+            {view === 'temple' && <SoundSwitch />}
             {view === 'temple' && loggedIn && profile && (
               <button className="account-chip pack-link" onClick={() => open('bag')} aria-label="打开背包">背包</button>
             )}
-            {!ready ? (
+            {view === 'auth' ? (
+              <button className="auth-back" type="button" onClick={back}>← 返回</button>
+            ) : !ready ? (
               <span className="account-chip">…</span>
             ) : loggedIn ? (
               <button
@@ -211,7 +226,7 @@ export function App() {
               </div>
             )}
           </div>
-          {view === 'temple' ? null : (
+          {view === 'temple' || view === 'auth' ? null : (
             <nav>
               <button type="button" onClick={() => show('temple')}>
                 栖云寺
@@ -223,7 +238,7 @@ export function App() {
 
       <main className={view === 'temple' ? 'frame is-stage' : 'frame'}>
         {flash && <p role="status" className={flash.temporary ? 'save-notice' : 'flash'}>{flash.text}</p>}
-        {previous && view !== 'temple' ? (
+        {previous && view !== 'temple' && view !== 'auth' ? (
           <button className="back" type="button" onClick={back}>
             {previous === 'temple' ? '返回栖云寺' : '返回'}
           </button>
@@ -237,6 +252,7 @@ export function App() {
             onLogin={() => openAuth('login')}
             onAccount={() => open('account')}
             onCheckin={() => open('checkin')}
+            entranceCount={entranceCount}
             homeKey={templeHome}
             trip={trip.current}
             onArrive={() => { trip.current = null; }}
@@ -269,6 +285,7 @@ export function App() {
             onLogin={() => openAuth('login')}
             onAccount={() => open('account')}
             onCheckin={() => open('checkin')}
+            entranceCount={entranceCount}
           />
         ) : null}
         </Suspense>
@@ -292,6 +309,16 @@ class ViewBoundary extends Component<{ resetKey: ViewId; children: ReactNode }, 
 
   render() {
     if (this.state.error) {
+      if (/dynamically imported module|importing a module script|module script failed|unable to preload css|loading chunk/i.test(this.state.error)) {
+        return <section className="sheet">
+          <h1>页面加载未完成</h1>
+          <p>页面可能已更新，或网络连接暂时中断。请重新加载后继续。</p>
+          <button className="primary" type="button" onClick={()=>{
+            window.history.replaceState({...window.history.state, retryView:this.props.resetKey}, '');
+            window.location.reload();
+          }}>重新加载</button>
+        </section>;
+      }
       return (
         <section className="sheet">
           <h1>页面暂时无法显示</h1>

@@ -147,3 +147,21 @@ dialog.goods-confirm {
 .goods-confirm button { min-height:44px; }
 .goods-confirm button:last-child { background:#803527; }
 .inventory .goods-notice { flex:none; margin:4px 0; }
+
+/* These controls never accept text. Keep the keyboard focus outline. */
+.temple button, .scene-panel:has(.altar-menu), .offering-shelf {
+  caret-color:transparent;
+  -webkit-user-select:none;
+  user-select:none;
+}
+.scene-panel:has(.altar-menu) { cursor:default; }
+.quick-shop {
+  width:min(460px,94vw); max-height:90dvh; overflow:auto; overscroll-behavior:contain;
+  border:1px solid #bf955a; border-radius:18px; background:#25170f; color:#ffe1a0;
+  padding:12px; box-shadow:0 14px 60px #0d0606ab;
+}
+.quick-shop::backdrop { background:#0d0703ad; }
+.quick-shop header { display:flex; align-items:center; justify-content:space-between; margin:0 4px 10px; }
+.quick-shop h2 { font-size:19px; margin:0; }
+.quick-shop header button { width:38px; height:38px; border-radius:50%; border:1px solid #c29a61; background:transparent; color:#ffedcd; font-size:22px; }
+.quick-shop .goods-row button { min-height:44px; }

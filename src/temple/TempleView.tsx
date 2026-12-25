@@ -1,5 +1,6 @@
+import { useHallSound } from './HallSound';
 import { HallGuide } from './HallGuide';
-import { Inventory, type Trip } from './Inventory';
+import { Inventory, QuickShop, type Trip } from './Inventory';
 import { Altar, clearAltar } from './Altar';
 import { NightLights } from './NightLights';
 import { Censer, PaperFurnace } from './Vessels';
@@ -197,21 +198,24 @@ function SceneDock({
 }: {
   actions: { label: string; onClick: () => void; disabled?: boolean; primary?: boolean }[];
 }) {
-  return (
-    <div className="scene-dock">
-      {actions.map((action) => (
-        <button
-          key={action.label}
-          type="button"
-          className={action.primary ? 'is-primary' : undefined}
-          disabled={action.disabled}
-          onClick={action.onClick}
-        >
-          {action.label}
-        </button>
-      ))}
-    </div>
+  const menu = useRef<HTMLDialogElement>(null);
+  const visible = actions.length > 3 ? 2 : actions.length;
+  const button = (action: typeof actions[number]) => (
+    <button key={action.label} type="button" className={action.primary ? 'is-primary' : undefined}
+      disabled={action.disabled} onClick={() => { menu.current?.close(); action.onClick(); }}>
+      {action.label}
+    </button>
   );
+  return <div className="scene-dock">
+    {actions.slice(0,visible).map(button)}
+    {visible < actions.length && <>
+      <button type="button" aria-haspopup="dialog" onClick={()=>menu.current?.showModal()}>更多</button>
+      <dialog ref={menu} className="scene-more" aria-label="更多操作">
+        {actions.slice(visible).map(button)}
+        <button type="button" onClick={()=>menu.current?.close()}>收起</button>
+      </dialog>
+    </>}
+  </div>;
 }
 
 function DoorHit({ side, label, onClick }: {
@@ -223,16 +227,11 @@ function DoorHit({ side, label, onClick }: {
 }
 
 // Keep the actual doorways tappable, with a separate, unobstructed row of signs.
-function Entrances({ id, onEnter }: { id: HallId; onEnter: () => void }) {
-  const doors = id === 'tower' ? [''] : id === 'office' || id === 'library' || id === 'gate'
-    ? ['左门', '正门', '右门'] : ['左门', '右门'];
-  return <nav className="entrances" aria-label={hallOf(id).name + '入口'}>
-    {doors.map(door => <button key={door} type="button" className="entry-sign" onClick={onEnter}>
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M2.5 8 8 3l5.5 5M2.5 13 8 8l5.5 5" />
-      </svg>
-      {door}{entryLabel(id)}
-    </button>)}
+function MainAction({ label, onClick }: { label: string; onClick: () => void }) {
+  return <nav className="entrances" aria-label="参礼">
+    <button type="button" className="entry-sign" onClick={onClick}>
+      {label}
+    </button>
   </nav>;
 }
 
@@ -293,6 +292,7 @@ export function TempleView({
   onAccount,
   onCheckin,
   trip, onArrive,
+  entranceCount,
   homeKey = 0,
 }: {
   profile: Profile | null;
@@ -301,6 +301,7 @@ export function TempleView({
   onCheckin: () => void;
   trip?: Trip | null;
   onArrive?: () => void;
+  entranceCount: number;
   homeKey?: number;
 }) {
   const { session, consumeTemple } = useAuth();
@@ -316,6 +317,7 @@ export function TempleView({
   const [noticed, setNoticed] = useState<string[]>(() => loadNoticed());
   const [now, setNow] = useState(() => Date.now());
   const [destination, travel] = useState<Trip | null>(trip ?? null);
+  const [needed, setNeeded] = useState<string[]>([]);
   const [focus, setFocus] = useState('');
   const [entered, setEntered] = useState(false);
   const [doorNote, setDoorNote] = useState('');
@@ -324,6 +326,8 @@ export function TempleView({
   const [memorialId, setMemorialId] = useState('');
   const [panel, setPanel] = useState<'guide' | 'altar' | 'shop' | 'ways' | 'wish' | 'memorial' | 'inquiry' | 'read' | 'shrine' | null>(null);
   const [kneelSeat, setKneelSeat] = useState<'left' | 'right' | null>(null);
+  const insideId = entered && place in SCENES && SCENES[place as HallId]?.inside ? place as HallId : null;
+  useHallSound(panel==='shrine' ? 'tower' : kneelSeat || yardRite ? null : insideId);
   const [mark, setMark] = useState('');
   const date = new Date(now).toDateString();
   useEffect(() => {
@@ -338,6 +342,7 @@ export function TempleView({
 
   useEffect(() => {
     setEntered(false);
+    setNeeded([]);
     setGuideOpen(false);
     setMemorialId('');
     setDoorNote('');
@@ -392,7 +397,7 @@ export function TempleView({
     setPanel(null);
     setYardRite(null);
     setEntered(item==='memorial' || item==='shop' || (hall!=='pool' && !!bag.find(g=>g.id===item && g.kind==='offer')));
-    if (item==='incense' || item==='sandal') setYardRite('incense');
+    if (item==='incense' || item==='sandal') openIncense();
     else if (item==='paper') openFurnace();
     else if (item==='ribbon') setPanel('wish');
     else if (item==='memorial' || item==='shop') setPanel(item);
@@ -403,9 +408,23 @@ export function TempleView({
     setMemorialId(id);
     setPanel(null);
     setYardRite('paper');
+    if (washed && !count('paper')) setNeeded(['paper']);
   }
 
-  function shop() { travel({hall:'office', item:'shop'}); }
+  function openIncense() {
+    setYardRite('incense');
+    if (washed && !offered.includes(place) && !count('incense') && !count('sandal')) {
+      setNeeded(['incense','sandal']);
+    }
+  }
+
+  const quickShop = needed.length > 0 && <QuickShop ids={needed}
+    onTravel={travel} onLogin={onLogin} onCheckin={onCheckin}
+    onClose={id=>{
+      setNeeded([]);
+      if (id && yardRite==='incense') setFocus(id);
+    }} />;
+
 
   const finishWash = useCallback(() => {
     sessionStorage.setItem('luckystar.washed', '1');
@@ -540,7 +559,7 @@ export function TempleView({
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(id))} />
         {!visitor && <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
         {washing && visitor ? <VisitorWash visitor={visitor} onDone={finishWash} /> : null}
-        <ScenePan watch="gate" title="山門" entrances={washed && <Entrances id="gate" onEnter={enterFromGate} />} note={hallOf('gate').note} etiquette={hallOf('gate').etiquette}>
+        <ScenePan watch="gate" title="山門" entrances={washed ? <MainAction label="入寺 · 往客堂" onClick={enterFromGate} /> : visitor && !washing && <MainAction label="净手" onClick={wash} />} note={hallOf('gate').note} etiquette={hallOf('gate').etiquette}>
         <figure className="scene scene-gate">
           <img className="facade" {...sceneImage('/temple/gate.jpg?v=12')} alt="棲雲寺" />
           <NightLights src={'/temple/gate.jpg?v=12'} />
@@ -561,7 +580,7 @@ export function TempleView({
             <span>入寺须知</span>
           </button>
           <WalkHit dir="leave" label="出寺" onClick={leave} />
-          <WalkHit dir="ahead" label="往客堂" onClick={enterFromGate} />
+
           <WaysHit onClick={openMap} />
           <p className="scene-caption">
             {doorNote || (
@@ -578,10 +597,9 @@ export function TempleView({
         </ScenePan>
         <SceneDock
           actions={[
-            ...(visitor ? [{ label: washing ? '净手中' : washed ? '手已洗净' : '净手', onClick: wash, disabled: washing || washed }] : []),
+            ...(!visitor && !session?.user ? [{label:'登录入寺',onClick:onLogin,primary:true}] : []),
             { label: '入寺须知', onClick: () => setPanel('guide') },
             { label: '出寺', onClick: leave },
-            { label: visitor ? '往客堂' : session?.user ? '填写资料' : '登录入寺', onClick: enterFromGate, primary: true },
             { label: '快速到达', onClick: openMap },
           ]}
         />
@@ -600,6 +618,7 @@ export function TempleView({
         onBack={closeMap}
         onGate={() => setPlace('path')}
         home={mapFrom === 'map'}
+        entranceCount={entranceCount}
       />
     );
   }
@@ -661,7 +680,31 @@ export function TempleView({
   const entryAction = entryLabel(hall.id);
   const hallBurn = burnState(burns[hall.id], now);
 
+  const finished = bowed.includes(hall.id);
+  const prayerHall = showInside && hall.incense;
+  const exitLabel = entryAction.replace(/^入/, '出');
+  function leaveHall() {
+    setEntered(false);
+    setPanel(null);
+    setKneelSeat(null);
+    setDoorNote('');
+  }
+  const nextName = aheadName(hall.id);
+  const forward = { label:nextName==='出寺' ? nextName : '往'+nextName, onClick:()=>walkOn(hall.id) };
+  const enter = { label:(frontOpen?'':'侧门')+entryAction, onClick:enterSide };
+  function suggestedAction() {
+    if (hall.id==='pool') return { label:'系红绸许愿', onClick:()=>setPanel('wish') };
+    if (hall.id==='tower') return { label:'入塔', onClick:()=>setPanel('shrine') };
+    if (!showInside) return finished ? forward : enter;
+    if (hall.id==='office') return { label:'道具价目表', onClick:()=>setPanel('shop') };
+    if (hall.id==='library') return { label:'恭阅心经', onClick:()=>setPanel('read') };
+    return { label:'合掌礼拜', onClick:()=>chooseSeat('left') };
+  }
+  const mainAction = suggestedAction();
+  const alternate = finished ? enter : forward;
+
   function chooseSeat(seat: 'left' | 'right') {
+    setPanel(null);
     setKneelSeat(seat);
   }
 
@@ -681,6 +724,7 @@ export function TempleView({
         <StageFill src={scene?.cover || ''} />
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(id))} />
         {visitor ? null : <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
+        {quickShop}
         <YardRite
           key={`${hall.id}-incense`}
           visitor={visitor}
@@ -696,7 +740,7 @@ export function TempleView({
           incenseCount={count('incense')}
           sandalCount={count('sandal')}
           onNeedWash={() => { setYardRite(null); setPlace('path'); }}
-          onNeedShop={shop}
+          onNeedShop={()=>setNeeded(['incense','sandal'])}
           onUse={useGoods}
           onLeave={() => setYardRite(null)}
           onWays={() => { setYardRite(null); openMap(); }}
@@ -721,6 +765,7 @@ export function TempleView({
         <StageFill src={scene?.cover || ''} />
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(id))} />
         {visitor ? null : <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
+        {quickShop}
         <PaperRite
           key={`${hall.id}-paper`}
           memorials={hall.id==='dizang' ? book.memorials : []}
@@ -733,7 +778,7 @@ export function TempleView({
           washed={washed}
           paperCount={count('paper')}
           onNeedWash={() => { setYardRite(null); setPlace('path'); }}
-          onNeedShop={shop}
+          onNeedShop={()=>setNeeded(['paper'])}
           onUse={useGoods}
           onLeave={recipient => {
             setYardRite(null);
@@ -777,7 +822,7 @@ export function TempleView({
               ? (hallBurn === 'spent' ? '供香已尽，请由侧门'+entryAction+'。' : '上香已毕，请由侧门'+entryAction+'。')
               : '可直接由侧门'+entryAction+'礼拜，拈香随愿。')
             : hall.incense && showInside
-              ? (bowed.includes(hall.id) ? '三礼已毕，静心回向。' : '请择左右拜垫，合掌礼拜。')
+              ? (finished ? '三礼已毕，可静心回向，亦可再行礼拜。' : '请择左右拜垫，合掌礼拜。')
               : hall.seek;
 
   return (
@@ -786,22 +831,33 @@ export function TempleView({
       <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(id))} />
       {!visitor && <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
       {washing && visitor && hall.id === 'gate' ? <VisitorWash visitor={visitor} onDone={finishWash} /> : null}
-      {kneelSeat && showInside && hall.incense && !bowed.includes(hall.id) && (
-        <HallRite hall={hall} visitor={visitor} seat={kneelSeat} photo={picture!}
+      {kneelSeat && prayerHall && (
+        <HallRite hall={hall} visitor={visitor} seat={kneelSeat} onSeat={chooseSeat} photo={picture!}
           onCancel={()=>setKneelSeat(null)}
           onDone={()=>{
-            const next = [...bowed, hall.id];
             setKneelSeat(null);
             setDoorNote('');
-            setBowed(next);
-            saveBowed(next);
+            if (!finished) {
+              const next = [...bowed, hall.id];
+              setBowed(next);
+              saveBowed(next);
+            }
           }} />
       )}
+      {quickShop}
       <article className={scene ? 'hall scene-hall' : 'hall'}>
         {scene ? (
           <ScenePan key={picture} title={hall.name} focus={hall.focus}
-            entrances={!showInside && (scene.inside || hall.id==='tower') &&
-              <Entrances id={hall.id} onEnter={hall.id==='tower' ? () => setPanel('shrine') : enterSide} />}
+            entrances={prayerHall ? (
+              <nav className="entrances hall-actions" aria-label="殿内参礼">
+                <button type="button" className="entry-sign" data-primary={!finished} onClick={mainAction.onClick}>
+                  {mainAction.label}
+                </button>
+                <button type="button" className="entry-sign" data-primary={finished} onClick={leaveHall}>
+                  {exitLabel}
+                </button>
+              </nav>
+            ) : !panel && <MainAction {...mainAction} />}
             note={showInside ? hall.imageMeaning : hall.note} etiquette={hall.etiquette} watch={`${hall.id}:${showInside ? 'in' : 'yard'}`}>
           <figure className={`scene scene-${hall.id}${showInside ? ' is-inside' : ''}`}>
             <img className={showInside ? 'inside' : 'facade'} {...sceneImage(picture || '')} alt={hall.name} />
@@ -843,7 +899,7 @@ export function TempleView({
                 </button>
               </>
             ) : null}
-            {!showInside && hall.incense ? <YardCenser burn={hallBurn} onOpen={() => setYardRite('incense')} /> : null}
+            {!showInside && hall.incense ? <YardCenser burn={hallBurn} onOpen={openIncense} /> : null}
             {hall.id === 'tower' ? (
               <>
                 <DoorHit side="tower" label="入塔参观" onClick={() => setPanel('shrine')} />
@@ -863,21 +919,16 @@ export function TempleView({
               </>
             ) : null}
             {showInside ? (
-              <WalkHit dir="back" label="返回殿院" onClick={() => { setEntered(false); setPanel(null); setKneelSeat(null); setDoorNote(''); }} />
+              !prayerHall && <WalkHit dir="back" label={exitLabel} onClick={leaveHall} />
             ) : (
               <>
                 <WalkHit dir="back" label={backName(hall.id)} onClick={() => walkBack(hall.id)} />
-                <WalkHit
-                  dir="ahead"
-                  label={aheadName(hall.id) === '出寺' ? '出寺' : `往${aheadName(hall.id)}`}
-                  onClick={() => walkOn(hall.id)}
-                />
+                <WalkHit dir="ahead" {...alternate} />
               </>
             )}
             <WaysHit onClick={openMap} />
             {hall.id === 'office' && showInside ? (
               <>
-                {!panel && <button className="supply-open" onClick={() => setPanel('shop')}>道具价目表</button>}
                 <button className="counter-hit" type="button" onClick={() => setPanel('shop')} aria-label="到柜前兑换">
                   <span className="tip">道具价目表</span>
                 </button>
@@ -898,7 +949,7 @@ export function TempleView({
                 <span className="tip">往生牌</span>
               </button>
             ) : null}
-            {hall.incense && showInside && !bowed.includes(hall.id) ? (
+            {prayerHall ? (
               <>
                 <button className="cushion-hit cushion-left" type="button" aria-label="左垫" onClick={() => chooseSeat('left')}><span className="tip">左垫</span></button>
                 <button className="cushion-hit cushion-center" type="button" aria-label="住持垫" onClick={() => setDoorNote('正中是住持的位子')}><span className="tip">住持</span></button>
@@ -915,7 +966,7 @@ export function TempleView({
             ) : null}
             {((showInside && hall.incense) || hall.id==='pool') && <>
               <button className="supply-open" onClick={()=>{setFocus('menu');setPanel('altar')}}>{hall.id==='pool'?'点莲花灯':'供养'}</button>
-              <Altar key={hall.id} hall={hall.id} now={now} focus={panel==='altar'?focus:''} onLogin={onLogin} onShop={shop}
+              <Altar key={hall.id} hall={hall.id} now={now} focus={panel==='altar'?focus:''} onLogin={onLogin} onShop={id=>setNeeded([id])}
                 panel={(children)=><ScenePanel title="供养" onClose={()=>setPanel(null)}>{children}</ScenePanel>} />
             </>}
             {panel === 'shop' && hall.id === 'office' ? (
@@ -930,7 +981,7 @@ export function TempleView({
                   hasRibbon={count('ribbon') > 0}
                   loggedIn={Boolean(session?.user)}
                   onLogin={onLogin}
-                  onShop={shop}
+                  onShop={()=>setNeeded(['ribbon'])}
                   onUse={useGoods}
                   onSave={write}
                 />
@@ -945,7 +996,7 @@ export function TempleView({
                   onPaper={openFurnace}
                   loggedIn={Boolean(session?.user)}
                   onLogin={onLogin}
-                  onShop={shop}
+                  onShop={()=>setNeeded(['memorial'])}
                   onUse={useGoods}
                   onSave={write}
                 />
@@ -968,32 +1019,17 @@ export function TempleView({
         {scene ? (
           <SceneDock
             actions={[
-              ...(showInside
-                ? [{ label: '返回殿院', onClick: () => { setEntered(false); setPanel(null); setKneelSeat(null); setDoorNote(''); } }]
-                : [
-                    { label: backName(hall.id), onClick: () => walkBack(hall.id) },
-                    {
-                      label: aheadName(hall.id) === '出寺' ? '出寺' : `往${aheadName(hall.id)}`,
-                      onClick: () => walkOn(hall.id),
-                      primary: !scene.inside && hall.id !== 'tower',
-                    },
-                  ]),
-              ...(showInside && hall.incense && !bowed.includes(hall.id) && !kneelSeat
-                ? [
-                    { label: '左垫礼拜', onClick: () => chooseSeat('left') },
-                    { label: '右垫礼拜', onClick: () => chooseSeat('right') },
-                  ]
-                : []),
-              ...(showInside && hall.back && !kneelSeat ? [{label: '问讯', onClick: inquire}] : []),
-              ...(!showInside && hall.incense ? [{ label: '上香', onClick: () => setYardRite('incense') }] : []),
-              { label: '参礼导览', onClick: () => setGuideOpen(true) },
-              ...(!showInside && hall.paper ? [{ label: '焚化纸钱', onClick: () => openFurnace() }] : []),
+              ...(!showInside && hall.incense ? [{ label: '上香', onClick: openIncense }] : []),
               ...(hall.id === 'tower' ? [{ label: '合十祈福', onClick: () => setYardRite('pray') }] : []),
-              ...(hall.id === 'office' && showInside ? [{ label: '道具价目表', onClick: () => setPanel('shop') }] : []),
               ...((showInside && hall.incense) || hall.id==='pool' ? [{label:hall.id==='pool'?'点莲花灯':'供养',onClick:()=>{setFocus('menu');setPanel('altar')}}] : []),
-              ...(hall.id === 'pool' ? [{ label: '系红绸', onClick: () => setPanel('wish') }] : []),
-              ...(hall.id === 'library' && showInside ? [{ label: '读心经', onClick: () => setPanel('read') }] : []),
+              ...(showInside
+                ? prayerHall ? [] : [{label:exitLabel,onClick:leaveHall}]
+                : [alternate]),
+              ...(!showInside && hall.paper ? [{ label: '焚化纸钱', onClick: () => openFurnace() }] : []),
               ...(hall.id === 'dizang' && showInside ? [{ label: '往生牌', onClick: () => setPanel('memorial') }] : []),
+              ...(showInside && hall.back ? [{label: '问讯', onClick: inquire}] : []),
+              { label: '参礼导览', onClick: () => setGuideOpen(true) },
+              ...(!showInside ? [{label:backName(hall.id),onClick:()=>walkBack(hall.id)}] : []),
               { label: '快速到达', onClick: openMap },
             ]}
           />
@@ -1079,7 +1115,7 @@ function MemorialDesk({
         <label className="field"><span>回向愿文</span>
           <input maxLength={40} value={form.prayer} onChange={(event) => setForm({ ...form, prayer: event.target.value })} />
         </label>
-        <button className="primary" type="submit">{hasTablet ? '立往生牌' : '往客堂请往生牌'}</button>
+        <button className="primary" type="submit">{hasTablet ? '立往生牌' : '请取往生牌'}</button>
       </form>
       <ul>
         {book.memorials.map((item) => <li key={item.id}><button type="button" className="ghost" aria-pressed={picked===item.id} onClick={() => setPicked(item.id)}>{item.relation} {item.name}</button></li>)}
@@ -1162,7 +1198,7 @@ function WishPool({
         </label>
         <label className="check"><input type="checkbox" checked={open} onChange={(event) => setOpen(event.target.checked)} /> 愿意公开所愿与类别</label>
         {localError ? <p className="error">{localError}</p> : null}
-        <button className="primary" type="submit">{hasRibbon ? '系绸寄愿' : '往客堂请红绸'}</button>
+        <button className="primary" type="submit">{hasRibbon ? '系绸寄愿' : '请取红绸'}</button>
       </form>
       <h2>心愿簿</h2>
       <ul className="ribbons">

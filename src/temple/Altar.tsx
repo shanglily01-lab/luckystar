@@ -8,7 +8,7 @@ export function clearAltar(user:string) { sessionStorage.removeItem(key(user)); 
 
 export function Altar({hall,now,focus,onShop,onLogin,panel}:{
   panel:(content:ReactNode)=>ReactNode;
-  hall:HallId; now:number; focus:string; onShop:()=>void; onLogin:()=>void;
+  hall:HallId; now:number; focus:string; onShop:(id:string)=>void; onLogin:()=>void;
 }) {
   const {session,consumeTemple}=useAuth();
   const user=session?.user?.id ?? '';
@@ -48,12 +48,12 @@ export function Altar({hall,now,focus,onShop,onLogin,panel}:{
         const placed=g.id!=='oil' && visit[hall]?.includes(g.id);
         return <div className="goods-row" key={g.id}>
           <GoodsIcon id={g.id}/><div>{g.name} × {g.count}<small>{g.usage}</small></div>
-          <button className="supply-choice" disabled={pending || placed} onClick={()=>{
+          <button className="supply-choice" data-next={selected===g.id || undefined} disabled={pending || placed} onClick={()=>{
             if(!user) return onLogin();
-            if(!g.count) return onShop();
+            if(!g.count) return onShop(g.id);
             if(selected!==g.id) return setSelected(g.id);
             void offer(g.id);
-          }}>{placed?'已敬献':!g.count?'往客堂':selected===g.id?'确认供养':g.id==='oil'&&light?'添油':'选用'}</button>
+          }}>{placed?'已敬献':!g.count?'请取':selected===g.id?'确认供养':g.id==='oil'&&light?'添油':'选用'}</button>
         </div>
       })}
     </div>)}

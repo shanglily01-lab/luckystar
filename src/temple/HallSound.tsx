@@ -1,0 +1,136 @@
+import { useEffect, useSyncExternalStore } from 'react';
+import type { HallId } from './catalog';
+
+// Resonances of the struck body: frequency ratio, relative strength, decay.
+const modes = {
+  wood: [[1,1,1],[1.49,.42,.56],[2.71,.28,.27],[4.38,.13,.11],[6.15,.09,.06]],
+  bamboo: [[1,1,1],[2.97,.31,.52],[5.08,.16,.21],[7.06,.08,.1]],
+  bell: [[1,.62,1],[2,1,.86],[2.39,.44,.62],[3.02,.3,.51],[4.17,.24,.39],[5.48,.16,.26],[8.26,.08,.14]],
+  bowl: [[1,1,1],[1.005,.45,.94],[2.72,.24,.69],[5.21,.1,.31],[8.4,.06,.19]],
+  chime: [[1,1,1],[1.003,.31,.88],[2.61,.34,.49],[4.84,.16,.29],[7.9,.05,.17]],
+  drum: [[1,1,1],[1.59,.61,.72],[2.14,.47,.47],[2.66,.24,.35],[4.84,.13,.14]],
+} as const;
+type Strike = [keyof typeof modes, number, number, number]; // body, Hz, tail in seconds, interval in ms
+const halls: Partial<Record<HallId, Strike>> = {
+  maitreya: ['wood',515,.38,2400],
+  mahavira: ['bell',134,8,14500],
+  guanyin: ['chime',688,5,10500],
+  wenshu: ['wood',647,.32,3200],
+  wenchang: ['bamboo',477,.52,4600],
+  yaoshi: ['bowl',332,7.4,12000],
+  dizang: ['wood',308,.69,4100],
+  wealth: ['drum',124,1.6,7600],
+  library: ['wood',416,.46,2800],
+  office: ['bamboo',365,.42,12500],
+  tower: ['bell',216,6.5,15500],
+};
+
+const key = 'luckystar.sound';
+let enabled = true;
+try { enabled = localStorage.getItem(key) !== '0'; } catch { /* session only */ }
+const listeners = new Set<() => void>();
+function subscribe(fn: () => void) {
+  listeners.add(fn);
+  return () => { listeners.delete(fn); };
+}
+const useEnabled = () => useSyncExternalStore(subscribe, () => enabled);
+let context: AudioContext | undefined;
+
+// Initialise from a trusted gesture, including on mobile Safari.
+function unlock() {
+  if (!enabled || document.hidden) return;
+  try {
+    context ??= new AudioContext();
+    if (context.state !== 'running') void context.resume().catch(()=>{});
+  } catch { /* A page without audio support can still be used. */ }
+}
+
+function strike(ctx: AudioContext, output: GainNode, [body, hz, tail]: Strike) {
+  const t = ctx.currentTime + .008;
+  const short = body==='wood' || body==='bamboo' || body==='drum';
+  const pitch = hz * (1 + (Math.random()-.5)*.009);
+  function partial(freq: number, peak: number, duration: number, bend = 1) {
+    const oscillator = ctx.createOscillator();
+    const envelope = ctx.createGain();
+    oscillator.frequency.setValueAtTime(freq*bend, t);
+    oscillator.frequency.exponentialRampToValueAtTime(freq, t+.035);
+    envelope.gain.setValueAtTime(0,t);
+    envelope.gain.linearRampToValueAtTime(peak,t+.002);
+    envelope.gain.exponentialRampToValueAtTime(.00001,t+duration);
+    oscillator.connect(envelope).connect(output);
+    oscillator.start(t);
+    oscillator.stop(t+duration+.01);
+  }
+  for (const [ratio, strength, decay] of modes[body]) {
+    partial(pitch*ratio, strength*(short ? .14 : .066), tail*decay, body==='drum'?1.48:short?1.085:1);
+  }
+  // Mallet contact.
+  partial(short?1260:1740,.028,.033,1.8);
+}
+
+function room(ctx: AudioContext) {
+  const output = ctx.createGain();
+  output.connect(ctx.destination);
+  for (const [delay,level] of [[.052,.085],[.093,.042]]) {
+    const echo = ctx.createDelay();
+    echo.delayTime.value = delay;
+    const gain = ctx.createGain();
+    gain.gain.value = level;
+    output.connect(echo).connect(gain).connect(ctx.destination);
+  }
+  return output;
+}
+
+export function useHallSound(id: HallId | null, once = false) {
+  const on = useEnabled();
+  useEffect(()=>{
+    const sound = id && halls[id];
+    if (!on || !sound) return;
+    const ctx = context;
+    if (!ctx) return;
+    let timer = 0;
+    let bus: GainNode | undefined;
+    function stop() {
+      clearTimeout(timer);
+      if (bus) {
+        bus.gain.setTargetAtTime(0,bus.context.currentTime,.009);
+        bus = undefined;
+      }
+    }
+    function play() {
+      if (!ctx || !sound || document.hidden) return;
+      bus ??= room(ctx);
+      strike(ctx,bus,sound);
+      if (!once) timer = window.setTimeout(play,sound[3]);
+    }
+    function visibility() {
+      stop();
+      if (!document.hidden && !once) play();
+    }
+    timer = window.setTimeout(play,once?120:200);
+    document.addEventListener('visibilitychange',visibility);
+    return () => { stop(); document.removeEventListener('visibilitychange',visibility); };
+  },[id,on,once]);
+}
+
+export function SoundSwitch({ compact = false }: { compact?: boolean }) {
+  const on = useEnabled();
+  useEffect(()=>{
+    window.addEventListener('click',unlock,true);
+    return ()=>window.removeEventListener('click',unlock,true);
+  },[]);
+  function toggle() {
+    enabled = !on;
+    try { localStorage.setItem(key,enabled?'1':'0'); } catch { /* session only */ }
+    if (enabled) unlock();
+    listeners.forEach(fn=>fn());
+  }
+  return <button className="light-switch sound-switch" type="button" onClick={toggle}
+    aria-label="殿内声音" aria-pressed={on} title={on?'关闭殿内声音':'开启殿内声音'}>
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 9h4l5-4v14l-5-4H3z" />
+      {on ? <path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/> : <path d="m16 10 5 5m-5 0 5-5"/>}
+    </svg>
+    {!compact && <span>{on?'声音':'静音'}</span>}
+  </button>;
+}

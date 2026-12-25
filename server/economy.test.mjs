@@ -73,4 +73,28 @@ test('temple rewards, inventory and usage', async t => {
   await store.consumeTemple(other,'figure-guanyin','personal');
   await assert.rejects(store.exchangeTemple(other,'figure-guanyin'),{status:409});
   assert.deepEqual(store.snapshot(other).figures,['figure-guanyin']);
+  await t.test('admin credits are authenticated, positive and idempotent', async () => {
+    const grant = { userId:user.id, amount:25, requestId:'ab'.repeat(16), note:'test credit' };
+    await assert.rejects(store.grantCoins(result.token,grant),{status:401});
+    const {token} = await store.adminLogin({
+      username:process.env.LUCKYSTAR_ADMIN_USER || 'admin',
+      password:process.env.LUCKYSTAR_ADMIN_PASSWORD || 'qiyun-admin',
+    });
+    for (const amount of [0,-1,1.5,'25',Number.MAX_SAFE_INTEGER]) {
+      await assert.rejects(store.grantCoins(token,{...grant,amount}),{status:400});
+    }
+    await assert.rejects(store.grantCoins(token,{...grant,userId:'missing'}),{status:404});
+    const [first,second] = await Promise.all([store.grantCoins(token,grant),store.grantCoins(token,grant)]);
+    assert.deepEqual(first,second);
+    assert.equal(current().balance,60);
+    assert.equal(current().ledger[0].reason,'管理员发放');
+    assert.equal(current().ledger[0].note,undefined);
+    await assert.rejects(store.grantCoins(token,{...grant,amount:50}),{status:409});
+    const report = store.adminGrants(first.day);
+    assert.equal(report.rows.length,1);
+    assert.equal(report.rows[0].note,grant.note);
+    assert.equal(report.users.find(u=>u.id===user.id).balance,60);
+    await store.adminLogout(token);
+    await assert.rejects(store.grantCoins(token,grant),{status:401});
+  });
 });

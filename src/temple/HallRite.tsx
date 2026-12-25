@@ -1,76 +1,57 @@
-import { useEffect, useRef, useState } from 'react';
+import { SoundSwitch, useHallSound } from './HallSound';
+import { type CSSProperties, useEffect, useRef, useState } from 'react';
 import type { Hall } from './catalog';
 import type { VisitorLook } from './visitor';
-import type { createProstration } from './prostration';
+import { Pilgrim, renderBow } from './Pilgrim';
 import { sceneImage } from './images';
 import { PrayerField } from './Rite';
 import './hallRite.css';
 
+// Centres of the embroidered top faces in the uncropped 800 × 450 artwork.
+type Pads = [left: number, right: number, y: number, diameter: number];
+const pads: Partial<Record<Hall['id'], Pads>> = {
+  maitreya: [239, 565, 384, 136],
+  mahavira: [218, 582, 362, 166],
+  guanyin: [300, 509, 396, 81],
+  wenshu: [258, 550, 400, 126],
+  wenchang: [267, 532, 390, 119],
+  yaoshi: [239, 562, 363, 146],
+  dizang: [276, 530, 395, 100],
+  wealth: [217, 589, 367, 170],
+};
+
 const BOW_MS = 4600;
 const GAP_MS = 5000;
 type Phase = 'prepare' | 'bow' | 'rest';
-type Renderer = Awaited<ReturnType<typeof createProstration>>;
 
-export function HallRite({ hall, visitor, seat, photo, onCancel, onDone }: {
+export function HallRite({ hall, visitor, seat, onSeat, photo, onCancel, onDone }: {
   hall: Hall;
   visitor: VisitorLook | null;
   seat: 'left'|'right';
+  onSeat: (seat:'left'|'right') => void;
   photo: string;
   onCancel: () => void;
   onDone: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const backdrop = useRef<HTMLImageElement>(null);
-  const renderer = useRef<Renderer>(undefined);
+  const avatar = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
   const [prayer, setPrayer] = useState(hall.prayer);
   const [phase, setPhase] = useState<Phase>('prepare');
   const [round, setRound] = useState(1);
   const [seconds, setSeconds] = useState(5);
+  useHallSound(phase==='bow' ? hall.id : null, true);
   const done = useRef(onDone);
   useEffect(()=>{done.current=onDone},[onDone]);
 
   useEffect(()=>{
     const el=dialog.current!;
     el.showModal();
-    const surface=canvas.current!;
-    const image=backdrop.current!;
-    const abort=new AbortController();
-    const observer=new ResizeObserver(()=>{
-      renderer.current?.resize();
-      renderer.current?.render(0,!!el.closest('[data-night=true]'));
-    });
-    observer.observe(surface);
-    const fallback=()=>{
-      if (abort.signal.aborted) return;
-      renderer.current=undefined;
-      el.classList.add('simple-bow');
-      setReady(true);
-    };
-    surface.addEventListener('webglcontextlost',fallback,{signal:abort.signal});
-    const limit=window.setTimeout(fallback,6500);
-    import('./prostration').then(m=>m.createProstration(surface,image,visitor,seat,abort.signal))
-      .then(engine=>{
-        if(!engine || abort.signal.aborted || el.classList.contains('simple-bow')) return;
-        window.clearTimeout(limit);
-        renderer.current=engine;
-        engine.render(0,!!el.closest('[data-night=true]'));
-        setReady(true);
-      }).catch(fallback);
-    return ()=>{
-      window.clearTimeout(limit);
-      observer.disconnect();
-      abort.abort();
-      renderer.current=undefined;
-      el.close();
-    };
-  },[seat,visitor]);
+    return ()=>el.close();
+  },[]);
 
   useEffect(()=>{
     if(phase==='prepare') return;
-    const el=dialog.current!;
-    const night=!!el.closest('[data-night=true]');
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     let frame=0, timer=0, elapsed=0, start=performance.now();
     const cancel=()=>{cancelAnimationFrame(frame);window.clearTimeout(timer)};
@@ -87,11 +68,7 @@ export function HallRite({ hall, visitor, seat, photo, onCancel, onDone }: {
         return;
       }
       const progress=Math.min(1,ms/BOW_MS);
-      renderer.current?.render(progress,night,reduced);
-      if(!renderer.current) {
-        const dip=Math.sin(Math.PI*progress)**2;
-        el.style.setProperty('--dip',String(reduced?dip*.09:dip));
-      }
+      renderBow(avatar.current!,progress,reduced);
       if(progress<1) {
         frame=requestAnimationFrame(advance);
       } else if(round===3) {
@@ -115,12 +92,25 @@ export function HallRite({ hall, visitor, seat, photo, onCancel, onDone }: {
     return ()=>{cancel();document.removeEventListener('visibilitychange',visibility)};
   },[phase,round]);
 
+  const [left, right, y, diameter] = pads[hall.id] ?? pads.maitreya!;
+  const placement = {
+    '--seat-x': (seat === 'left' ? left : right) / 8 + '%',
+    '--seat-y': y / 4.5 + '%',
+    '--pad-size': diameter / 8 + '%',
+  } as CSSProperties;
   return <dialog className="hall-rite" ref={dialog} aria-label="礼拜祈愿" onCancel={onCancel} data-phase={phase}>
-    <div className="bow-view">
-      <img ref={backdrop} {...sceneImage(photo)} className="inside" alt="" />
-      <canvas ref={canvas} aria-hidden="true" />
-      <div className="bow-fallback" aria-hidden="true" />
-      <header><span>{hall.name} · {seat==='left'?'左':'右'}侧拜垫</span>
+    <div className="bow-view" data-seat={seat}>
+      <div className="bow-stage" style={placement}>
+        <img {...sceneImage(photo)} className="inside" alt="" />
+        <div className="bow-seat">
+          <Pilgrim ref={avatar} visitor={visitor} pose="kneel" seat={seat} onReady={()=>setReady(true)} />
+        </div>
+      </div>
+      <header><span>{hall.name}</span>
+        {phase==='prepare' && <select aria-label="选择拜垫" value={seat} onChange={e=>onSeat(e.target.value==='left'?'left':'right')}>
+          <option value="left">左侧拜垫</option><option value="right">右侧拜垫</option>
+        </select>}
+        <SoundSwitch compact />
         <button type="button" onClick={onCancel} aria-label="退出礼拜">×</button>
       </header>
     </div>

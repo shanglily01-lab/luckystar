@@ -7,6 +7,8 @@ import {
   activate,
   addTraffic,
   adminCheckins,
+  adminGrants,
+  grantCoins,
   adminExchanges,
   adminLogin,
   adminLogout,
@@ -20,6 +22,7 @@ import {
   noteVisitBytes,
   prepareAdmin,
   recordVisit,
+  entranceDisplay,
   register,
   resendActivation,
   sessionUser,
@@ -68,7 +71,14 @@ function safeFile(pathname) {
 function serveStatic(req, res, pathname) {
   if (!existsSync(dist)) return false;
   const requested = safeFile(pathname);
-  const file = requested && existsSync(requested) ? requested : join(dist, 'index.html');
+  const exists = requested && existsSync(requested) && statSync(requested).isFile();
+  // Only navigation routes may fall back to HTML. Stale chunks must fail as assets.
+  if (!exists && (pathname.startsWith('/assets/') || extname(pathname))) {
+    res.writeHead(404, { 'Cache-Control': 'no-store', 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Not found');
+    return true;
+  }
+  const file = exists ? requested : join(dist, 'index.html');
   if (!existsSync(file)) return false;
   const ext = extname(file);
   const canCompress = ['.js', '.css', '.html'].includes(ext) && existsSync(file + '.gz');
@@ -203,7 +213,7 @@ const server = createServer(async (req, res) => {
         bytesOut: 0,
         ua: req.headers['user-agent'] || '',
       });
-      const payload = { ok: true, region: visit.region };
+      const payload = { ok: true, region: visit.region, entranceCount: entranceDisplay(visit.day) };
       await noteVisitBytes(visit.id, Buffer.byteLength(JSON.stringify(payload)));
       send(res, 200, payload);
       return;
@@ -230,6 +240,19 @@ const server = createServer(async (req, res) => {
       const day = url.searchParams.get('day') || '';
       if (req.method === 'GET' && url.pathname === '/api/admin/me') {
         send(res, 200, { admin });
+        return;
+      }
+      if (url.pathname === '/api/admin/grants' && req.method === 'GET') {
+        send(res, 200, adminGrants(day));
+        return;
+      }
+      if (url.pathname === '/api/admin/grants' && req.method === 'POST') {
+        if (req.headers['content-type']?.split(';')[0].trim() !== 'application/json' || req.headers['sec-fetch-site'] === 'cross-site') {
+          send(res, 403, { error: '请从后台提交发放申请。' });
+          return;
+        }
+        const body = await readBody(req);
+        send(res, 200, await grantCoins(readCookie(req, 'ls_admin'), body));
         return;
       }
       if (req.method === 'GET' && url.pathname === '/api/admin/overview') {

@@ -502,6 +502,15 @@ export function recordVisit({ ip, path, user, bytesIn = 0, bytesOut = 0, ua = ''
   });
 }
 
+// A daily display offset only. Never add simulated visitors to the reports.
+export function entranceDisplay(day) {
+  const visits = db.visits.filter(visit => visit.day === day);
+  const visitors = new Set(visits.map(visit => visit.userId || visit.ip));
+  // The first visit has a random ID shared by all subsequent views that day.
+  const seed = parseInt(visits[0]?.id.slice(-6) ?? '0', 16);
+  return 100 + seed % 101 + visitors.size;
+}
+
 export function noteVisitBytes(visitId, bytesOut) {
   return mutate(() => {
     const visit = db.visits.find((item) => item.id === visitId);
@@ -698,4 +707,47 @@ export function adminExchanges(day) {
     })
     .sort((a, b) => b.dayCount - a.dayCount || a.username.localeCompare(b.username, 'zh'));
   return { day: key, rows, users };
+}
+
+export function adminGrants(day) {
+  const key = dayOrToday(day);
+  const balances = new Map();
+  const rows = [];
+  for (const entry of db.ledger) {
+    balances.set(entry.userId, (balances.get(entry.userId) || 0) + entry.delta);
+    if (entry.kind === 'adminGrant' && entry.day === key) {
+      rows.push({ id:entry.id, at:entry.at, username:usernameOf(entry.userId),
+        amount:entry.delta, operator:entry.operator, note:entry.note });
+    }
+  }
+  const users = db.users.filter(isActive).map(({id,username}) =>
+    ({id, username, balance:balances.get(id) || 0}));
+  return {day:key, users, rows:rows.reverse()};
+}
+
+export function grantCoins(token, body) {
+  return mutate(() => {
+    const admin = adminUser(token);
+    if (!admin) throw httpError(401, '请先登录后台');
+    const {userId, amount, requestId, note = ''} = body ?? {};
+    if (!Number.isSafeInteger(amount) || amount <= 0) throw httpError(400, '金币数量须为正整数。');
+    if (typeof requestId !== 'string' || !/^[a-f0-9]{32}$/.test(requestId)) throw httpError(400, '发放编号无效。');
+    if (typeof note !== 'string' || note.length > 100) throw httpError(400, '备注最多 100 字。');
+    const user = db.users.find(u => u.id === userId && isActive(u));
+    if (!user) throw httpError(404, '未找到可发放的用户。');
+    const prior = db.ledger.find(e => e.kind === 'adminGrant' && e.requestId === requestId);
+    if (prior) {
+      if (prior.userId !== userId || prior.delta !== amount || prior.note !== note.trim()) {
+        throw httpError(409, '该编号已用于另一笔发放，请核对记录。');
+      }
+      return {balance:balanceOf(userId), day:prior.day};
+    }
+    const balance = balanceOf(userId) + amount;
+    if (!Number.isSafeInteger(balance)) throw httpError(400, '发放后余额超出范围。');
+    const day = todayKey();
+    addCoin(userId, amount, '管理员发放', day, {
+      kind:'adminGrant', operator:admin.username, requestId, note:note.trim(),
+    });
+    return {balance, day};
+  });
 }

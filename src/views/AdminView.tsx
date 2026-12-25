@@ -65,7 +65,7 @@ type ExchangeReport = {
   }[];
 };
 
-type Tab = 'overview' | 'visits' | 'checkins' | 'exchanges';
+type Tab = 'overview' | 'visits' | 'checkins' | 'exchanges' | 'grants';
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
@@ -104,6 +104,7 @@ function formatBytes(bytes: number) {
 }
 
 export function AdminView() {
+  const [reportVersion, refreshReports] = useState(0);
   const [admin, setAdmin] = useState<AdminInfo | null>(null);
   const [ready, setReady] = useState(false);
   const [username, setUsername] = useState('admin');
@@ -129,6 +130,7 @@ export function AdminView() {
     setVisits(nextVisits);
     setCheckins(nextCheckins);
     setExchanges(nextExchanges);
+    refreshReports(v=>v+1);
   }
 
   useEffect(() => {
@@ -222,7 +224,7 @@ export function AdminView() {
         <div>
           <p className="eyebrow">栖云寺后台</p>
           <h1>到访与香客</h1>
-          <p className="lead">查看当天的到访、流量、签到和兑换。</p>
+          <p className="lead">查看当天的到访、流量、签到、兑换和金币发放。</p>
         </div>
         <div className="admin-tools">
           <label>
@@ -245,6 +247,7 @@ export function AdminView() {
             ['visits', '到访'],
             ['checkins', '签到'],
             ['exchanges', '兑换'],
+            ['grants', '发放金币'],
           ] as const
         ).map(([id, label]) => (
           <button key={id} type="button" className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
@@ -254,6 +257,7 @@ export function AdminView() {
       </div>
       {error ? <p className="error">{error}</p> : null}
 
+      {tab === 'grants' && <CoinGrants day={day} version={reportVersion} />}
       {tab === 'overview' && overview ? (
         <>
           <div className="admin-cards">
@@ -461,4 +465,97 @@ export function AdminView() {
       ) : null}
     </section>
   );
+}
+
+type GrantReport = {
+  users: {id:string; username:string; balance:number}[];
+  rows: {id:string; username:string; amount:number; operator:string; note:string; at:string}[];
+};
+type Draft = {userId:string; amount:number; note:string; requestId:string};
+
+function CoinGrants({day, version}: {day:string; version:number}) {
+  const [report,setReport] = useState<GrantReport>();
+  const [revision,refresh] = useState(0);
+  const [search,setSearch] = useState('');
+  const [selected,select] = useState('');
+  const [draft,setDraft] = useState<Draft>();
+  const [pending,setPending] = useState(false);
+  const [message,setMessage] = useState('');
+  const [error,setError] = useState('');
+  const recipient = report?.users.find(u=>u.id===selected);
+  const matches = report?.users.filter(u=>u.username.toLowerCase().includes(search.trim().toLowerCase()));
+  useEffect(()=>{
+    let cancelled = false;
+    setError('');
+    request<GrantReport>('/api/admin/grants?day='+encodeURIComponent(day))
+      .then(data=>{ if (!cancelled) setReport(data); })
+      .catch(err=>{ if (!cancelled) { setReport(undefined); setError(err.message); } });
+    return ()=>{ cancelled=true; };
+  },[day, version, revision]);
+
+  function review(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!recipient) return;
+    const form = new FormData(event.currentTarget);
+    const amount = Number(form.get('amount'));
+    if (!Number.isSafeInteger(amount) || amount<1 || !Number.isSafeInteger(recipient.balance+amount)) {
+      setError('请填写有效的正整数。');
+      return;
+    }
+    const requestId = Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join('');
+    setMessage('');
+    setError('');
+    setDraft({requestId, userId:recipient.id, amount, note:String(form.get('note') || '').trim()});
+  }
+
+  async function submit() {
+    if (!draft || !recipient || pending) return;
+    setPending(true);
+    setError('');
+    try {
+      const result = await request<{balance:number;day:string}>('/api/admin/grants',draft);
+      setMessage(result.day+' 已向 '+recipient.username+' 发放 '+draft.amount+' 金币，当前余额 '+result.balance+'。');
+      setDraft(undefined);
+      select('');
+      setSearch('');
+      refresh(v=>v+1);
+    } catch (err) {
+      setError(err instanceof TypeError ? '连接中断，可直接重试同一笔发放。' : err instanceof Error ? err.message : '发放失败');
+    } finally { setPending(false); }
+  }
+
+  return <section className="coin-grants">
+    <h2>发放金币</h2>
+    <p className="hint">确认后立即到账。上方日期仅用于查询发放记录。</p>
+    {message && <p role="status">{message}</p>}
+    {error && <p role="alert" className="error">{error}</p>}
+    {report && <>
+      <form className="form" onSubmit={review}>
+        <fieldset disabled={!!draft}>
+          <label>查找用户<input type="search" placeholder="输入用户名" value={search} onChange={e=>{setSearch(e.target.value);select('')}} /></label>
+          <label>收款用户<select required value={selected} onChange={e=>select(e.target.value)}>
+            <option value="">{matches?.length ? '请选择用户' : '暂无匹配用户'}</option>
+            {matches?.map(u=><option key={u.id} value={u.id}>{u.username} · 余额 {u.balance}</option>)}
+          </select></label>
+          <label>发放数量<input key={selected} name="amount" type="number" inputMode="numeric" required min="1" step="1" placeholder="正整数" /></label>
+          <label>内部备注<input key={'note'+selected} name="note" maxLength={100} placeholder="选填，仅后台可见" /></label>
+        </fieldset>
+        {!draft && <button type="submit" className="primary" disabled={!recipient}>核对发放</button>}
+      </form>
+      {draft && recipient && <div className="grant-review">
+        <p>向 <strong>{recipient.username}</strong> 发放 <strong>{draft.amount}</strong> 金币，预计余额 {recipient.balance} → {recipient.balance+draft.amount}。</p>
+        <button className="ghost" disabled={pending} onClick={()=>setDraft(undefined)}>返回修改</button>
+        <button className="primary" disabled={pending} onClick={submit}>{pending?'发放中…':'确认发放'}</button>
+      </div>}
+      <h2>{day} 发放记录</h2>
+      {!report.rows.length ? <p className="hint">当日暂无发放记录。</p> : <div className="admin-table-wrap">
+        <table className="admin-table">
+          <thead><tr><th>时间</th><th>用户</th><th>金币</th><th>操作人</th><th>内部备注</th></tr></thead>
+          <tbody>{report.rows.map(row=><tr key={row.id}>
+            <td>{formatTime(row.at)}</td><td>{row.username}</td><td>+{row.amount}</td><td>{row.operator}</td><td>{row.note || '—'}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>}
+    </>}
+  </section>;
 }

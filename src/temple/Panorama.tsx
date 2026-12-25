@@ -15,6 +15,7 @@ export function Panorama({
   onPick,
   onBack,
   onGate,
+  entranceCount,
   home = false,
 }: {
   current: Place;
@@ -24,6 +25,7 @@ export function Panorama({
   onPick: (id: HallId) => void;
   onBack: () => void;
   onGate: () => void;
+  entranceCount:number;
   home?: boolean;
 }) {
   const [guide, setGuide] = useState<HallId | null>(null);
@@ -45,6 +47,12 @@ export function Panorama({
         <button type="button" className="ways-hit guide-open" onClick={()=>setGuide(currentHall)}>参礼导览</button>
         <img className="facade" width={1280} height={720} fetchPriority="high" src="/temple/panorama.jpg?v=1" alt="栖云寺全景" />
         <NightLights src="/temple/panorama.jpg?v=1" />
+        {home && <div className="entrance-count" title="今日到访估算，含模拟人数">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+            <circle cx="9" cy="7" r="3.5" /><path d="M2 20v-2a7 6 0 0 1 14 0v2M16 4a3.5 3.5 0 0 1 0 7m2 2q4 1 4 7"/>
+          </svg>
+          今日入寺 <strong>{entranceCount.toLocaleString('zh-CN')}</strong> 人
+        </div>}
         {MAP_PINS.map((pin) => (
           <button
             key={pin.id}
@@ -68,11 +76,11 @@ export function Panorama({
           </button>
         ))}
         {home ? (
-          <button className="ways-hit" type="button" onClick={onGate} aria-label="去山门">
+          <button className="ways-hit" type="button" data-next onClick={onGate} aria-label="去山门">
             去山门
           </button>
         ) : (
-          <button className="walk-hit walk-back" type="button" onClick={onBack} aria-label="返回">
+          <button className="walk-hit walk-back" type="button" data-next onClick={onBack} aria-label="返回">
             <span className="way-sign">
               <i aria-hidden="true">←</i>
               <b>返回</b>
@@ -93,7 +101,7 @@ export function Panorama({
       </ol>
       <div className="scene-dock">
         <button type="button" onClick={()=>setGuide(currentHall)}>参礼导览</button>
-        {home ? <button type="button" onClick={onGate}>去山门</button> : <button type="button" onClick={onBack}>返回</button>}
+        {home ? <button type="button" data-next onClick={onGate}>去山门</button> : <button type="button" data-next onClick={onBack}>返回</button>}
       </div>
     </section>
   );

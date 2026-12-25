@@ -79,3 +79,22 @@
   .scene g:nth-child(even) > .rising-mist { animation:none; opacity:.55; }
   .scene:has(.scene-panel) :is(.rising-mist,.furnace-fire,.firelight) { animation-play-state:paused; }
 }
+
+.bar-row .sound-switch { margin-left:0; }
+.sound-switch[aria-pressed=true] { background:#735224; }
+.bow-view header .sound-switch { margin-left:auto; margin-right:8px; padding:0; flex:none; }
+.bow-view header select + .sound-switch { margin-left:0; }
+@media(max-width:540px) {
+  .is-temple .bar-row { gap:6px; }
+  .bar-row .light-switch { padding:0; width:38px; height:38px; flex:none; }
+  .bar-row .light-switch span { display:none; }
+  .bar-row .brand { gap:5px; white-space:nowrap; }
+  .bar-row .account-chip { padding-inline:9px; }
+}
+@media(max-width:380px) {
+  .bar-row .brand .seal { display:none; }
+  .bar-row .brand small { font-size:11px; }
+  .bar-row .brand strong { font-size:16px; }
+  .bow-view header { padding-inline:8px; letter-spacing:0; font-size:13px; }
+  .bow-view header select { margin-right:4px; padding:4px; }
+}

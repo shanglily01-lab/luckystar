@@ -1,0 +1,84 @@
+.app.is-auth {
+  min-height:100dvh;
+  display:flex;
+  flex-direction:column;
+  background:linear-gradient(180deg,#180e09a8,#2c1c1044 38%,#160d07aa),url('/temple/panorama.jpg?v=1') 44% center/cover;
+}
+.is-auth .topbar { position:relative; background:transparent; border:none; backdrop-filter:none; }
+.is-auth .brand { text-shadow:0 1px 4px #291a09; }
+.auth-back { color:#fff3d7; background:#28180d80; border:1px solid #f2d6a276; border-radius:24px; padding:8px 15px; }
+.is-auth main.frame { flex:1; display:grid; align-content:center; justify-items:center; padding:24px 0 max(8vh,40px); }
+.auth-card,.auth-privacy {
+  width:min(100%,430px);
+  color:#332316;
+  background:linear-gradient(135deg,#fffcf3,#f6edda);
+  border:1px solid #ffecc2;
+  border-radius:20px;
+  box-shadow:0 20px 70px #130a0755;
+}
+.auth-card { padding:28px 36px 32px; overflow-wrap:anywhere; }
+.auth-modes { display:flex; border-bottom:1px solid #d9c9ad; margin-bottom:24px; }
+.auth-modes button {
+  flex:1; border:none; background:none; padding:4px 0 15px; font-size:21px;
+  letter-spacing:.16em; color:#7f705c; position:relative;
+}
+.auth-modes [aria-pressed=true] { color:#882d22; font-weight:700; }
+.auth-modes [aria-pressed=true]::after {
+  content:''; position:absolute; bottom:-2px; left:calc(50% - 26px);
+  width:52px; height:3px; border-radius:2px; background:#a13828;
+}
+.auth-card .form { gap:17px; margin:0; }
+.auth-card label,.auth-password { display:grid; gap:7px; color:#483724; font-size:15px; }
+.auth-card input:not([type=checkbox]) {
+  padding:11px 13px; height:46px; border:1px solid #d9cbb5; border-radius:9px;
+  background:#fffefa; color:#332316; font-size:16px; min-width:0;
+}
+.auth-card input::placeholder { color:#958a79; font-size:14px; }
+.auth-card input:focus-visible { outline:2px solid #aa743e; outline-offset:1px; }
+.auth-password { position:relative; }
+.auth-card .auth-password input { padding-right:48px; }
+.auth-password button {
+  position:absolute; right:2px; bottom:1px; display:grid; place-items:center;
+  width:44px; height:44px; background:none; border:0; color:#766650;
+}
+.auth-card .primary {
+  width:100%; min-height:47px; border-radius:10px; font-weight:600;
+  letter-spacing:.09em; background:linear-gradient(#a24334,#862d23); box-shadow:0 3px 9px #8123191c;
+}
+.auth-card .primary:hover { background:#7a291d; }
+.auth-gift { color:#775424; font-size:14px; text-align:center; margin:-10px 0 16px; }
+.auth-links,.auth-agreement,.auth-agreement .check,.auth-privacy header { display:flex; align-items:center; }
+.auth-links,.auth-privacy header { justify-content:space-between; }
+.auth-links { margin-top:12px; }
+.auth-link,.auth-invite { font-size:14px; color:#725134; }
+.auth-link { background:none; border:none; padding:7px 0; }
+.auth-link:hover,.auth-agreement .auth-link { color:#8b3025; text-decoration:underline; text-underline-offset:3px; }
+.auth-invite summary { cursor:pointer; padding:4px 0; }
+.auth-invite input { margin:6px 0; }
+.auth-agreement { flex-wrap:wrap; margin:-6px 0; }
+.auth-agreement .check { font-size:14px; gap:6px; cursor:pointer; }
+.auth-agreement input { width:17px; height:17px; margin:0; accent-color:#8b3025; }
+.auth-card .auth-resend { margin-top:10px; }
+.auth-privacy { padding:0 20px 14px; width:min(92vw,540px); max-height:80dvh; }
+.auth-privacy::backdrop { background:#100903a8; }
+.auth-privacy header { position:sticky; top:0; padding:10px 0; background:#fffaf0; }
+.auth-privacy header button { font-size:24px; background:transparent; border:none; width:40px; height:40px; }
+.auth-privacy .eyebrow { display:none; }
+.auth-privacy .privacy-note { background:none; border:none; padding:0; margin:0; }
+.verify-card h1 { font-size:24px; }
+.verify-card .lead { font-size:15px; }
+.verify-card input { letter-spacing:.2em; }
+@media(max-width:540px) {
+  .is-auth main.frame { width:calc(100% - 32px); padding:12px 0 36px; }
+  .auth-card { padding:22px 20px; border-radius:16px; }
+  .auth-card .form { gap:13px; }
+  .auth-gift { font-size:13px; }
+  .auth-card .auth-links { margin-bottom:-6px; }
+}
+@media(max-height:680px) {
+  .is-auth main.frame { padding-block:6px 18px; }
+  .auth-card .form { gap:9px; }
+  .auth-card { padding-block:14px; }
+  .auth-modes { margin-bottom:16px; }
+  .auth-modes button { padding-bottom:10px; }
+}

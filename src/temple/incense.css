@@ -9,21 +9,24 @@
   pointer-events: none;
   container-type: size;
 }
-.offering-stage canvas {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  transform: translateX(-50%);
-  width: 177.778%;
-  height: 100%;
+.offering-hands {
+  --anchor:-59.7%;
+  position:absolute;
+  height:112%;
+  transition:opacity .18s;
+  aspect-ratio:1;
+  background-size:100% 100%;
+  transform-origin:50.6% calc(-1 * var(--anchor));
+  --top:calc(-1 * var(--anchor));
+  clip-path:polygon(0 40%,46% 40%,48.8% var(--top),53.3% var(--top),56% 40%,100% 40%,100% 100%,0 100%);
 }
-.grip-fallback {
-  position: absolute;
-  width: 177.778%;
-  height: 100%;
-  background-size: 100% 100%;
-}
-[data-night=true] .grip-fallback { filter: brightness(.8) sepia(.15); }
+.offering-hands.female { --anchor:-52%; }
+[data-night=true] .offering-hands { filter:brightness(.8) sepia(.15); }
+.offering-stage .pilgrim { opacity:0; transition:opacity .25s; }
+.offering-stage:is(.phase-bowing,.phase-still) .pilgrim { opacity:1; }
+.offering-stage:is(.phase-bowing,.phase-still) :is(.offering-stick,.offering-hands) { opacity:0; }
+
+.offering-stage:is(.phase-take,.phase-done) .offering-hands { visibility:hidden; }
 .offering-stage .offering-censer {
   position: absolute;
   width: 30%;
@@ -157,7 +160,6 @@
   background: radial-gradient(ellipse at 50% 45%, transparent 30%, #140b073d 70%, #090501b3);
 }
 .incense-courtyard { position:relative; width:100%; transform-origin:50% 100%; }
-.incense-rite[data-step=bowing] .incense-courtyard { will-change:transform; }
 .incense-rite .incense-title { display:flex; align-items:center; justify-content:space-between; gap:8px; }
 .incense-title .rite-leave { flex:none; border:1px solid #ac8156; border-radius:18px; }
 .incense-rite .rite-prayer { grid-template-columns:auto 1fr; align-items:center; gap:6px; }
@@ -211,3 +213,12 @@
     transition: none;
   }
 }
+
+.incense-status::before { content:' · '; }
+/* Reserve a line for the countdown so the courtyard stays still between bows. */
+.incense-rite:is([data-step=bowing],[data-step=still]) .incense-status {
+  display:block;
+  line-height:1.5;
+  letter-spacing:.06em;
+}
+.incense-rite:is([data-step=bowing],[data-step=still]) .incense-status::before { content:none; }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { HOPES, RELATIONS } from './catalog';
 import { activeShrines, addYear, type Book, type Deity, type Shrine } from './records';
 import './tower.css';
@@ -18,6 +18,50 @@ function locationOf(item: Shrine) {
   return item.deity ? item.slot : Math.floor(item.slot / 12) * perFloor + item.slot % 12;
 }
 
+const blessings = [
+  '愿身心安泰，六时吉祥。',
+  '愿福慧增长，寿命绵长。',
+  '愿病苦消除，身心康宁。',
+  '愿阖家和合，眷属安乐。',
+  '愿慈心常在，善缘日增。',
+];
+type Votive = { deity: Deity; prayer: string };
+
+// Keep the same arrangement across visits within this page. Each sector gets
+// a light before another round, so the entrance never faces a bare wall.
+const arrangements = floors.map(() => {
+  const sectors = 8;
+  const width = columns / sectors;
+  const order: number[] = [];
+  for (let i = 0; i < sectors; i++) {
+    const cells = Array.from({length: perFloor/sectors}, (_, k) =>
+      Math.floor(k/width)*columns + wrap(i*width + k%width - width/2));
+    for (let round = 0; cells.length; round++) {
+      order[round*sectors+i] = cells.splice(Math.floor(Math.random()*cells.length), 1)[0];
+    }
+  }
+  const lights = Array.from({length: 10 + Math.floor(Math.random()*51)}, (): Votive => ({
+    deity: Math.random() < .5 ? 'guanyin' : 'maitreya',
+    prayer: blessings[Math.floor(Math.random()*blessings.length)],
+  }));
+  return {order, lights};
+});
+
+function arrangeVotives(shrines: Shrine[]) {
+  const reserved = new Set(shrines.map(locationOf));
+  const result = new Map<number,Votive>();
+  arrangements.forEach(({order, lights}, level) => {
+    let index = 0;
+    for (const local of order) {
+      const slot = level*perFloor + local;
+      if (reserved.has(slot)) continue;
+      result.set(slot, lights[index++]);
+      if (index === lights.length) break;
+    }
+  });
+  return result;
+}
+
 type Props = {
   book: Book;
   now: number;
@@ -31,6 +75,7 @@ type Props = {
 
 export function ShrineTower(props: Props) {
   const { book, now, loggedIn, hasTicket, onClose, onLogin, onSave, onUse } = props;
+  const votives = useMemo(()=>arrangeVotives(book.shrines), [book.shrines]);
   const active = activeShrines(book, now);
   const occupied = new Map(active.map(item => [locationOf(item), item]));
   const initial = active.length ? locationOf(active[active.length - 1]) : 0;
@@ -47,10 +92,11 @@ export function ShrineTower(props: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const drag = useRef<{ start: number; turn: number; moved: boolean } | null>(null);
   const [dragging, setDragging] = useState(false);
+  const sample = typeof picked === 'number' ? votives.get(picked) : undefined;
   const selected = typeof picked === 'number' ? occupied.get(picked) : undefined;
   const front = wrap(Math.round(turn));
   const verticalCenter = Math.max(1, Math.min(5, zoomRow ?? 3));
-  const count = (level: number) => active.filter(s => Math.floor(locationOf(s) / perFloor) === level).length;
+  const count = (level: number) => arrangements[level].lights.length + active.filter(s => Math.floor(locationOf(s) / perFloor) === level).length;
 
   useEffect(() => {
     if (picked !== null) dialog.current?.showModal();
@@ -71,7 +117,7 @@ export function ShrineTower(props: Props) {
   }
 
   async function offer(data: FormData) {
-    if (pending || completed || typeof picked !== 'number') return;
+    if (sample || pending || completed || typeof picked !== 'number') return;
     if (!loggedIn) return onLogin();
     if (!hasTicket) return;
     const name = String(data.get('name') ?? '').trim();
@@ -152,13 +198,14 @@ export function ShrineTower(props: Props) {
                 {floors.map((_, n) => {
                   const row = 6 - n;
                   const slot = floor * perFloor + row * columns + col;
-                  const item = occupied.get(slot);
+                  const votive = votives.get(slot);
+                  const item = occupied.get(slot) ?? votive;
                   const deity = item?.deity ?? 'guanyin';
                   return (
                     <button key={slot} type="button" tabIndex={col === front && (zoomRow === null || row === zoomRow) ? 0 : -1}
                       className={`tower-cell ${zoomRow === row ? 'close-row' : ''} ${item ? 'lit '+deity : 'vacant'}`}
-                      aria-label={address(slot) + (item ? ' 已供奉'+statues[deity] : ' 空龛')}
-                      title={address(slot) + (item ? ' · 已供奉' : ' · 预览')}
+                      aria-label={address(slot) + (votive ? ' 生祠示例 '+statues[deity] : item ? ' 已供奉'+statues[deity] : ' 空龛')}
+                      title={address(slot) + (votive ? ' · 生祠供奉示例' : item ? ' · 已供奉' : ' · 预览')}
                       onClick={() => open(slot)} />
                   );
                 })}
@@ -174,7 +221,10 @@ export function ShrineTower(props: Props) {
           <div className="tower-bearing">
             <span>{floors[floor]}层 · {zoomRow === null ? '七排环龛' : '第'+floors[zoomRow]+'排'} · {number(front)} 号</span>
             <div aria-hidden="true">{Array.from({length: columns}, (_, i) =>
-              <i key={i} className={front === i ? 'current' : floors.some((_, r) => occupied.has(floor*perFloor + r*columns + i)) ? 'glowing' : ''} />
+              <i key={i} className={front === i ? 'current' : floors.some((_, r) => {
+                const slot = floor*perFloor + r*columns + i;
+                return occupied.has(slot) || votives.has(slot);
+              }) ? 'glowing' : ''} />
             )}</div>
           </div>
           <button aria-label="向右转" onClick={() => setTurn(t => t+1)}>›</button>
@@ -183,7 +233,7 @@ export function ShrineTower(props: Props) {
         {zoomRow !== null && <div className="tower-levels">
           {floors.map((v,i) => <button key={v} aria-pressed={i===zoomRow} onClick={() => setZoomRow(i)}>{v}排</button>)}
         </div>}
-        <p>环视诸龛 · 轻触空龛预览 · 本层已点亮 {count(floor)} / {perFloor}</p>
+        <p>本层点亮 {count(floor)} / {perFloor} · 含 {arrangements[floor].lights.length} 处生祠示例</p>
       </footer>
       <dialog ref={dialog} className="shrine-dialog" aria-label="佛龛供奉" onCancel={e => { e.preventDefault(); if (!pending) open(null); }}>
         <button className="tower-close" aria-label="关闭" disabled={pending} onClick={() => open(null)}>×</button>
@@ -198,7 +248,12 @@ export function ShrineTower(props: Props) {
           ))}
         </> : typeof picked === 'number' && <>
           <h2>{address(picked)}</h2>
-          <form key={picked} onSubmit={e => { e.preventDefault(); void offer(new FormData(e.currentTarget)); }}>
+          {sample ? <div className="enshrined">
+            <i className={'tower-icon '+sample.deity} />
+            <h3>{statues[sample.deity]}</h3>
+            <p>生祠供奉 · 示例</p>
+            <p>{sample.prayer}</p>
+          </div> : <form key={picked} onSubmit={e => { e.preventDefault(); void offer(new FormData(e.currentTarget)); }}>
             {selected ? <div className="enshrined">
               <i className={'tower-icon '+(selected.deity ?? 'guanyin')} />
               <h3>{statues[selected.deity ?? 'guanyin']}</h3>
@@ -239,7 +294,7 @@ export function ShrineTower(props: Props) {
               </button> : <p>延寿塔供奉与续供为充值专享，暂未开放。</p>}
               {selected && <button type="button" disabled={pending} onClick={() => setConfirm(true)}>撤下供奉</button>}
             </>}
-          </form>
+          </form>}
         </>}
       </dialog>
     </section>
