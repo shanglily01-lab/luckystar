@@ -98,3 +98,34 @@
   .bow-view header { padding-inline:8px; letter-spacing:0; font-size:13px; }
   .bow-view header select { margin-right:4px; padding:4px; }
 }
+
+/* The finial lies very close to the upper edge in both paintings. */
+.night-lights:has(.tower-pearl) { overflow:hidden; }
+.tower-pearl {
+  position:absolute; top:2.6%; left:50.1%; width:1.14%; aspect-ratio:1;
+  transform:translate(-50%,-50%); z-index:1;
+}
+.tower-pearl.panorama { left:33.08%; top:1.65%; width:.64%; }
+.tower-pearl::before,.tower-pearl::after,.tower-pearl i {
+  position:absolute; content:""; border-radius:50%;
+}
+.tower-pearl::before {
+  inset:-680%; background:radial-gradient(circle,#ffefb6c9,#ffc55850 17%,#f7a03b21 38%,transparent 70%);
+  animation:pearl-breathe 4.8s ease-in-out infinite alternate;
+}
+.tower-pearl::after {
+  inset:0; background:radial-gradient(circle at 42% 36%,#fff 12%,#fffacc 39%,#ffc34a 72%,#ba6e18);
+  box-shadow:0 0 5px #ffffce,0 0 13px 4px #ffb832bc;
+}
+.tower-pearl i {
+  width:4100%; height:4100%; left:-2000%; top:-2000%;
+  background:repeating-conic-gradient(from -4deg,transparent 0deg,#ffcd7030 3deg,#ffefae8c 4deg,#ffd66d22 5deg,transparent 8deg 45deg),
+    repeating-conic-gradient(from 11deg,transparent 0deg,#ffe5a645 5deg,transparent 10deg 45deg);
+  mask-image:radial-gradient(closest-side,#000 5%,#0009 36%,transparent 96%);
+  animation:pearl-turn 105s linear infinite;
+}
+@keyframes pearl-turn {to { transform:rotate(360deg) }}
+@keyframes pearl-breathe {to { transform:scale(1.22); opacity:.76 }}
+@media(prefers-reduced-motion:reduce) {
+  .tower-pearl i,.tower-pearl::before {animation:none}
+}

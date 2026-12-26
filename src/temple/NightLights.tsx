@@ -44,6 +44,7 @@ const LightLayer = memo(function LightLayer({ src }: { src: string }) {
   return (
     <span className="night-lights" aria-hidden="true">
       <img {...photo} alt="" className="lit-surfaces" style={{ maskImage, WebkitMaskImage: maskImage }} />
+      {(key==='tower-yard'||key==='panorama')&&<span className={'tower-pearl '+key}><i/></span>}
       <svg viewBox="0 0 480 270" preserveAspectRatio="none">
         {lanterns[key]?.map(([x,y,rx,ry],i) => (
           <use key={i} href="#paper-lantern" transform={`translate(${x} ${y}) scale(${rx / 10} ${ry / 7})`} />

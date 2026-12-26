@@ -114,7 +114,7 @@ export function useHallSound(id: HallId | null, once = false) {
   },[id,on,once]);
 }
 
-export function SoundSwitch({ compact = false }: { compact?: boolean }) {
+export function SoundSwitch({ compact = false, label='殿内声音' }: { compact?: boolean; label?:string }) {
   const on = useEnabled();
   useEffect(()=>{
     window.addEventListener('click',unlock,true);
@@ -127,7 +127,7 @@ export function SoundSwitch({ compact = false }: { compact?: boolean }) {
     listeners.forEach(fn=>fn());
   }
   return <button className="light-switch sound-switch" type="button" onClick={toggle}
-    aria-label="殿内声音" aria-pressed={on} title={on?'关闭殿内声音':'开启殿内声音'}>
+    aria-label={label} aria-pressed={on} title={(on?'关闭':'开启')+label}>
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M3 9h4l5-4v14l-5-4H3z" />
       {on ? <path d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/> : <path d="m16 10 5 5m-5 0 5-5"/>}
@@ -208,4 +208,92 @@ export function useAmbience(kind:Bed|null){
     document.addEventListener('visibilitychange',handle);
     return ()=>{cleanup?.();window.removeEventListener('click',start);document.removeEventListener('visibilitychange',handle)};
   },[on,kind]);
+}
+
+type FireworkEvent='launch'|'burst'|'pop';
+
+// Synthesize short effects once and reuse them across the 170 launches.
+function fireworkBuffer(ctx:AudioContext,event:FireworkEvent){
+  const duration=event==='launch'?1:event==='burst'?2.1:.45;
+  const rate=ctx.sampleRate;
+  const buffer=ctx.createBuffer(1,Math.ceil(rate*duration),rate);
+  const samples=buffer.getChannelData(0);
+  let bass=0,mid=0,air=0,phase=0,crackle=0;
+  const low=1-Math.exp(-2*Math.PI*145/rate);
+  const high=1-Math.exp(-2*Math.PI*1400/rate);
+  const decay=Math.exp(-175/rate);
+  for(let i=0;i<samples.length;i++){
+    const t=i/rate;
+    const noise=Math.random()*2-1;
+    air+=(noise-air)*high;
+    mid+=(air-mid)*high;
+    bass+=(mid-bass)*low;
+    if(event==='launch'){
+      // A short mortar thud and a rising, slightly unstable whistle.
+      const pitch=490+950*t+18*Math.sin(34*t)+air*110;
+      phase+=2*Math.PI*pitch/rate;
+      const envelope=Math.min(1,t*12,Math.max(0,(1-t)*5))*(1-.52*t);
+      samples[i]=(bass*4.6+mid*.65)*Math.exp(-22*t)
+        +envelope*(.105*Math.sin(phase)+.46*(air-bass)+.06*noise);
+    }else if(event==='burst'){
+      if(t>.24&&Math.random()<68/rate)crackle=.18+Math.random()*.59;
+      crackle*=decay;
+      const report=noise*.78*Math.exp(-58*t)+mid*2.6*Math.exp(-10*t)+bass*8*Math.exp(-3.35*t);
+      samples[i]=Math.tanh(report+crackle*(noise-air)*Math.exp(-1.45*(t-.24)));
+    }else{
+      samples[i]=(.6*noise+mid*2)*Math.exp(-37*t)+bass*3*Math.exp(-14*t);
+    }
+  }
+  if(event==='burst'){
+    // Diffuse reflections from the mountains.
+    for(const [delay,level] of [[.18,.29],[.38,.16],[.61,.08]]){
+      const offset=Math.round(delay*rate);
+      for(let i=samples.length-1;i>=offset;i--)samples[i]+=samples[i-offset]*level;
+    }
+  }
+  return buffer;
+}
+
+export function fireworkSound(){
+  const buffers=new Map<FireworkEvent,AudioBuffer>();
+  let bus:DynamicsCompressorNode|undefined;
+  function silence(){
+    bus?.disconnect();
+    bus=undefined;
+  }
+  const unsubscribe=subscribe(silence);
+  document.addEventListener('visibilitychange',silence);
+  return {
+    play(event:FireworkEvent,x:number,flight:number){
+      if(!enabled||document.hidden||!context||context.state!=='running')return;
+      const ctx=context;
+      if(!bus){
+        bus=ctx.createDynamicsCompressor();
+        bus.threshold.value=-12;
+        bus.knee.value=8;
+        bus.ratio.value=6;
+        bus.attack.value=.003;
+        bus.release.value=.17;
+        bus.connect(outputFor(ctx));
+      }
+      let buffer=buffers.get(event);
+      if(!buffer){
+        buffer=fireworkBuffer(ctx,event);
+        buffers.set(event,buffer);
+      }
+      const source=ctx.createBufferSource();
+      source.buffer=buffer;
+      source.playbackRate.value=event==='launch'?1/flight:.85+Math.random()*.33;
+      const gain=ctx.createGain();
+      gain.gain.value=event==='pop'?.24:event==='launch'?.78:1.1;
+      source.connect(gain);
+      if(ctx.createStereoPanner){
+        const pan=ctx.createStereoPanner();
+        pan.pan.value=(x-.5)*1.55;
+        gain.connect(pan).connect(bus);
+      }else gain.connect(bus);
+      source.start();
+    },
+    dispose(){silence();unsubscribe();document.removeEventListener('visibilitychange',silence)}
+  };
 }

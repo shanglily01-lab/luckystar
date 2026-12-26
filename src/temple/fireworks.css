@@ -1,0 +1,35 @@
+.is-home .scene-map .ways-hit.show-start {
+  inset:auto 12px 12px auto;
+  color:#ffe4ab; background:linear-gradient(#702e24,#471a15);
+  border-color:#e0ab60;
+}
+.firework-show {
+  position:fixed; inset:0; margin:0; padding:0; border:0; overflow:hidden;
+  max-width:none; max-height:none; width:100%; height:100dvh;
+  color:#ffedc6; background:radial-gradient(ellipse at 50% 61%,#35476a,#10192f 53%,#030613 90%);
+}
+.firework-show::backdrop { background:#050818; }
+.show-hills {
+  position:absolute; top:44%; left:50%; transform:translateX(-50%);
+  width:max(100vw,100dvh); aspect-ratio:16/9;
+
+}
+.show-hills .facade {display:block;width:100%;height:100%}
+.show-hills .facade,.show-hills .night-lights {
+  mask-image:linear-gradient(transparent,#0002 4%,#000a 11%,black 19%);
+}
+.show-hills .night-lights .tower-pearl { display:none; }
+.show-hills>.tower-pearl {overflow:visible}
+.firework-show canvas {
+  position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+  mix-blend-mode:screen; mask-image:linear-gradient(black 45%,transparent 62%);
+}
+.firework-show header {
+  position:absolute; z-index:2; inset:max(12px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) auto max(14px,env(safe-area-inset-left));
+  display:flex; align-items:center; gap:10px; font:16px KaiTi,serif; letter-spacing:.12em;
+}
+.firework-show header .light-switch {background:#090e1faa; font-size:14px; margin-left:0;}
+.firework-show header .sound-switch {margin-left:auto}
+@media(max-width:360px),(max-height:420px){
+  .firework-show header {font-size:13px; letter-spacing:.03em; gap:5px}
+}

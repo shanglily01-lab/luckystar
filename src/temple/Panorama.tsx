@@ -1,6 +1,7 @@
 import {Breeze} from './Environment';
 import {useAuth} from '../auth';
-import { useState } from 'react';
+import { FireworkShow } from './FireworkShow';
+import { useCallback, useState } from 'react';
 import { HallGuide } from './HallGuide';
 import { NightLights } from './NightLights';
 import { MapThumbnail } from './images';
@@ -30,6 +31,8 @@ export function Panorama({
   entranceCount:number;
   home?: boolean;
 }) {
+  const [show,setShow]=useState(false);
+  const closeShow=useCallback(()=>setShow(false),[]);
   const [guide, setGuide] = useState<HallId | null>(null);
   const here = current === 'map' ? '' : current === 'path' ? 'gate' : current.startsWith('road:') ? current.split(':')[2] : current;
 
@@ -45,12 +48,14 @@ export function Panorama({
     <section className={home ? 'temple is-stage is-home' : 'temple is-stage'}>
       <img className="stage-fill" src="/temple/panorama.jpg?v=1" alt="" aria-hidden="true" />
       {!visitor && <VisitorNeedProfile loggedIn={loggedIn} onFill={onFill} />}
+      {show && <FireworkShow onClose={closeShow}/>}
       {guide && <HallGuide initial={guide} onClose={()=>setGuide(null)} />}
       <figure className="scene scene-map">
         <button type="button" className="ways-hit guide-open" onClick={()=>setGuide(currentHall)}>参礼导览</button>
         <img className="facade" width={1280} height={720} fetchPriority="high" src="/temple/panorama.jpg?v=1" alt="栖云寺全景" />
         <NightLights src="/temple/panorama.jpg?v=1" />
         <Breeze/>
+        {home && <button className="ways-hit show-start" type="button" onClick={()=>setShow(true)}>烟花秀</button>}
         {home && <div className="entrance-count" title="今日到访估算，含模拟人数">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
             <circle cx="9" cy="7" r="3.5" /><path d="M2 20v-2a7 6 0 0 1 14 0v2M16 4a3.5 3.5 0 0 1 0 7m2 2q4 1 4 7"/>
@@ -104,6 +109,7 @@ export function Panorama({
         ))}
       </ol>
       <div className="scene-dock">
+        {home && <button type="button" onClick={()=>setShow(true)}>烟花秀</button>}
         <button type="button" onClick={()=>setGuide(currentHall)}>参礼导览</button>
         {home ? <button type="button" data-next onClick={onGate}>去山门</button> : <button type="button" data-next onClick={onBack}>返回</button>}
       </div>
