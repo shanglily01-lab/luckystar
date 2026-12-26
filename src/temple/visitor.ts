@@ -29,11 +29,9 @@ export type VisitorLook = {
   gender: Gender;
   band: AgeBand;
   portrait: string;
-  wash: string;
   incense: string;
 };
 
-const KEY = 'luckystar.visitor.v1';
 
 const BAND_LABEL: Record<AgeBand, string> = {
   child: '儿童',
@@ -52,7 +50,6 @@ function look(id: VisitorId, gender: Gender, band: AgeBand, hint: string): Visit
     gender,
     band,
     portrait: imageUrl(`/temple/visitor-${who}-${band}.jpg`, 240),
-    wash: `/temple/pov-wash-${who}-${band}.png?v=2`,
     incense: `/temple/pov-incense-${who}-${band}.png`,
   };
 }
@@ -93,28 +90,6 @@ export function visitorFromProfile(profile: Profile | null | undefined): Visitor
   const band = ageBand(ageOn(profile.year, profile.month, profile.day));
   const id = `${profile.gender === 'female' ? 'woman' : 'man'}-${band}` as VisitorId;
   return visitorOf(id);
-}
-
-export function loadVisitor(): VisitorLook | null {
-  try {
-    return visitorOf(localStorage.getItem(KEY));
-  } catch {
-    return null;
-  }
-}
-
-export function saveVisitor(id: VisitorId) {
-  localStorage.setItem(KEY, id);
-}
-
-export function syncVisitor(profile: Profile | null | undefined) {
-  const next = visitorFromProfile(profile);
-  if (next) saveVisitor(next.id);
-  return next;
-}
-
-export function suggestedVisitor(gender?: Gender | null): VisitorId {
-  return gender === 'female' ? 'woman-young' : 'man-young';
 }
 
 export function visitorPoses(visitor: VisitorLook) {

@@ -21,6 +21,7 @@ const halls: Partial<Record<HallId, Strike>> = {
   dizang: ['wood',308,.69,4100],
   wealth: ['drum',124,1.6,7600],
   library: ['wood',416,.46,2800],
+  gate: ['chime',821,3.6,19400],
   office: ['bamboo',365,.42,12500],
   tower: ['bell',216,6.5,15500],
 };
@@ -70,13 +71,13 @@ function strike(ctx: AudioContext, output: GainNode, [body, hz, tail]: Strike) {
 
 function room(ctx: AudioContext) {
   const output = ctx.createGain();
-  output.connect(ctx.destination);
+  output.connect(outputFor(ctx));
   for (const [delay,level] of [[.052,.085],[.093,.042]]) {
     const echo = ctx.createDelay();
     echo.delayTime.value = delay;
     const gain = ctx.createGain();
     gain.gain.value = level;
-    output.connect(echo).connect(gain).connect(ctx.destination);
+    output.connect(echo).connect(gain).connect(outputFor(ctx));
   }
   return output;
 }
@@ -93,7 +94,7 @@ export function useHallSound(id: HallId | null, once = false) {
     function stop() {
       clearTimeout(timer);
       if (bus) {
-        bus.gain.setTargetAtTime(0,bus.context.currentTime,.009);
+        bus.gain.setTargetAtTime(0,bus.context.currentTime,.09);
         bus = undefined;
       }
     }
@@ -133,4 +134,78 @@ export function SoundSwitch({ compact = false }: { compact?: boolean }) {
     </svg>
     {!compact && <span>{on?'声音':'静音'}</span>}
   </button>;
+}
+
+let master:GainNode|undefined;
+let volume=.58;
+try{ volume=Math.min(1,Math.max(.01,Number(localStorage.getItem('temple.volume'))||volume)) }catch{}
+function outputFor(ctx:AudioContext){
+  if(!master){
+    master=ctx.createGain();
+    master.gain.value=volume;
+    master.connect(ctx.destination);
+  }
+  return master;
+}
+export function Volume(){
+  return <label>环境音量 <input type="range" min="1" max="100" defaultValue={Math.round(volume*100)}
+    onChange={e=>{
+      volume=Number(e.target.value)/100;
+      if(master)master.gain.setTargetAtTime(volume,master.context.currentTime,.05);
+      try{localStorage.setItem('temple.volume',String(volume))}catch{}
+    }}/></label>
+}
+
+type Bed='water'|'wind'|'fire'|'pool'|'pages';
+export function useAmbience(kind:Bed|null){
+  const on=useEnabled();
+  useEffect(()=>{
+    if(!on||!kind)return;
+    let cleanup:(()=>void)|undefined;
+    const start=()=>{
+      if(document.hidden||cleanup)return;
+      if(!context)return;
+      const ctx=context;
+      const source=ctx.createBufferSource(), filter=ctx.createBiquadFilter(), gain=ctx.createGain();
+      const buffer=ctx.createBuffer(1,ctx.sampleRate*4,ctx.sampleRate);
+      const samples=buffer.getChannelData(0);
+      const fire=kind==='fire', pages=kind==='pages',wind=kind==='wind';
+      let spark=0;
+      for(let i=0;i<samples.length;i++){
+        const t=i/ctx.sampleRate;
+        if(fire&&Math.random()<.00036)spark=2;
+        spark*=.991;
+        const flutter=pages?Math.pow(Math.max(0,Math.sin(t*Math.PI/2)),32):.7+.21*Math.sin(t*Math.PI)+.07*Math.sin(t*Math.PI*4);
+        samples[i]=(Math.random()*2-1)*(flutter+spark);
+      }
+      source.buffer=buffer;source.loop=true;
+      filter.type='bandpass'; filter.Q.value=.63;
+      filter.frequency.value=wind?225:fire?730:pages?2800:kind==='pool'?970:1750;
+      const now=ctx.currentTime;
+      gain.gain.value=0;
+      gain.gain.setTargetAtTime(wind?.052:kind==='water'?.085:.042,now,.25);
+      source.connect(filter).connect(gain).connect(outputFor(ctx));
+      source.start();
+      const timer=window.setInterval(()=>{
+        if(kind==='water'||kind==='pool'){
+          const ping=ctx.createOscillator(),level=ctx.createGain(),t=ctx.currentTime;
+          ping.frequency.value=420+Math.random()*580;
+          ping.frequency.exponentialRampToValueAtTime(ping.frequency.value*1.8,t+.038);
+          level.gain.value=.15;
+          level.gain.exponentialRampToValueAtTime(.001,t+.072);
+          ping.connect(level).connect(gain);ping.start();ping.stop(t+.08);
+        }
+      },kind==='water'?236:1530);
+      cleanup=()=>{
+        clearInterval(timer);
+        gain.gain.setTargetAtTime(0,ctx.currentTime,.06);
+        source.stop(ctx.currentTime+.32);
+      };
+    };
+    const handle=()=>{if(document.hidden){cleanup?.();cleanup=undefined}else start()};
+    start();
+    window.addEventListener('click',start);
+    document.addEventListener('visibilitychange',handle);
+    return ()=>{cleanup?.();window.removeEventListener('click',start);document.removeEventListener('visibilitychange',handle)};
+  },[on,kind]);
 }

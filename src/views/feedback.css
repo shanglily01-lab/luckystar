@@ -1,0 +1,21 @@
+.feedback-box {
+  border:1px solid var(--line); border-radius:16px; padding:16px;
+  background:#fffdf8; margin:12px 0; min-width:0; overflow-wrap:anywhere;
+}
+.feedback-box summary { cursor:pointer; color:#74451c; line-height:1.65; font-size:14px; }
+.feedback-box summary strong { font-size:1.08rem; color:#402b19; }
+.feedback-box form { margin:16px 0; }
+.feedback-box textarea {
+  display:block; box-sizing:border-box; width:100%; margin:8px 0;
+  padding:12px; font:inherit; font-size:16px; border:1px solid #ceb997;
+  border-radius:10px; resize:vertical; line-height:1.6; background:white; color:#382819;
+}
+.feedback-box article { border-top:1px solid var(--line); padding:16px 0 4px; margin-top:12px; }
+.feedback-box header,.feedback-box footer {
+  display:flex; align-items:center; flex-wrap:wrap; justify-content:space-between; gap:8px;
+}
+.feedback-box header,.feedback-box small {font-size:13px; color:var(--muted)}
+.feedback-box header strong,.feedback-box [role=status] {color:#874716}
+.feedback-box article p {white-space:pre-wrap; line-height:1.65; margin:10px 0}
+.feedback-box [role=status]:not(:empty) {margin:12px 0}
+.feedback-box button {min-height:40px; padding:8px 12px}

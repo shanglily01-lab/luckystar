@@ -17,7 +17,8 @@ with sync_playwright() as w:
  p.route('**/*',module)
  p.goto('http://localhost/index.html')
  p.wait_for_function("!!window.bake",timeout=5000)
- for g,pose in [('woman','kneel'),('man','stand'),('man','kneel'),('woman','stand')]:
+ for g,pose in [('woman','kneel'),('man','stand'),('man','kneel'),('woman','stand'),('woman','settle'),('man','settle')]:
+  if 'settle' in sys.argv and pose!='settle':continue
   if 'stand' in sys.argv and pose!='stand':continue
   preview='preview' in sys.argv
   if preview and (g,pose) in [('man','kneel'),('woman','stand')]:continue

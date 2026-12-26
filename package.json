@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "node server/dev.mjs",
+    "test": "node --test server/database.test.mjs server/economy.test.mjs",
+    "test:ui": "python scripts/smoke.py",
     "prebuild": "tsc --noEmit",
     "build": "vite build",
     "start": "node server/start.mjs",

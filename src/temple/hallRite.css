@@ -19,7 +19,7 @@ dialog.hall-rite {
   position:absolute;
   left:var(--seat-x);
   top:var(--seat-y);
-  width:min(calc(1.34 * var(--pad-size)), 51cqh, 78cqw);
+  width:min(calc(1.34 * var(--pad-size)), 45cqh, 78cqw);
   aspect-ratio:320/352;
   transform:translate(-50%,-85%);
 }
@@ -67,4 +67,24 @@ dialog.hall-rite {
 .bow-view header select {
   width:auto; margin:0 12px 0 auto; color:#ffedcb; background:#271810cb;
   border:1px solid #bd995e; border-radius:18px; padding:8px; font-size:14px;
+}
+
+.bow-seat .pilgrim[data-pose=settle] { top:-56.81818%; height:156.81818%; transform-origin:50% 90.435%; visibility:hidden; }
+.hall-rite[data-settle=true]:is([data-phase=prepare],[data-phase=settle],[data-phase=rise]) .pilgrim[data-pose=settle] {visibility:visible}
+.hall-rite[data-settle=true]:is([data-phase=prepare],[data-phase=settle],[data-phase=rise]) .pilgrim[data-pose=kneel] {visibility:hidden}
+@media (orientation:portrait){
+  .bow-stage {
+    width:min(215cqw,177.77778cqh);
+    min-width:100%;
+    top:50%;
+    transform:translate(calc(-1 * var(--seat-x)), -50%);
+    --pad-height:calc(var(--pad-size) * 1.34);
+  }
+  .bow-view[data-seat=left] .bow-stage {left:clamp(24%,var(--seat-x),38%)}
+  .bow-view[data-seat=right] .bow-stage {left:clamp(62%,var(--seat-x),76%)}
+  .bow-view {background:radial-gradient(ellipse at 50% 58%,#371e11,#160d09 74%)}
+  .bow-seat { width:min(var(--pad-height),25%,45cqh,78cqw) }
+  .bow-stage::after {content:"";pointer-events:none;position:absolute;inset:0;background:linear-gradient(#160d09,transparent 9%,transparent 92%,#160d09)}
+  .hall-rite:not([data-phase=prepare]) .bow-caption {padding-block:clamp(20px,5dvh,48px) max(26px,env(safe-area-inset-bottom))}
+  .hall-rite:not([data-phase=prepare]) .bow-caption p {font-size:18px;line-height:1.9}
 }

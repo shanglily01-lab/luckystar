@@ -6,9 +6,10 @@ import { imageUrl } from './images';
 import './incense.css';
 
 export type IncenseStep = 'take' | 'light' | 'lighting' | 'hold' | 'insert' | 'inserting' | 'still' | 'bowing' | 'done';
+export const bowInterval=3;
 const durations = {
-  light:1000, lighting:2750, hold:1400, bowing:4600, still:5000,
-  insert:850, inserting:1600, done:1800,
+  light:600, lighting:1750, hold:750, bowing:3000, still:bowInterval*1000,
+  insert:450, inserting:1150, done:1150,
 };
 const positions = [-1, 0, 1];
 const ease = (t: number) => .5 - .5 * Math.cos(Math.PI * Math.max(0, Math.min(t,1)));
@@ -20,13 +21,13 @@ function motion(step: IncenseStep, t: number, reduced: boolean) {
   const inserting = step === 'inserting';
   const planted = step === 'done';
   const tilt = lighting && !reduced ? ease(t/.24) - ease((t-.39)/.19) : 0;
-  const shake = lighting && !reduced && t>.58 && t<.85 ? Math.sin((t-.58)/.27 * Math.PI*4) * Math.sin((t-.58)/.27 * Math.PI) : 0;
+  const shake = lighting && !reduced && t>.58 && t<.85 ? Math.sin((t-.58)/.27 * Math.PI*2) * Math.sin((t-.58)/.27 * Math.PI) : 0;
   const raised = lighting ? ease((t-.8)/.2) : step === 'light' ? 0 : 1;
   const take = step === 'light' && !reduced ? 1-ease(t/.55) : 0;
   // Withdraw both hands only after the bundle reaches the ash.
-  const lift = inserting ? ease(t/.45) : 0;
-  const lower = inserting ? ease((t-.45)/.30) : 0;
-  const release = inserting ? ease((t-.75)/.25) : 0;
+  const lift = inserting ? ease(t/.40) : 0;
+  const lower = inserting ? ease((t-.40)/.37) : 0;
+  const release = inserting ? ease((t-.77)/.23) : 0;
   const angle = -.67*tilt + .11*shake;
   const x = .5 + .018*shake;
   const y = planted ? .712 : .87 - raised*.16 - tilt*.04 + take*.52 - lift*.13 + lower*.132;
@@ -117,7 +118,9 @@ export function IncenseStage({ step, visitor, sandal, spent, onComplete, onCount
         </svg>
       </div>)}
       <div aria-hidden="true" className={'offering-hands'+(female?' female':'')} style={{backgroundImage:'url('+hands+')'}} />
-      <Pilgrim visitor={visitor} ref={avatar} pose="stand" />
+      <div className="standing-visitor" data-age={visitor?.band} aria-hidden="true">
+        <Pilgrim visitor={visitor} ref={avatar} pose="stand" />
+      </div>
     </div>
   );
 }

@@ -1,0 +1,7 @@
+.journal { margin: 16px 0; text-align: left; overflow-wrap: anywhere; }
+.journal details { border-bottom:1px solid #b697594f; padding: 12px 4px; max-height: 60dvh; overflow:auto; }
+.journal summary { cursor:pointer; font-weight:600; padding:6px; }
+.journal fieldset { display:flex; flex-wrap:wrap; gap:8px; border:0; padding:0; }
+.journal button { min-height:42px; border-radius:10px; padding:7px 12px; }
+.journal p { font-size:14px; line-height:1.65; }
+.journal blockquote { margin:10px; padding:12px; border-left:2px solid #be9750; }

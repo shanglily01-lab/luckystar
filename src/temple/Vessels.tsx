@@ -14,10 +14,13 @@ const incense = Array.from({ length: 43 }, (_, i) => {
   return { x, y, top, tip };
 }).sort((a, b) => a.y - b.y);
 
-export const Censer = memo(function Censer({ burn }: { burn?: Burn }) {
+export const Censer = memo(function Censer({ burn, count=1 }: { count?:number; burn?: Burn }) {
   const id = useId();
   const offerings = burn === 'lit' || burn === 'spent'
-    ? [168,240,312].map(x => ({ x, y: 153, tip: x, top: burn === 'lit' ? -244 : 112 })) : [];
+    ? Array.from({length:Math.min(5,count)*3},(_,i)=>{
+      const x=168+i%3*72+Math.floor(i/3)*13;
+      return {x,y:153-Math.floor(i/3)*4,tip:x,top:burn==='lit'?-244+Math.floor(i/3)*22:112};
+    }) : [];
   return (
     <svg className="bronze-vessel censer" viewBox="0 0 480 570" aria-hidden="true">
       <defs>

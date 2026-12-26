@@ -1,3 +1,4 @@
+export const FEEDBACK_REWARD = 50;
 export const COSTS = {
   ziwei: 8,
   bazi: 8,
@@ -41,6 +42,6 @@ export const FEATURE_LABEL = {
   tarot: '塔罗三牌',
 };
 
-export function todayKey() {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(new Date());
+export function todayKey(date=new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai' }).format(date);
 }

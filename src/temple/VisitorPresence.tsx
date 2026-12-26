@@ -1,3 +1,4 @@
+import './wash.css';
 import { useEffect, useRef, useState } from 'react';
 import { HandImage } from './images';
 import type { VisitorLook } from './visitor';
@@ -27,9 +28,21 @@ export function VisitorNeedProfile({
   );
 }
 
-export function VisitorWash({ visitor, onDone }: { visitor: VisitorLook; onDone: () => void }) {
+export function VisitorWash({ visitor, onDone, onCancel }: { visitor: VisitorLook; onDone: () => void; onCancel: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const label = useRef<HTMLSpanElement>(null);
+  function progress(t: number) {
+    const text = t < 1.97 ? '掬水润手' : t < 4.25 ? '两掌相搓' : t < 8.28 ? '轻揉手背' : t < 10.1 ? '流水涤净' : '净手礼成';
+    if (label.current && label.current.textContent !== text) label.current.textContent = text;
+  }
+  useEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const [mode, setMode] = useState<'live' | 'video' | 'still'>('live');
+  const [mode, setMode] = useState<'live' | 'video' | 'still'>(() =>
+    (navigator.hardwareConcurrency <= 4 || matchMedia('(pointer: coarse)').matches) && document.createElement('video').canPlayType('video/mp4') ? 'video' : 'live');
   useEffect(() => {
     const controller = new AbortController();
     const { signal } = controller;
@@ -44,14 +57,25 @@ export function VisitorWash({ visitor, onDone }: { visitor: VisitorLook; onDone:
       setMode('still');
       timer = window.setTimeout(onDone, 1800);
     } else if (mode === 'video') {
-      timer = window.setTimeout(onDone, 12000);
+      const video=dialog.current!.querySelector('video')!;
+      function watchdog(){
+        clearTimeout(timer);
+        if(!document.hidden)timer=window.setTimeout(()=>setMode('still'),12000);
+      }
+      video.addEventListener('timeupdate',watchdog,{signal});
+      document.addEventListener('visibilitychange',()=>{
+        if(document.hidden)video.pause();
+        else void video.play().catch(()=>setMode('still'));
+        watchdog();
+      },{signal});
+      watchdog();
     } else {
       const target = canvas.current!;
       target.addEventListener('webglcontextlost', fallback, { signal });
       timer = window.setTimeout(fallback, 12000);
       import('./washScene').then(async ({ startWash }) => {
         if (signal.aborted) return;
-        await startWash(target, visitor, signal, onDone);
+        await startWash(target, visitor, signal, onDone, progress);
         if (!signal.aborted) window.clearTimeout(timer);
       }).catch(fallback);
     }
@@ -62,13 +86,13 @@ export function VisitorWash({ visitor, onDone }: { visitor: VisitorLook; onDone:
   }, [visitor, onDone, mode]);
 
   return (
-    <div className="wash-play" role="status">
+    <dialog className="wash-play" ref={dialog} aria-label="净手" onCancel={onCancel}>
       {mode === 'still' ? <img className="wash-still" src="/temple/wash-hands-basin.png" alt="" />
-        : mode === 'video' ? <video src="/temple/wash/rinse.mp4" muted playsInline autoPlay
+        : mode === 'video' ? <video src="/temple/wash/rinse.mp4?v=3" onTimeUpdate={e => progress(e.currentTarget.currentTime)} muted playsInline autoPlay
           onEnded={onDone} onError={() => setMode('still')} />
         : <canvas ref={canvas} />}
-      <span>正在净手…</span>
-    </div>
+      <span ref={label} role="status">掬水润手</span>
+    </dialog>
   );
 }
 

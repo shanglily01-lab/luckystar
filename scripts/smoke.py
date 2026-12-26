@@ -1,0 +1,195 @@
+"""Run after npm run build. Requires Python Playwright + Chromium. Uses only a temporary database."""
+import os, subprocess, tempfile, time, json
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+from urllib.request import urlopen
+from socket import socket
+
+with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
+    with socket() as sock:
+        sock.bind(('127.0.0.1',0))
+        port=sock.getsockname()[1]
+    url='http://127.0.0.1:'+str(port)
+    env=dict(os.environ,LUCKYSTAR_DATA_DIR=directory,LUCKYSTAR_PORT=str(port),LUCKYSTAR_HOST='127.0.0.1',LUCKYSTAR_ADMIN_USER='tester',LUCKYSTAR_ADMIN_PASSWORD='test-local-only')
+    seed="""import * as s from './server/store.mjs';
+    const pending=await s.register({username:'tester',password:'testing-only',email:'test@example.test'});
+    const result=await s.activate(pending.token);
+    console.log(JSON.stringify(result.snapshot.user.id));"""
+    uid=json.loads(subprocess.check_output(['node','--input-type=module','-e',seed],env=env))
+    proc=subprocess.Popen(['node','server/start.mjs'],env=env)
+    browser=pw.chromium.launch(args=['--enable-unsafe-swiftshader'])
+    try:
+        for _ in range(60):
+            try:
+                urlopen(url+'/api/me',timeout=1).close()
+                break
+            except OSError:time.sleep(.1)
+        errors=[]
+        def page(width,height):
+            p=browser.new_page(viewport=dict(width=width,height=height),is_mobile=width<1000,has_touch=width<1000)
+            p.on('pageerror',lambda e: errors.append(str(e)))
+            p.set_default_timeout(5500)
+            r=p.request.post(url+'/api/auth/login',data=dict(username='tester',password='testing-only'))
+            assert r.ok and r.json()['user']['id']==uid
+            p.add_init_script("localStorage.setItem('luckystar.profile.v1."+uid+"',JSON.stringify({name:'测试',year:1995,month:6,day:1,hour:2,minute:0,gender:'female',cityId:'beijing'}));")
+            p.goto(url)
+            p.locator('.map-legend button').first.wait_for()
+            return p
+        def hall(p,i):
+            p.get_by_label('打开香客簿').wait_for()
+            p.locator('.map-legend button').nth(i).click()
+            if i:p.get_by_role('button',name='往').last.click()
+            if not i and p.viewport_size['width']>1000:
+                couplet=p.locator('.scene-gate .couplet.right')
+                rect=couplet.bounding_box()
+                p.mouse.move(rect['x']+rect['width']/2,rect['y']+rect['height']/2)
+                p.locator('.couplet[data-reading]').wait_for()
+                p.mouse.move(2,2)
+                p.locator('.couplet[data-reading]').wait_for(state='detached')
+            if i==9 and p.viewport_size['width']>1000:
+                scene=p.locator('.scene-dizang').bounding_box()
+                for x in (.359,.6418):
+                    cx=scene['x']+scene['width']*x
+                    cy=scene['y']+scene['height']*.6385
+                    for dx,dy in [(15,0),(0,-100),(0,100)]:
+                        p.mouse.move(cx+dx,cy+dy)
+                        p.locator('.scene-dizang .couplet[data-reading]').wait_for()
+                    p.mouse.move(2,2)
+                    p.locator('.couplet[data-reading]').wait_for(state='detached')
+            p.locator('.entry-sign').first.click()
+        for width,height in [(390,844),(1366,768)]:
+            p=page(width,height)
+            hall(p,0)
+            p.locator('.wash-play').wait_for()
+            p.wait_for_timeout(2200)
+            print('Wash',width,p.locator('.wash-play').inner_html()[:170])
+            p.locator('.wash-play').wait_for(state='detached',timeout=28000)
+            assert p.evaluate("sessionStorage.getItem('luckystar.washed."+uid+"')")=='1'
+            p.close()
+        for width,height in [(320,568),(844,390),(1366,768)]:
+            p=page(width,height)
+            p.evaluate("sessionStorage.setItem('luckystar.washed."+uid+"','1')")
+            for i in ((2,3,4,5,6,7,9,10) if width==1366 else range(1,13)):
+                p.goto(url)
+                print('Checking',width,i)
+                hall(p,i)
+                if i in (2,3,4,5,6,7,9,10):
+                    assert p.locator('.hall-actions button').count()==2
+                    for el in p.locator('.hall-actions button').all():
+                        box=el.bounding_box()
+                        assert box['y']>=0 and box['y']+box['height']<=height+1, box
+                        el.click(trial=True)
+                        assert box['x']>=0 and box['x']+box['width']<=width+1
+                if i==1:
+                    p.locator('.goods-row').filter(has_text='清香一炉').locator('button').first.click()
+                    p.get_by_label('增加数量').click()
+                    p.locator('.goods-confirm button').last.click()
+                    p.locator('.goods-confirm').wait_for(state='detached')
+                if i==8:
+                    assert 0<p.locator('.tower-cell').count()<336
+                    p.get_by_label('向左转').click()
+            print('Navigation',width,'passed')
+            p.close()
+        p=page(390,844)
+        assert next(i['count'] for i in p.request.get(url+'/api/me').json()['bag'] if i['id']=='incense')==7
+        p.evaluate("sessionStorage.setItem('luckystar.washed."+uid+"','1')")
+        p.reload()
+        p.get_by_label('夜间模式').click()
+        hall(p,3)
+        p.get_by_role('button',name='合掌礼拜',exact=True).first.click()
+        p.get_by_role('button',name='开始礼拜').click()
+        p.locator('.hall-rite[data-phase=settle]').wait_for()
+        if os.environ.get('SHOW_PREVIEW'):p.screenshot(path='tmp-ritual.jpg')
+        p.keyboard.press('Escape')
+        assert p.get_by_label('退出礼拜').count()==0
+        p.locator('.hall-rite[data-phase=rise]').wait_for(timeout=20000)
+        p.locator('.hall-rite').wait_for(state='detached',timeout=32000)
+        assert p.evaluate("JSON.parse(localStorage.getItem('luckystar.temple.v1."+uid+"')).rites[0].incense")=='合掌礼拜'
+        assert p.locator('.hall-rite').count()==0
+        p.get_by_role('button',name='供养',exact=True).first.click()
+        p.locator('.altar-menu .goods-row').filter(has_text='清水一碗').click()
+        p.locator('.offering-rite[open]').wait_for()
+        p.keyboard.press('Escape')
+        assert p.locator('.offering-rite[open]').count()==1
+        p.locator('.offering-rite').wait_for(state='detached',timeout=5000)
+        assert p.locator('.altar-menu').count()==0
+        assert p.locator('.offering-shelf [data-offer=water]').count()==1
+        assert next(i['count'] for i in p.request.get(url+'/api/me').json()['bag'] if i['id']=='water')==2
+        leave=p.locator('.hall-actions button[data-primary=true]')
+        assert leave.inner_text()=='出殿'
+        box=leave.bounding_box()
+        assert 0<=box['y']<=p.viewport_size['height']-box['height']
+        leave.click()
+        p.locator('.scene-mahavira:not(.is-inside) .door-hit').first.wait_for()
+        print('Bows and exit passed')
+        p.reload()
+        p.locator('.map-legend button').nth(4).click()
+        p.get_by_role('button',name='往').last.click()
+        p.locator('.yard-censer-wrap').click()
+        p.evaluate("""()=>{
+          const rite=document.querySelector('.incense-rite');
+          window.ritual=[];
+          new MutationObserver(()=>window.ritual.push([rite.dataset.step,performance.now()])).observe(rite,{attributes:true,attributeFilter:['data-step']});
+        }""")
+        p.locator('.incense-bundle').first.click()
+        assert p.locator('.incense-rite .rite-leave').count()==0
+        assert p.get_by_label('打开香客簿').count()==0 or p.locator('.topbar [aria-label="打开香客簿"]').evaluate('e=>e.inert')
+        p.keyboard.press('Escape')
+        p.locator('.incense-rite[data-step=bowing]').wait_for(timeout=9000)
+        if os.environ.get('SHOW_PREVIEW'):
+            p.wait_for_timeout(1450)
+            p.screenshot(path='tmp-incense.jpg')
+        p.locator('.incense-rite').wait_for(state='detached',timeout=45000)
+        assert next(i['count'] for i in p.request.get(url+'/api/me').json()['bag'] if i['id']=='incense')==6
+        events=p.evaluate('window.ritual')
+        assert [s for s,t in events].count('bowing')==3
+        rests=[events[i+1][1]-t for i,(s,t) in enumerate(events) if s=='still']
+        assert len(rests)==2 and all(2900<r<3600 for r in rests), rests
+        assert p.locator('.topbar [inert]').count()==0
+        print('Incense passed',rests)
+        p.reload()
+        p.locator('.map-legend button').nth(9).click()
+        p.get_by_role('button',name='往').last.click()
+        p.locator('.burner-left').click()
+        p.get_by_text('核对愿文',exact=True).click()
+        p.get_by_text('确认焚化 · 纸钱一把',exact=True).click()
+        p.get_by_text('焚化礼成',exact=False).wait_for(timeout=12000)
+        assert next(i['count'] for i in p.request.get(url+'/api/me').json()['bag'] if i['id']=='paper')==2
+        print('Paper passed')
+        p.reload()
+        p.get_by_label('打开香客簿').click()
+        p.get_by_text('资料管理 · 备份与恢复').click()
+        p.on('dialog',lambda d:d.accept())
+        p.get_by_role('button',name='备份到云端').click()
+        p.get_by_text('已备份至本账号').wait_for()
+        assert p.request.get(url+'/api/archive').json()['data']['profile']['name']=='测试'
+        balance=p.request.get(url+'/api/me').json()['balance']
+        p.locator('.feedback-box summary').click()
+        p.get_by_label('您的意见').fill('希望增加经文阅读字号选择')
+        p.get_by_role('button',name='提交意见').click()
+        p.get_by_text('感谢建言，意见已送达。').wait_for()
+        assert p.request.get(url+'/api/admin/feedback').status==401
+        assert p.request.post(url+'/api/admin/login',data=dict(username='tester',password='test-local-only')).ok
+        p.goto(url+'/admin')
+        p.get_by_role('button',name='意见箱').click()
+        p.get_by_role('button',name='采纳并奖励 50 金币').click()
+        p.get_by_text('已采纳，50 金币已入账。').wait_for()
+        assert p.request.get(url+'/api/me').json()['balance']==balance+50
+        p.goto(url)
+        p.get_by_label('打开香客簿').click()
+        p.locator('.feedback-box summary').click()
+        p.get_by_text('已采纳 · +50 金币').wait_for()
+        assert p.request.get(url+'/api/ledger').json()[0]['reason']=='意见采纳奖励'
+        print('Feedback passed',balance,balance+50)
+        p.goto(url+'/admin')
+        p.get_by_text('运营管理').click()
+        p.get_by_text('数据库备份').click()
+        p.get_by_text('立即备份').click()
+        p.get_by_text('操作已完成').wait_for()
+        assert p.request.get(url+'/api/admin/operations').json()['halls']['mahavira']['bow']==1
+        assert not errors,errors
+        print('Purchases, journal and operations passed')
+    finally:
+        browser.close()
+        proc.terminate()
+        proc.wait()

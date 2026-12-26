@@ -58,9 +58,9 @@ export type Book = {
 const KEY = 'luckystar.temple.v1';
 const empty = (): Book => ({ shrines: [], memorials: [], letters: [], wishes: [], rites: [], figures: [] });
 
-export function loadBook(): Book {
+export function loadBook(user:string): Book {
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = localStorage.getItem(user?KEY+'.'+user:KEY);
     if (!raw) return empty();
     return { ...empty(), ...JSON.parse(raw) };
   } catch {
@@ -68,8 +68,8 @@ export function loadBook(): Book {
   }
 }
 
-export function saveBook(book: Book) {
-  localStorage.setItem(KEY, JSON.stringify(book));
+export function saveBook(book: Book,user:string) {
+  localStorage.setItem(KEY+'.'+user, JSON.stringify(book));
 }
 
 export function addYear(iso: string) {

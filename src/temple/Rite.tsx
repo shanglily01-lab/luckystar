@@ -2,12 +2,12 @@ import { PrayerPicker } from './PrayerPicker';
 import { hallOf, entryLabel, type HallId } from './catalog';
 import { PaperWind, PAPER_MS } from './PaperWind';
 import { PaperFurnace } from './Vessels';
-import { IncenseStage, type IncenseStep } from './IncenseStage';
+import { bowInterval, IncenseStage, type IncenseStep } from './IncenseStage';
 import { NightLights } from './NightLights';
 import type { Memorial } from './records';
 import './paper.css';
 import { imageUrl, sceneImage } from './images';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect,useEffect, useRef, useState } from 'react';
 import { visitorPoses, type VisitorLook } from './visitor';
 
 
@@ -243,7 +243,7 @@ export function YardRite({
   const [kind, setKind] = useState<'incense'|'sandal'>('incense');
   const [prayer, setPrayer] = useState(defaultPrayer);
   const [bow, setBow] = useState(0);
-  const [seconds, setSeconds] = useState(5);
+  const [seconds, setSeconds] = useState(bowInterval);
   const [localError, setLocalError] = useState('');
   const inserting = useRef(false);
   const label = kind === 'sandal' ? '檀香' : '清香';
@@ -256,6 +256,14 @@ export function YardRite({
     still:'已礼 ' + bow + ' 拜 · ' + seconds + ' 秒后再拜',
     insert:'三拜已毕', inserting:'三香入炉', done:'上香礼毕',
   };
+
+  const locked=step!=='take'&&!viewingBurn&&!localError;
+  useLayoutEffect(()=>{
+    if(!locked)return;
+    const navigation=document.querySelectorAll<HTMLElement>('.app.is-temple .topbar :is(a,button):not(.sound-switch):not([inert])');
+    navigation.forEach(el=>{el.inert=true});
+    return ()=>navigation.forEach(el=>{el.inert=false});
+  },[locked]);
 
   function begin(id: 'incense'|'sandal') {
     if (step !== 'take' || blocked) return;
@@ -270,7 +278,7 @@ export function YardRite({
       case 'hold': case 'still': return setStep('bowing');
       case 'bowing':
         setBow(bow + 1);
-        setSeconds(5);
+        setSeconds(bowInterval);
         return setStep(bow === 2 ? 'insert' : 'still');
       case 'insert': return setStep('inserting');
       case 'inserting':
@@ -309,8 +317,8 @@ export function YardRite({
       <div className="rite-hud" key={step === 'take' ? 'prepare' : 'ceremony'}>
         <div className="incense-title">
           <p className="rite-step" role="status">{hallName}<span className="incense-status">{titles[step]}</span></p>
-          {(step !== 'inserting' || localError) && step !== 'done' &&
-            <button className="rite-leave" type="button" onClick={onLeave}>{step === 'take' ? '返回' : '退出'}</button>}
+          {(step === 'take' || localError) &&
+            <button className="rite-leave" type="button" onClick={onLeave}>返回</button>}
         </div>
         {step === 'take' && (blocked ? <>
           <p>{!washed ? '请先往山门净手，再行拈香。' : '背包暂无香品，可在此请香。'}</p>
@@ -319,7 +327,7 @@ export function YardRite({
           </button>
         </> : <>
           <PrayerField hallId={hallId} label="祈福词" prayer={prayer} onChange={setPrayer}
-            hint="选香后自动三拜，间隔 5 秒，入炉扣一炉香。" />
+            hint={`选香后自动三拜，每拜间隔 ${bowInterval} 秒。中途不可退出，入炉耗香一炉。`} />
           <div className="incense-pick">
             {(['incense','sandal'] as const).map(id=>{
               const count = id === 'incense' ? incenseCount : sandalCount;

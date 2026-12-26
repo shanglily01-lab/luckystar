@@ -1,6 +1,6 @@
 import { useId, type CSSProperties } from 'react';
 
-const variants = import.meta.glob<string>(['../generated/temple/*.webp', '!../generated/temple/offerings-*.webp', '!../generated/temple/panorama-*.webp'], {
+const variants = import.meta.glob<string>(['../generated/temple/*.webp', '!../generated/temple/offerings-*.webp', '!../generated/temple/panorama-*.webp','!../generated/temple/pov-wash-*.webp'], {
   eager: true, query: '?url', import: 'default',
 });
 
@@ -11,6 +11,10 @@ export function imageUrl(src: string, width = 0) {
 
 export function sceneImage(src: string) {
   const medium = imageUrl(src, 1440);
+  const quality=document.documentElement.dataset.quality;
+  if(medium!==src&&quality==='low')return {src:medium,width:16,height:9};
+  if(medium!==src&&quality==='medium')return {src:imageUrl(src,1920),width:16,height:9};
+  if(medium!==src&&quality==='high')return {src,width:16,height:9};
   return {
     src: medium === src ? imageUrl(src, 1280) : src, width: 16, height: 9,
     srcSet: medium === src ? undefined : `${medium} 1440w, ${imageUrl(src, 1920)} 1920w, ${src} 2560w`,

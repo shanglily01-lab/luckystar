@@ -1,18 +1,16 @@
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { COSTS, FEATURE_LABEL, REWARDS, TEMPLE_GOODS, WELCOME_GOODS, todayKey } from './economy.mjs';
+import {initialize,commit,restore,backup,backups} from './database.mjs';
+import { FEEDBACK_REWARD, COSTS, FEATURE_LABEL, REWARDS, TEMPLE_GOODS, WELCOME_GOODS, todayKey } from './economy.mjs';
 import { lookupRegion, privateRegion } from './visits.mjs';
 
-const file = join(dirname(fileURLToPath(import.meta.url)), 'data', 'db.json');
 const VISIT_KEEP_DAYS = 90;
 
 function empty() {
   return {
-    users: [],
+    users: [], archives: [], events: [], audit: [], settings:{prices:{},rewards:{},announcement:''},
     sessions: [],
     ledger: [],
+    feedback: [],
     unlocks: [],
     orders: [],
     usedActivations: [],
@@ -26,39 +24,23 @@ function empty() {
   };
 }
 
-function load() {
+let db = initialize(empty);
+backup();
+setInterval(()=>{try{ backup(); }catch(err){console.error('备份失败',err)}},3600000).unref();
+const persist=()=>commit(db);
+// Keep volatile traffic, visit reports and private archives out of ordinary account transactions.
+const accountKeys=['users','sessions','ledger','unlocks','orders','usedActivations','bags','itemUses','admin','adminSessions'];
+function mutate(fn,keys=accountKeys) {
   try {
-    if (!existsSync(file)) return empty();
-    const data = { ...empty(), ...JSON.parse(readFileSync(file, 'utf8')) };
-    data.visits = Array.isArray(data.visits) ? data.visits : [];
-    data.traffic = Array.isArray(data.traffic) ? data.traffic : [];
-    data.geoCache = data.geoCache && typeof data.geoCache === 'object' ? data.geoCache : {};
-    data.adminSessions = Array.isArray(data.adminSessions) ? data.adminSessions : [];
-    return data;
-  } catch {
-    return empty();
+    const result=fn();
+    commit(db,keys);
+    return Promise.resolve(result);
+  } catch(error) {
+    const traffic=db.traffic;
+    db=restore(empty);
+    db.traffic=traffic;
+    return Promise.reject(error);
   }
-}
-
-const db = load();
-let chain = Promise.resolve();
-
-function persist() {
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, JSON.stringify(db, null, 2));
-}
-
-function mutate(fn) {
-  const run = chain.then(() => {
-    const result = fn();
-    persist();
-    return result;
-  });
-  chain = run.then(
-    () => undefined,
-    () => undefined,
-  );
-  return run;
 }
 
 function id(prefix) {
@@ -183,24 +165,24 @@ export function snapshot(user) {
     invited: user
       ? db.users
           .filter((item) => item.invitedBy === user.id && isActive(item))
-          .map((item) => ({ username: item.username, at: item.verifiedAt || item.createdAt }))
+          .map((item) => ({ username: item.username, at: item.verifiedAt || item.createdAt, reward:db.ledger.find(e=>e.userId===user.id&&e.reason===`邀请 ${item.username} 注册`)?.delta }))
       : [],
     unlocks: user
       ? db.unlocks.filter((item) => item.userId === user.id && item.day === day).map((item) => item.feature)
       : [],
     costs: COSTS,
-    rewards: REWARDS,
+    rewards: rewards(), announcement:db.settings.calendar?.[day]||db.settings.announcement,
     ledger: user
       ? db.ledger
           .filter((entry) => entry.userId === user.id)
-          .slice(-20)
+          .slice(-200)
           .reverse()
           .map((entry) => ({ delta: entry.delta, reason: entry.reason, at: entry.at }))
       : [],
     itemUses: uses.slice(-40).reverse(),
     figures: uses.filter(item => item.kind === 'figure').map(item => item.goodsId),
     lights: [...new Map(uses.filter(item => item.until && Date.parse(item.until) > Date.now()).map(item => [item.hall, item])).values()],
-    bag: TEMPLE_GOODS.map((goods) => ({
+    bag: catalog().map((goods) => ({
       ...goods,
       count: user ? db.bags.find((item) => item.userId === user.id && item.goodsId === goods.id)?.count || 0 : 0,
     })),
@@ -224,13 +206,13 @@ function issueActivation(user) {
 
 function grantWelcome(user) {
   if (user.welcomeGranted) return;
-  addCoin(user.id, REWARDS.register, '注册赠送');
+  addCoin(user.id, rewards().register, '注册赠送');
   for (const [goodsId, count] of Object.entries(WELCOME_GOODS)) {
     db.bags.push({ userId: user.id, goodsId, count });
   }
   if (user.invitedBy) {
     const inviter = db.users.find((item) => item.id === user.invitedBy);
-    if (inviter) addCoin(inviter.id, REWARDS.inviter, `邀请 ${user.username} 注册`);
+    if (inviter) addCoin(inviter.id, rewards().inviter, `邀请 ${user.username} 注册`);
   }
   user.welcomeGranted = true;
 }
@@ -382,7 +364,7 @@ export function checkin(user) {
     db.ledger.push({
       id: id('c'),
       userId: user.id,
-      delta: REWARDS.checkin,
+      delta: rewards().checkin,
       reason: '每日签到',
       kind: 'checkin',
       day,
@@ -406,39 +388,43 @@ export function unlock(user, feature) {
   });
 }
 
-export function exchangeTemple(user, goodsId) {
+export function exchangeTemple(user, goodsId, quantity=1, requestId, expectedPrice) {
   return mutate(() => {
-    const goods = TEMPLE_GOODS.find((item) => item.id === goodsId);
+    const goods = catalog().find((item) => item.id === goodsId);
     if (!goods) throw httpError(400, '没有这件供品');
     if (goods.kind === 'premium') throw httpError(403, '延寿塔供奉暂未开放，不能用金币兑换');
+    if(!Number.isSafeInteger(quantity)||quantity<1||quantity>99||(goods.kind==='figure'&&quantity!==1)) throw httpError(400,'数量不正确');
+    if(repeated(db.ledger,user,requestId,goodsId,quantity)) return snapshot(user);
+    if(expectedPrice!==undefined && expectedPrice!==goods.coins) throw httpError(409,'价目已更新，请刷新后重新确认');
     if (goods.kind === 'figure' && (
       db.bags.some(item => item.userId === user.id && item.goodsId === goodsId && item.count > 0) ||
       db.itemUses.some(item => item.userId === user.id && item.goodsId === goodsId)
     )) throw httpError(409, '这尊佛像已在背包或佛龛中');
-    if (balanceOf(user.id) < goods.coins) throw httpError(402, '金币不够。可以签到，或邀请朋友');
-    addCoin(user.id, -goods.coins, `兑换${goods.name}`, todayKey(), {
-      kind: 'exchange',
+    if (balanceOf(user.id) < quantity*goods.coins) throw httpError(402, '金币不够。可以签到，或邀请朋友');
+    addCoin(user.id, -quantity*goods.coins, `兑换${goods.name}`, todayKey(), {
+      kind: 'exchange', quantity, requestId,
       goodsId: goods.id,
       goodsName: goods.name,
     });
     const row = db.bags.find((item) => item.userId === user.id && item.goodsId === goodsId);
-    if (row) row.count += 1;
-    else db.bags.push({ userId: user.id, goodsId, count: 1 });
+    if (row) row.count += quantity;
+    else db.bags.push({ userId: user.id, goodsId, count: quantity });
     return snapshot(user);
   });
 }
 
-export function consumeTemple(user, goodsId, hall) {
+export function consumeTemple(user, goodsId, hall, requestId) {
   return mutate(() => {
-    const goods = TEMPLE_GOODS.find(item => item.id === goodsId);
+    const goods = catalog().find(item => item.id === goodsId);
     if (!goods) throw httpError(400, '没有这件供品');
     if (goods.kind === 'premium') throw httpError(403, '延寿塔供奉与续供暂未开放');
+    if(repeated(db.itemUses,user,requestId,goodsId,1,hall)) return snapshot(user);
     if (!goods.places.includes(hall)) throw httpError(400, '这件道具不能在此处使用');
     const row = db.bags.find(item => item.userId === user.id && item.goodsId === goodsId);
     if (!row || row.count < 1) throw httpError(400, '背包里没有这件供品');
     const previous = db.itemUses.findLast(item => item.userId === user.id && item.goodsId === goodsId && item.hall === hall);
     if (goods.kind === 'figure' && previous) throw httpError(409, '佛龛已有这尊佛像');
-    const use = { id: id('use'), userId: user.id, goodsId, kind: goods.kind, hall, at: new Date().toISOString() };
+    const use = { requestId, id: id('use'), userId: user.id, goodsId, kind: goods.kind, hall, at: new Date().toISOString() };
     if (goodsId === 'oil') {
       const start = Math.max(Date.now(), Date.parse(previous?.until) || 0);
       use.until = new Date(start + 7 * 86400000).toISOString();
@@ -458,15 +444,20 @@ function trafficRow(day) {
   return row;
 }
 
-export function addTraffic({ bytesIn = 0, bytesOut = 0 } = {}) {
-  return mutate(() => {
-    const day = todayKey();
-    const row = trafficRow(day);
-    row.bytesIn += Math.max(0, Number(bytesIn) || 0);
-    row.bytesOut += Math.max(0, Number(bytesOut) || 0);
-    row.hits += 1;
-    pruneOld(day);
-  });
+let dirty=false;
+export function flushTraffic(){
+  if(!dirty) return;
+  commit(db,['traffic']);
+  dirty=false;
+}
+setInterval(()=>{try{flushTraffic()}catch(err){console.error(err)}},15000).unref();
+process.once('exit',flushTraffic);
+export async function addTraffic({bytesIn=0,bytesOut=0}={}){
+  const row=trafficRow(todayKey());
+  row.bytesIn+=Math.max(0,Number(bytesIn)||0);
+  row.bytesOut+=Math.max(0,Number(bytesOut)||0);
+  row.hits++;
+  dirty=true;
 }
 
 export function recordVisit({ ip, path, user, bytesIn = 0, bytesOut = 0, ua = '' }) {
@@ -479,7 +470,7 @@ export function recordVisit({ ip, path, user, bytesIn = 0, bytesOut = 0, ua = ''
       at: new Date().toISOString(),
       ip,
       region: cached?.region || privateRegion(ip) || '查询中',
-      path: String(path || '/').slice(0, 200),
+      path: String(path || '/').split(/[?#]/)[0].slice(0, 200),
       userId: user?.id || '',
       username: user?.username || '',
       bytesIn: Math.max(0, Number(bytesIn) || 0),
@@ -489,16 +480,16 @@ export function recordVisit({ ip, path, user, bytesIn = 0, bytesOut = 0, ua = ''
     db.visits.push(visit);
     pruneOld(day);
     return visit;
-  }).then(async (visit) => {
+  },['visits','traffic']).then((visit) => {
     if (visit.region !== '查询中') return visit;
-    const region = (await lookupRegion(visit.ip)) || '未知区域';
-    return mutate(() => {
+    void lookupRegion(visit.ip).then(value=>mutate(() => {
+      const region=value || '未知区域';
       db.geoCache[visit.ip] = { region, at: new Date().toISOString() };
       for (const item of db.visits) {
         if (item.ip === visit.ip && (item.region === '查询中' || item.region === '未知区域')) item.region = region;
       }
-      return { ...visit, region };
-    });
+    },['visits','geoCache'])).catch(console.error);
+    return visit;
   });
 }
 
@@ -515,7 +506,7 @@ export function noteVisitBytes(visitId, bytesOut) {
   return mutate(() => {
     const visit = db.visits.find((item) => item.id === visitId);
     if (visit) visit.bytesOut = Math.max(0, Number(bytesOut) || 0);
-  });
+  },['visits']);
 }
 
 function adminPublic() {
@@ -538,10 +529,11 @@ export function adminLogin({ username, password }) {
       throw httpError(401, '管理员账号或密码不对');
     }
     const token = randomBytes(24).toString('hex');
+    db.audit.push({at:new Date().toISOString(),field:'login',operator:name,value:'登录后台'});
     db.adminSessions.push({ token, expiresAt: Date.now() + 12 * 3600 * 1000 });
     db.adminSessions = db.adminSessions.filter((item) => item.expiresAt > Date.now()).slice(-40);
     return { token, admin: adminPublic() };
-  });
+  },['adminSessions','audit']);
 }
 
 export function adminLogout(token) {
@@ -680,6 +672,7 @@ export function adminExchanges(day) {
     .map((entry) => ({
       userId: entry.userId,
       username: usernameOf(entry.userId),
+      quantity:entry.quantity||1,
       goodsId: entry.goodsId || '',
       goodsName: entry.goodsName || String(entry.reason || '').replace(/^兑换/, ''),
       coins: Math.abs(entry.delta || 0),
@@ -691,7 +684,7 @@ export function adminExchanges(day) {
     .map((user) => {
       const mine = exchangeRows().filter((entry) => entry.userId === user.id);
       const dayMine = mine.filter((entry) => entry.day === key);
-      const bag = TEMPLE_GOODS.map((goods) => ({
+      const bag = catalog().map((goods) => ({
         id: goods.id,
         name: goods.name,
         count: db.bags.find((item) => item.userId === user.id && item.goodsId === goods.id)?.count || 0,
@@ -699,6 +692,7 @@ export function adminExchanges(day) {
       return {
         userId: user.id,
         username: user.username,
+        balance:balanceOf(user.id),
         dayCount: dayMine.length,
         dayCoins: dayMine.reduce((sum, entry) => sum + Math.abs(entry.delta || 0), 0),
         totalCount: mine.length,
@@ -723,6 +717,51 @@ export function adminGrants(day) {
   const users = db.users.filter(isActive).map(({id,username}) =>
     ({id, username, balance:balances.get(id) || 0}));
   return {day:key, users, rows:rows.reverse()};
+}
+
+export function myFeedback(user) {
+  return db.feedback.filter(row=>row.userId===user.id).reverse()
+    .map(({id,text,status,at,reviewedAt,reward})=>({id,text,status,at,reviewedAt,reward}));
+}
+
+export function submitFeedback(user,body) {
+  return mutate(()=>{
+    const text=typeof body?.text==='string'?body.text.trim():'';
+    if(!text || text.length>500) throw httpError(400,'请填写意见，最多 500 字。');
+    if(db.feedback.some(row=>row.userId===user.id && row.text===text)){
+      throw httpError(409,'这条意见已提交，请查看下方记录。');
+    }
+    db.feedback.push({id:id('fb'),userId:user.id,text,status:'pending',at:new Date().toISOString()});
+    return myFeedback(user);
+  },['feedback']);
+}
+
+export function adminFeedback(){
+  const names=new Map(db.users.map(u=>[u.id,u.username]));
+  return db.feedback.slice().reverse().map(row=>({...row,username:names.get(row.userId)}));
+}
+
+export function reviewFeedback(token,body){
+  return mutate(()=>{
+    const admin=adminUser(token);
+    if(!admin) throw httpError(401,'请先登录后台');
+    const {id,status}=body??{};
+    if(!['accepted','declined'].includes(status)) throw httpError(400,'审核结果无效');
+    const row=db.feedback.find(item=>item.id===id);
+    if(!row) throw httpError(404,'未找到该意见');
+    if(row.status===status) return row;
+    if(row.status!=='pending') throw httpError(409,'该意见已处理，请刷新查看。');
+    if(status==='accepted'){
+      if(!db.users.some(u=>u.id===row.userId && isActive(u))) throw httpError(409,'提交账号不可用');
+      if(!Number.isSafeInteger(balanceOf(row.userId)+FEEDBACK_REWARD)) throw httpError(400,'余额超出范围');
+      addCoin(row.userId,FEEDBACK_REWARD,'意见采纳奖励',todayKey(),{
+        kind:'feedbackReward',feedbackId:id,operator:admin.username
+      });
+      row.reward=FEEDBACK_REWARD;
+    }
+    Object.assign(row,{status,reviewedAt:new Date().toISOString(),operator:admin.username});
+    return row;
+  },['feedback','ledger']);
 }
 
 export function grantCoins(token, body) {
@@ -750,4 +789,81 @@ export function grantCoins(token, body) {
     });
     return {balance, day};
   });
+}
+
+function catalog(){
+  return TEMPLE_GOODS.map(g=>({...g,coins:db.settings.prices[g.id]??g.coins}));
+}
+function rewards(){return {...REWARDS,...db.settings.rewards}}
+function repeated(rows,user,requestId,goodsId,quantity,hall){
+  if(requestId===undefined) return false;
+  if(typeof requestId!=='string'||!/^[0-9a-f]{32}$/.test(requestId)) throw httpError(400,'交易编号不正确');
+  const row=rows.find(r=>r.userId===user.id&&r.requestId===requestId);
+  if(row&&(row.goodsId!==goodsId||(row.quantity??1)!==quantity||row.hall!==hall)) throw httpError(409,'交易编号已使用');
+  return Boolean(row);
+}
+export function archive(user,body){
+  const current=db.archives.find(r=>r.userId===user.id);
+  if(!body) return current||{revision:0,data:null};
+  return mutate(()=>{
+    if(body.revision!==(current?.revision??0)) throw httpError(409,'云端内容有更新，请重新读取确认');
+    const data=body.data;
+    if(data!==null && (!data?.profile?.name || !Array.isArray(data?.book?.rites))) throw httpError(400,'礼佛簿格式不正确');
+    const next={userId:user.id,data,revision:body.revision+1,at:new Date().toISOString()};
+    if(current) Object.assign(current,next);
+    else db.archives.push(next);
+    return next;
+  },['archives']);
+}
+export function coinLog(user){
+  return db.ledger.filter(e=>e.userId===user.id).reverse().map(({at,reason,delta,id})=>({at,reason,delta,id}));
+}
+export function hallEvent(user,{hall,action}){
+  if(!/^[a-z]{2,20}$/.test(hall)||!['visit','bow'].includes(action)) throw httpError(400,'记录无效');
+  return mutate(()=>{
+    const day=todayKey();
+    let row=db.events.find(e=>e.day===day&&e.hall===hall&&e.userId===user.id);
+    if(!row){row={hall,userId:user.id,day,visit:0,bow:0};db.events.push(row)}
+    row[action]++;
+    return {ok:true};
+  },['events']);
+}
+export function operations(day){
+  const key=dayOrToday(day);
+  const yesterday=todayKey(new Date(Date.parse(key+'T12:00:00+08:00')-86400000));
+  const active=d=>new Set(db.visits.filter(v=>v.day===d&&v.userId).map(v=>v.userId).concat(db.events.filter(e=>e.day===d).map(e=>e.userId)));
+  const users=active(key), prior=active(yesterday);
+  const halls={};
+  for(const row of db.events.filter(r=>r.day===key)){
+    const totals=halls[row.hall]??={visit:0,bow:0};
+    totals.visit+=row.visit; totals.bow+=row.bow;
+  }
+  const goods=catalog().filter(g=>g.kind!=='premium').map(g=>({
+    id:g.id,name:g.name,coins:g.coins,
+    sold:db.ledger.filter(e=>e.kind==='exchange'&&e.day===key&&e.goodsId===g.id).reduce((n,e)=>n+(e.quantity||1),0),
+    used:db.itemUses.filter(e=>e.goodsId===g.id&&todayKey(new Date(e.at))===key).length,
+    stock:db.bags.filter(e=>e.goodsId===g.id).reduce((n,e)=>n+e.count,0)
+  }));
+  return {goods,halls,rewards:rewards(),announcement:db.settings.announcement,event:db.settings.calendar?.[key]||'',
+    active:users.size, prior:prior.size, returning:[...prior].filter(id=>users.has(id)).length,
+    joined:db.users.filter(u=>isActive(u)&&todayKey(new Date(u.verifiedAt||u.createdAt))===key).length,
+    backups:backups(),audit:db.audit.slice(-50).reverse(),uptime:Math.floor(process.uptime())};
+}
+export function changeSetting(admin,{field,key,value}){
+  return mutate(()=>{
+    if(field==='backup') value=backup(true);
+    else if(field==='calendar'&&typeof key==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(key)&&typeof value==='string'&&value.length<=100){
+      db.settings.calendar??={};
+      if(value.trim())db.settings.calendar[key]=value.trim();
+      else delete db.settings.calendar[key];
+    }
+    else if(field==='announcement'&&typeof value==='string'&&value.length<=100) db.settings.announcement=value.trim();
+    else if(Number.isSafeInteger(value)&&value>=1&&value<=10000&&(
+      field==='prices'&&TEMPLE_GOODS.some(g=>g.id===key&&g.kind!=='premium')||
+      field==='rewards'&&Object.hasOwn(REWARDS,key)
+    )) db.settings[field][key]=value;
+    else throw httpError(400,'设置无效');
+    db.audit.push({at:new Date().toISOString(),operator:admin.username,field,key,value});
+    return {ok:true};
+  },['audit','settings']);
 }

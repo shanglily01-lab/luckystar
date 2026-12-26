@@ -1,3 +1,4 @@
+import {useAmbience} from './HallSound';
 import { useEffect, useRef } from 'react';
 
 // All distances use the furnace SVG's 400 × 552 coordinates.
@@ -109,7 +110,7 @@ function drawSheet(c:CanvasRenderingContext2D, paper:HTMLCanvasElement, i:number
 }
 
 function ignite(c:CanvasRenderingContext2D, age:number, seed:number) {
-  const p = clamp(age/800);
+  const p = clamp(age/840);
   if (p<=0 || p>=1) return;
   c.save();
   c.globalCompositeOperation = 'lighter';
@@ -125,12 +126,20 @@ function ignite(c:CanvasRenderingContext2D, age:number, seed:number) {
     c.fillStyle = n%2 ? '#ffb940' : '#ff7522';
     const x = 200 + sin(n*47+seed)*40 - f*62 + 15*sin(8*f+n);
     const y = 320 - f*(80+(n*37)%127);
-    c.fillRect(x,y,2+n%3,4+n%5);
+    c.beginPath();
+    c.ellipse(x,y,1+n%2,2+n%4,Math.sin(f*9+n),0,2*PI);
+    c.fill();
+    if(n%3===0){
+      c.globalAlpha=.32*sin(PI*f);
+      c.fillStyle='#8a624b';
+      c.beginPath();c.arc(x-f*35,y-f*72,1+f*7,0,2*PI);c.fill();
+    }
   }
   c.restore();
 }
 
 export function PaperWind() {
+  useAmbience('fire');
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(()=>{
     const canvas = ref.current!;

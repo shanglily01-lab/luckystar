@@ -22,8 +22,30 @@
 }
 .offering-hands.female { --anchor:-52%; }
 [data-night=true] .offering-hands { filter:brightness(.8) sepia(.15); }
-.offering-stage .pilgrim { opacity:0; transition:opacity .25s; }
-.offering-stage:is(.phase-bowing,.phase-still) .pilgrim { opacity:1; }
+/* Both 240 × 408 standing sprites touch the paving at row 390.
+   Scale around that line so all ages keep the same footing. */
+.standing-visitor {
+  position:absolute; left:50%; bottom:1%; height:37%; aspect-ratio:240/408;
+  translate:-50% 0; transform-origin:50% 95.59%;
+  opacity:0; transition:opacity .14s;
+}
+.standing-visitor::before,.standing-visitor::after {
+  content:""; position:absolute; inset:0;
+}
+.standing-visitor::before {
+  background:
+    radial-gradient(ellipse 7.5% 1.4% at 41.5% 95.3%, #100b08ef 18%,transparent),
+    radial-gradient(ellipse 7.5% 1.4% at 58.5% 95.3%, #100b08ef 18%,transparent),
+    radial-gradient(ellipse 10% 3.2% at 41% 93.7%, #130f0cc9 22%,transparent),
+    radial-gradient(ellipse 10% 3.2% at 59% 93.7%, #130f0cc9 22%,transparent),
+    radial-gradient(ellipse 33% 4.4% at 50% 94%, #1e150f94,transparent);
+}
+.standing-visitor::after {
+  background:radial-gradient(ellipse 49% 6% at 54% 92%,#19110b6b,transparent);
+  transform-origin:50% 95.59%;
+  transform:scaleY(var(--cast-depth,1));
+}
+.offering-stage:is(.phase-bowing,.phase-still) .standing-visitor { opacity:1; }
 .offering-stage:is(.phase-bowing,.phase-still) :is(.offering-stick,.offering-hands) { opacity:0; }
 
 .offering-stage:is(.phase-take,.phase-done) .offering-hands { visibility:hidden; }
@@ -136,9 +158,9 @@
 .offering-flame { display: none; width: 1.25cqh; height: 3.7cqh; }
 .phase-lighting .offering-flame {
   display: block;
-  animation: offering-flicker .17s ease infinite alternate, extinguish 2.75s both;
+  animation: offering-flicker .17s ease infinite alternate, extinguish 1.75s both;
 }
-.phase-lighting .offering-smoke, .phase-lighting .offering-stick::before { animation: catch-fire 2.75s both; }
+.phase-lighting .offering-smoke, .phase-lighting .offering-stick::before { animation: catch-fire 1.75s both; }
 @keyframes offering-flicker {
   from { transform: translateX(-50%) skewX(-6deg) scaleY(.9); }
   to { transform: translateX(-50%) skewX(7deg) scaleY(1.1); }

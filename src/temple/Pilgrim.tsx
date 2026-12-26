@@ -2,26 +2,35 @@ import type { Ref } from 'react';
 import type { VisitorLook } from './visitor';
 import './pilgrim.css';
 
-export function Pilgrim({ visitor, pose, seat, ref, onReady }: {
+export function Pilgrim({ visitor, pose, seat, ref, onReady,onError }: {
   visitor: VisitorLook | null;
-  pose: 'stand' | 'kneel';
+  pose: 'stand' | 'kneel' | 'settle';
   seat?: 'left' | 'right';
   ref: Ref<HTMLDivElement>;
+  onError?:()=>void;
   onReady?: () => void;
 }) {
   const who = visitor?.gender === 'female' ? 'woman' : 'man';
-  const src = '/temple/poses/' + who + '-' + pose + '.webp' + '?v=3';
+  const src = '/temple/poses/' + who + '-' + pose + '.webp' + (pose==='stand'?'?v=8':'?v=7');
   return <div ref={ref} className="pilgrim" data-pose={pose} data-seat={seat}
     data-age={visitor?.band} aria-hidden="true" style={{ backgroundImage: 'url('+src+')' }}>
-    {onReady && <img hidden src={src} alt="" onLoad={onReady} onError={onReady} />}
+    {onReady && <img hidden src={src} alt="" onLoad={onReady} onError={onError??onReady} />}
   </div>;
 }
 
 // Each row holds six frames of the articulated movement from upright to full bow.
 export function renderBow(node: HTMLDivElement, t: number, reduced: boolean) {
-  // Pause at full depth for one second before straightening with the incense.
-  const progress = Math.max(0, Math.min(1, (t-.04)/.36, (1-t)/.38));
-  const frame = Math.round((reduced ? 7 : 35) * (.5-.5*Math.cos(Math.PI*progress)));
+  // Maintain a perceptible pause at full depth for both ritual tempos.
+  const standing=node.dataset.pose==='stand';
+  const down=Math.max(0,Math.min(1,(t-.045)/(standing?.345:.38)));
+  const rise=Math.max(0,Math.min(1,(t-(standing?.625:.59))/(standing?.35:.39)));
+  const progress=down-rise;
+  // In reduced motion hold distinct poses rather than truncating the bow.
+  const frame = reduced && standing
+    ? (progress < .24 ? 0 : progress < .72 ? 19 : 35)
+    : Math.round((reduced ? 7 : 35) * progress*progress*(3-2*progress));
   const position = (frame%6)*20+'% '+Math.floor(frame/6)*20+'%';
-  if (node.style.backgroundPosition !== position) node.style.backgroundPosition = position;
+  if (node.style.backgroundPosition === position) return;
+  node.style.backgroundPosition = position;
+  if (standing) node.parentElement?.style.setProperty('--cast-depth',String(1+frame/35));
 }

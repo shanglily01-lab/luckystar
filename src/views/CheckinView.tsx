@@ -75,7 +75,7 @@ export function CheckinView({ onLogin }: { onLogin: () => void }) {
                 {account.invited.map((person) => (
                   <li key={person.username + person.at}>
                     <span>{person.username}</span>
-                    <small>{person.at.slice(0, 10)} 注册</small>
+                    <small>{person.at.slice(0, 10)} 注册 · {person.reward?'已到账 '+person.reward+' 金币':'待核对'}</small>
                   </li>
                 ))}
               </ul>

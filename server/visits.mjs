@@ -41,9 +41,10 @@ export function privateRegion(ip) {
 export async function lookupRegion(ip) {
   const local = privateRegion(ip);
   if (local) return local;
+  if (!process.env.LUCKYSTAR_GEO_URL?.startsWith('https://')) return '未启用属地查询';
   try {
     const response = await fetch(
-      `http://ip-api.com/json/${encodeURIComponent(ip)}?lang=zh-CN&fields=status,country,regionName,city`,
+      process.env.LUCKYSTAR_GEO_URL.replace('{ip}',encodeURIComponent(ip)), {signal:AbortSignal.timeout(1800)},
     );
     const data = await response.json();
     if (data?.status === 'success') {

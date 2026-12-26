@@ -1,3 +1,5 @@
+import {Breeze} from './Environment';
+import {useAuth} from '../auth';
 import { useState } from 'react';
 import { HallGuide } from './HallGuide';
 import { NightLights } from './NightLights';
@@ -38,6 +40,7 @@ export function Panorama({
     else setGuide(id);
   }
 
+  const announcement=useAuth().session?.announcement;
   return (
     <section className={home ? 'temple is-stage is-home' : 'temple is-stage'}>
       <img className="stage-fill" src="/temple/panorama.jpg?v=1" alt="" aria-hidden="true" />
@@ -47,6 +50,7 @@ export function Panorama({
         <button type="button" className="ways-hit guide-open" onClick={()=>setGuide(currentHall)}>参礼导览</button>
         <img className="facade" width={1280} height={720} fetchPriority="high" src="/temple/panorama.jpg?v=1" alt="栖云寺全景" />
         <NightLights src="/temple/panorama.jpg?v=1" />
+        <Breeze/>
         {home && <div className="entrance-count" title="今日到访估算，含模拟人数">
           <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
             <circle cx="9" cy="7" r="3.5" /><path d="M2 20v-2a7 6 0 0 1 14 0v2M16 4a3.5 3.5 0 0 1 0 7m2 2q4 1 4 7"/>
@@ -88,7 +92,7 @@ export function Panorama({
           </button>
         )}
       </figure>
-      <p className="map-caption">{!visitor ? '轻触殿堂图阅览导览，登录后可入寺参礼。' : home ? '初入山门，净手摄心。轻触殿堂图参礼。' : '轻触殿堂图，循山径前往参礼。'}</p>
+      <p className="map-caption">{announcement || (!visitor ? '轻触殿堂图阅览导览，登录后可入寺参礼。' : home ? '初入山门，净手摄心。轻触殿堂图参礼。' : '轻触殿堂图，循山径前往参礼。')}</p>
       <ol className="map-legend">
         {MAP_PINS.map((pin) => (
           <li key={pin.id}>

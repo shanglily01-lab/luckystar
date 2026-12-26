@@ -1,3 +1,4 @@
+import { FeedbackBox } from './Feedback';
 import { lazy, useState } from 'react';
 import { useAuth } from '../auth';
 import { AccountGate } from '../components/AccountGate';
@@ -6,6 +7,7 @@ import { visitorFromProfile } from '../temple/visitor';
 import type { Profile, ViewId } from '../types';
 
 // Keep calendar and city data out of the home page and the avatar menu.
+const Journal = lazy(()=>import('./Journal'));
 const ProfileForm = lazy(() => import('../components/ProfileForm').then(m => ({ default: m.ProfileForm })));
 
 export function AccountView({
@@ -37,6 +39,8 @@ export function AccountView({
                 <summary>查看保密方案</summary>
                 <PrivacyNote compact />
               </details>
+              <FeedbackBox key={account.user.id} userId={account.user.id} />
+              <Journal account={account} profile={profile} />
               <ProfileForm
                 initial={null}
                 title="基础信息"
@@ -95,6 +99,8 @@ export function AccountView({
               </button>
             </div>
 
+            <FeedbackBox key={account.user.id} userId={account.user.id} />
+            <Journal account={account} profile={profile} />
             <div className="account-exit">
               <button
                 className="ghost"

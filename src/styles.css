@@ -860,11 +860,7 @@ button.paper-burn:disabled { cursor: default; }
   width: 100%;
   margin: 0 auto;
 }
-.temple.is-stage:has(.scene.is-inside) {
-  width: min(100%, calc((100dvh - 71px) * 16 / 9));
-  height: auto;
-  max-height: calc(100dvh - 71px);
-}
+.temple.is-stage:has(.scene.is-inside) { height: auto; }
 .temple.is-stage .scene.is-inside {
   width: 100%;
   height: auto;
@@ -1731,13 +1727,22 @@ button.paper-burn:disabled { cursor: default; }
 .scene-yaoshi .couplet.left { left: 33.59375%; }
 .scene-yaoshi .couplet.right { left: 65.9375%; }
 .scene-yaoshi .couplet.tone-red { background: transparent; color: transparent; border-color: transparent; }
+/* The stone inscriptions are baked into the facade. Keep the reading area
+   centred on each pillar and extend it over the enlarged verse while open. */
 .scene-dizang .couplet {
-  top: 55.7%;
-  height: 16.3%;
-  width: 1.1%;
+  top: 63.85%;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  height: 21%;
+  width: max(36px, 3.4%);
   background: transparent;
   border-color: transparent;
   color: transparent;
+}
+.scene-dizang .couplet[data-reading] {
+  font-size: clamp(16px, 3.35vmin, 34px);
+  width: max(36px, 3.4%, 2em);
+  height: max(21%, 9.5em);
 }
 .scene-dizang .couplet.left { left: 35.90%; }
 .scene-dizang .couplet.right { left: 64.18%; }
@@ -1888,38 +1893,6 @@ button.paper-burn:disabled { cursor: default; }
 .burner:hover .tip,
 .burner:focus-visible .tip { opacity: 1; }
 .wash-hit.is-washing { cursor: wait; }
-.wash-play {
-  position: absolute;
-  z-index: 20;
-  inset: 0;
-  overflow: hidden;
-  background: radial-gradient(ellipse, #304945, #171611);
-  cursor: wait;
-  touch-action: none;
-}
-.wash-play canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-  opacity: 0;
-}
-.wash-play .wash-still {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-}
-.wash-play video { width: 100%; height: 100%; object-fit: cover; }
-.wash-play span {
-  position: absolute;
-  bottom: 5%;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 18px;
-  background: #100c09bd;
-  color: #ffe5ae;
-  border-radius: 24px;
-  letter-spacing: .1em;
-}
 .scene-gate .wash-hit { left: 3.4%; top: 73.8%; width: 21.4%; height: 23.4%; border-radius: 42% 42% 28% 28%; }
 .wash-hit.is-washing { cursor: wait; box-shadow: inset 0 0 24px rgba(180, 220, 255, 0.28); }
 .scene-gate .door-left { left: 22.30%; top: 54.10%; width: 10.50%; height: 34.00%; border-radius: 46% 46% 8% 8%; }
@@ -2658,3 +2631,15 @@ button.paper-burn:disabled { cursor: default; }
   .temple.is-stage.is-home:has(.scene-map) .scene-map { margin-top:32px; overflow:visible; }
   .entrance-count { top:-30px; right:calc(50% - 50vw + 10px); }
 }
+
+.scene .couplet[data-reading] { z-index:15; }
+.scene .couplet[data-reading]::after {
+  content:attr(data-verse); position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  writing-mode:vertical-rl; text-orientation:upright; white-space:nowrap;
+  padding:.55em .28em .4em; font:600 clamp(16px,3.35vmin,34px)/1.1 "KaiTi","楷体",serif;
+  letter-spacing:.13em; color:#ffe3a1; background:linear-gradient(90deg,#401710,#762d1b 46%,#42170f);
+  border:1px solid #f6d48a; outline:3px solid #35190e; box-shadow:0 4px 14px #160900ab;
+  text-shadow:0 1px 2px #150d07; pointer-events:none;
+}
+.app.is-temple .topbar [inert] {opacity:.46}
+.bow-stage .bow-seat {z-index:3}

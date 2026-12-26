@@ -66,12 +66,16 @@ export function NightFilters() {
             <feFuncB type="gamma" amplitude=".53" exponent=".89" offset="0" />
           </feComponentTransfer>
         </filter>
-        <radialGradient id="lantern-heart" cx="50%" cy="53%" r="50%">
+        <radialGradient id="lantern-spill">
+          <stop stopColor="#ffa434" stopOpacity=".45"/><stop offset=".35" stopColor="#ff682a" stopOpacity=".19"/><stop offset="1" stopColor="#ff4514" stopOpacity="0"/>
+        </radialGradient>
+        <radialGradient id="lantern-heart" cx="46%" cy="58%" r="50%">
           <stop stopColor="#ffbf45" stopOpacity=".86" />
           <stop offset=".52" stopColor="#ff4b09" stopOpacity=".7" />
           <stop offset="1" stopColor="#ef2800" stopOpacity=".07" />
         </radialGradient>
         <g id="paper-lantern">
+          <ellipse rx="22" ry="19" cy="3" fill="url(#lantern-spill)" />
           <ellipse rx="10" ry="7" fill="url(#lantern-heart)" />
           <path d="M-6 -5 Q-12 0 -6 5 M6 -5 Q12 0 6 5 M0 -6.5 V6.5 M-2 -6.5 Q-5 0 -2 6.5 M2 -6.5 Q5 0 2 6.5 M-4 -6 Q-10 0 -4 6 M4 -6 Q10 0 4 6"
             fill="none" stroke="#ffbb57" strokeWidth=".33" opacity=".88" />

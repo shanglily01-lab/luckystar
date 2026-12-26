@@ -1,3 +1,5 @@
+import { FeedbackReview } from './Feedback';
+import { HALLS } from '../temple/catalog';
 import { useEffect, useState, type FormEvent } from 'react';
 
 type AdminInfo = { username: string };
@@ -58,6 +60,7 @@ type ExchangeReport = {
   users: {
     userId: string;
     username: string;
+    balance:number;
     dayCount: number;
     dayCoins: number;
     totalCount: number;
@@ -65,7 +68,7 @@ type ExchangeReport = {
   }[];
 };
 
-type Tab = 'overview' | 'visits' | 'checkins' | 'exchanges' | 'grants';
+type Tab = 'overview' | 'visits' | 'checkins' | 'exchanges' | 'grants' | 'feedback' | 'operations';
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
@@ -248,6 +251,8 @@ export function AdminView() {
             ['checkins', '签到'],
             ['exchanges', '兑换'],
             ['grants', '发放金币'],
+            ['feedback','意见箱'],
+            ['operations','运营管理'],
           ] as const
         ).map(([id, label]) => (
           <button key={id} type="button" className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
@@ -257,6 +262,8 @@ export function AdminView() {
       </div>
       {error ? <p className="error">{error}</p> : null}
 
+      {tab==='feedback'&&<FeedbackReview version={reportVersion}/>}
+      {tab==='operations'&&exchanges&&<Operations day={day} version={reportVersion} accounts={exchanges.users}/>}
       {tab === 'grants' && <CoinGrants day={day} version={reportVersion} />}
       {tab === 'overview' && overview ? (
         <>
@@ -558,4 +565,64 @@ function CoinGrants({day, version}: {day:string; version:number}) {
       </div>}
     </>}
   </section>;
+}
+
+type Dashboard={
+  active:number;prior:number;returning:number;joined:number;uptime:number;
+  metrics:{requests:number;totalMs:number;errors:number};
+  announcement:string; event:string; rewards:Record<string,number>;
+  goods:{id:string;name:string;coins:number;sold:number;used:number;stock:number}[];
+  halls:Record<string,{visit:number;bow:number}>;
+  backups:string[]; audit:{at:string;operator:string;field:string;key?:string;value:string|number}[];
+};
+function Operations({day,version,accounts}:{day:string;version:number;accounts:ExchangeReport['users']}){
+  const [data,setData]=useState<Dashboard>();
+  const [query,setQuery]=useState('');
+  const [message,setMessage]=useState('');
+  const [busy,setBusy]=useState(false);
+  const [revision,refresh]=useState(0);
+  const endpoint='/api/admin/operations';
+  useEffect(()=>{
+    let live=true;
+    request<Dashboard>(endpoint+'?day='+day).then(d=>{if(live)setData(d)}).catch(e=>{if(live)setMessage(e.message)});
+    return ()=>{live=false};
+  },[day,version,revision]);
+  async function change(field:string,key='',initial:string|number=''){
+    const text=field==='backup'?'':prompt(field==='calendar'?day+' 节日活动（留空取消）':field==='announcement'?'首页公告（留空撤下）':'请输入 1 至 10000 的整数',String(initial));
+    if(text===null||!confirm(field==='backup'?'立即生成数据库备份？':'确认保存？更改将对后续操作生效。'))return;
+    setBusy(true);
+    try{
+      await request(endpoint,{field,key,value:field==='announcement'||field==='calendar'?text:Number(text)});
+      setMessage('操作已完成');refresh(n=>n+1);
+    }catch(e){setMessage(e instanceof Error?e.message:'操作未完成')}finally{setBusy(false)}
+  }
+  const labels:Record<string,string>={calendar:'节日活动',login:'会话',register:'注册',inviter:'邀请',checkin:'签到',prices:'调整价格',rewards:'调整奖励',backup:'备份',announcement:'公告'};
+  if(!data)return <p>{message||'读取中…'}</p>;
+  const {metrics}=data;
+  return <section className="sheet operations">
+    <h2>运营概览 · {day}</h2>
+    <p>新增 {data.joined} 人　活跃账号 {data.active} 人　昨日活跃用户回访 {data.returning} / {data.prior}</p>
+    <p>服务运行 {Math.floor(data.uptime/60)} 分钟 · 接口 {metrics.requests} 次 · 服务异常 {metrics.errors} 次 · 平均 {Math.round(metrics.totalMs/Math.max(1,metrics.requests))} ms</p>
+    <p role="status">{message}</p>
+    <details><summary>香客查询 · {accounts.length} 人</summary>
+      <input type="search" placeholder="输入用户名" value={query} onChange={e=>setQuery(e.target.value)}/>
+      {accounts.filter(u=>u.username.toLowerCase().includes(query.trim().toLowerCase())).map(u=><p key={u.userId}>{u.username} · 余额 {u.balance} · 今日兑换 {u.dayCoins} 金币 · 背包 {u.bag.map(g=>g.name+' × '+g.count).join('、')||'空'}</p>)}
+    </details>
+    <details><summary>各殿到访与礼拜</summary>{HALLS.map(h=><p key={h.id}>{h.name}　到访 {data.halls[h.id]?.visit||0}　礼拜 {data.halls[h.id]?.bow||0}</p>)}</details>
+    <details><summary>供品销量、使用与定价</summary>{data.goods.map(g=><p key={g.id}>
+      <button disabled={busy} onClick={()=>change('prices',g.id,g.coins)}>{g.name} · {g.coins} 金币</button>　当日兑换 {g.sold} · 使用 {g.used} · 当前持有 {g.stock}
+    </p>)}</details>
+    <details><summary>奖励与公告</summary>
+      {Object.entries(data.rewards).map(([id,value])=><button key={id} disabled={busy} onClick={()=>change('rewards',id,value)}>{labels[id]} +{value}</button>)}
+      <p>{data.announcement||'暂无公告'}</p><button disabled={busy} onClick={()=>change('announcement','',data.announcement)}>编辑公告</button>
+      <p>{day} · {data.event||'未安排节日活动'}</p>
+      <button disabled={busy} onClick={()=>change('calendar',day,data.event)}>设置当日活动</button>
+      <p>按北京时间显示，当日活动优先于常驻公告。</p>
+    </details>
+    <details><summary>数据库备份</summary><button disabled={busy} onClick={()=>change('backup')}>立即备份</button>
+      <p>自动保留最近七份每日备份。恢复时请先停止服务，按维护文档操作。</p>
+      {data.backups.map(n=><p key={n}>{n}</p>)}
+    </details>
+    <details><summary>设置与备份记录</summary>{data.audit.map((r,i)=><p key={i}>{formatTime(r.at)} · {r.operator} · {labels[r.field]} {r.key} · {r.value}</p>)}</details>
+  </section>
 }

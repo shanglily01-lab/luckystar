@@ -189,9 +189,8 @@ export function ShrineTower(props: Props) {
         <div className="tower-camera">
           <div className="tower-cylinder">
             {/* Project each bay separately to avoid clipping the inner wall at the camera plane. */}
-            {Array.from({length: columns}, (_, col) => (
+            {Array.from({length:columns/2-1},(_,i)=>wrap(front+i-columns/4+1)).map(col => (
               <div className="tower-bay" key={col} style={{
-                visibility: Math.abs(wrap(col - front + columns/2) - columns/2) >= columns/4 ? 'hidden' : 'visible',
                 transform: `perspective(var(--distance)) translateZ(var(--distance)) rotateY(${(turn-col) * angle + .04}deg) translateZ(calc(-1 * var(--distance))) scale(.5) translate(-50%, -50%)`,
                 top: `calc(${verticalCenter - 3} * var(--height) / 2)`,
               }}>

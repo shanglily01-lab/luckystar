@@ -1,32 +1,49 @@
+import { createStream } from './washStream';
 import * as T from 'three';
 
-export function createBasin(scene: T.Scene) {
-  const stone = new T.MeshStandardMaterial({color: 0x887e6e, roughness: .92, side: T.DoubleSide});
+export function createBasin(scene: T.Scene, reflection:T.Texture) {
+  const stream=createStream(scene);
+  const stone = new T.MeshStandardMaterial({color: 0x626463, roughness: .92, side: T.DoubleSide});
   stone.onBeforeCompile = shader => {
     shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
       #include <color_fragment>
       vec3 p = floor(vViewPosition * 850.);
       float grain = fract(sin(dot(p, vec3(27.71,43.1,9.3))) * 4375.7);
-      diffuseColor.rgb *= .76 + .41*grain + .08*sin(p.x*.13 + p.y*.27 + sin(p.z*.18));
+      diffuseColor.rgb *= .56 + .81*grain + .08*sin(p.x*.13 + p.y*.27 + sin(p.z*.18));
     `);
   };
   const profile = [[0,-.11],[.205,-.11],[.254,-.087],[.289,-.04],[.308,.036],[.311,.04],
-    [.35,.04],[.355,.035],[.355,.024],[.35,.021],[.347,-.12]];
+    [.316,.042],[.321,.042],[.324,.039],[.328,.039],[.331,.042],[.347,.042],[.355,.035],[.355,.024],[.35,.021],[.347,-.12]];
   const bowl = new T.Mesh(new T.LatheGeometry(profile.map(([x,y]) => new T.Vector2(x,y)),128),stone);
   bowl.receiveShadow = true;
   scene.add(bowl);
-  const ground = new T.Mesh(new T.PlaneGeometry(4,4), new T.MeshStandardMaterial({color:0x38352d}));
+  const ground = new T.Mesh(new T.PlaneGeometry(4,4), new T.MeshStandardMaterial({color:0x242b20}));
   ground.rotation.x = -Math.PI/2;
   ground.position.y = -.125;
   ground.receiveShadow = true;
   scene.add(ground);
+  const rock = new T.IcosahedronGeometry(1,1);
+  const stones = [0x34382e,0x36382d,0x515444,0x282f28,0x414830].map(color=>new T.Color(color));
+  const rocks=new T.InstancedMesh(rock,new T.MeshStandardMaterial({flatShading:true}),110);
+  const pebble=new T.Object3D();
+  for(let i=0;i<rocks.count;i++){
+    const angle=i*2.4, radius=.391+.052*(i%4);
+    pebble.position.set(radius*Math.cos(angle),-.093,radius*Math.sin(angle));
+    pebble.scale.set(.041,.035+.024*Math.sin(i),.06);
+    pebble.rotation.y=angle;
+    pebble.updateMatrix();
+    rocks.setMatrixAt(i,pebble.matrix);
+    rocks.setColorAt(i,stones[i%stones.length]);
+  }
+  rocks.castShadow=rocks.receiveShadow=true;
+  scene.add(rocks);
   scene.background = new T.Color(0x191713);
 
   // The surface is depth tested, so only submerged parts of the fingers are tinted.
   const waves = Array.from({length: 8}, () => new T.Vector3(0,0,-10));
   const surface = new T.ShaderMaterial({
     transparent: true, depthWrite: false,
-    uniforms: { time: { value: 0 }, waves: { value: waves }, light: { value: 1 } },
+    uniforms: { reflection:{value:reflection},left:{value:new T.Vector2()}, right:{value:new T.Vector2()}, time: { value: 0 }, waves: { value: waves }, light: { value: 1 } },
     vertexShader: `
       varying vec2 point;
       void main() {
@@ -35,6 +52,8 @@ export function createBasin(scene: T.Scene) {
         gl_Position = projectionMatrix * viewMatrix * world;
       }`,
     fragmentShader: `
+      uniform sampler2D reflection;
+      uniform vec2 left,right;
       uniform float time, light;
       uniform vec3 waves[8];
       varying vec2 point;
@@ -45,7 +64,10 @@ export function createBasin(scene: T.Scene) {
           p += .62*cos(p.yx*float(j) + time*.63 + vec2(.9,1.8));
         }
         float caustic = pow(max(0.,1.-abs(sin(p.x)+cos(p.y))), 6.);
-        float shade = .013*sin(p.x+p.y) + .056*caustic;
+        float shade = .013*sin(p.x+p.y) + .065*caustic;
+        float d = length(point-vec2(0.,.014));
+        float rings = sin(d*218.-time*18.+sin(p.x+p.y)*.42);
+        shade += (.027*rings + .14*pow(max(0.,rings),12.))*exp(-d*11.);
         float glint = 0.;
         for(int i=0; i<8; i++){
           float t = time - waves[i].z;
@@ -54,9 +76,16 @@ export function createBasin(scene: T.Scene) {
           float ring = exp(-abs(d)*64.) * (1. - t/.88);
           glint += ring * sin(d*305.);
         }
-        vec3 color = mix(vec3(.068,.24,.24), vec3(.025,.105,.126),smoothstep(.175,.307,r));
-        color += shade + glint*.28 + .12 * smoothstep(.06,.25,-point.y);
-        gl_FragColor = vec4(color*light, clamp(.49 + glint*.14, .35, .94));
+        vec2 uv=vec2(.51,.35)-point*1.56;
+        vec2 bend=vec2(sin(p.x+p.y),cos(p.y*.74+p.x*.43))*.008;
+        bend+=normalize(point-vec2(0.,.014)+.00001)*(.024*rings*exp(-d*10.)+.015*glint);
+        vec3 sky=texture2D(reflection,uv+bend,1.3).rgb;
+        float visibility=1.-smoothstep(.03,.32,r);
+        vec3 color=mix(vec3(.009,.026,.023),vec3(.026,.102,.091),visibility);
+        color+=sky*vec3(.32,.40,.37)+shade*.34+glint*.039;
+        color*=1.-.60*exp(-pow(min(distance(point,left),distance(point,right))*11.,2.));
+        color+=vec3(1.,.94,.76)*pow(max(0.,rings+glint*.2),15.)*.23*exp(-d*8.);
+        gl_FragColor=vec4(color*light,.87);
         #include <colorspace_fragment>
       }`,
   });
@@ -83,10 +112,20 @@ export function createBasin(scene: T.Scene) {
     d.speed.set(Math.sin(dropIndex*4)*.21, splash ? .36 + .085*(dropIndex%5) : 0, Math.cos(dropIndex*4)*.16);
   };
   const lastDrop = [0,0];
+  let lastSplash=-1;
   return {
-    update(t: number, hands: T.Bone[][], night: boolean) {
+    update(t: number, hands: T.Bone[][], night: boolean, palms:T.Group[]) {
       surface.uniforms.time.value = t;
       surface.uniforms.light.value = night ? .36 : 1;
+      for(const [i,key] of ['left','right'].entries()){
+        palms[i].getWorldPosition(point);
+        surface.uniforms[key].value.set(point.x+.034,point.z+.038);
+      }
+      const center=stream(t,palms,night?.65:1);
+      if(t-lastSplash>.24 && center.y<.018){
+        impact(center,t);
+        lastSplash=t;
+      }
       hands.forEach((tips, i) => {
         tips[1].getWorldPosition(point);
         if ((point.y < 0) !== (previous[i] < 0)) {
@@ -94,8 +133,8 @@ export function createBasin(scene: T.Scene) {
           for (let j=0;j<6;j++) release(t,true);
         }
         previous[i] = point.y;
-        const dripping = (t>1.15 && t<1.78) || (t>6.68 && t<7.42);
-        const rubbing = t>1.78 && t<5.9;
+        const dripping = (t>1.1 && t<2.24) || (t>8.21 && t<10.3);
+        const rubbing = t>2.24 && t<8.21;
         if (point.y > .006 && (dripping || rubbing) && t-lastDrop[i] > (dripping ? .088 + i*.016 : .64 + i*.18)) {
           tips[dropIndex%3].getWorldPosition(point);
           release(t,false);

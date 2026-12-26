@@ -3,7 +3,7 @@ import { SoundSwitch } from './temple/HallSound';
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from './auth';
 import { loadProfile, saveProfile } from './lib/storage';
-import { syncVisitor, visitorFromProfile } from './temple/visitor';
+import { visitorFromProfile } from './temple/visitor';
 import type { Profile, ViewId } from './types';
 import type { Trip } from './temple/Inventory';
 import { TempleView } from './temple/TempleView';
@@ -31,7 +31,9 @@ export function App() {
   const [history, setHistory] = useState<ViewId[]>(initialViews);
   const view = history[history.length - 1] ?? 'temple';
   const previous = history.length > 1 ? history[history.length - 2] : null;
-  const [profile, setProfile] = useState<Profile | null>(() => loadProfile());
+  const uid=session?.user?.id;
+  const profileKey='luckystar.profile.v1.'+uid;
+  const profile=uid?loadProfile(profileKey):null;
   const [flash, setFlash] = useState<{ text: string; temporary?: boolean } | null>(null);
   useEffect(() => {
     if (!flash?.temporary) return;
@@ -60,9 +62,7 @@ export function App() {
   const [authMode, setAuthMode] = useState<'login' | 'register'>(() => (inviteCode ? 'register' : 'login'));
   const look = visitorFromProfile(profile);
 
-  useEffect(() => {
-    syncVisitor(profile);
-  }, [profile]);
+
 
   useEffect(() => {
     if (!ready || activating.current) return;
@@ -86,9 +86,8 @@ export function App() {
 
   function save(next: Profile) {
     const first = !profile;
-    saveProfile(next);
-    setProfile(next);
-    syncVisitor(next);
+    if(!uid) return;
+    saveProfile(next,profileKey);
     setFlash({ text: '资料已保存', temporary: true });
     setHistory(first ? ['temple'] : ['temple', 'account']);
   }
@@ -143,7 +142,7 @@ export function App() {
       method: 'POST',
       credentials: 'include',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: `${window.location.pathname}${window.location.search}` || '/' }),
+      body: JSON.stringify({ path: `${window.location.pathname}` || '/' }),
     }).then(response=>response.json()).then(({entranceCount})=>{
       if (Number.isSafeInteger(entranceCount) && entranceCount >= 100) setEntranceCount(entranceCount);
     }).catch(() => undefined);
@@ -246,8 +245,8 @@ export function App() {
         <ViewBoundary resetKey={view}>
         <NightContext.Provider value={night}>
         <Suspense fallback={<p role="status">正在加载…</p>}>
-        {view === 'temple' ? (
-          <TempleView
+        {view==='temple'&&!ready?<p role="status" className="flash">正在开启山门…</p>:view === 'temple' ? (
+          <TempleView key={uid??"guest"}
             profile={profile}
             onLogin={() => openAuth('login')}
             onAccount={() => open('account')}
@@ -267,7 +266,7 @@ export function App() {
           />
         ) : null}
         {view === 'account' ? (
-          <AccountView
+          <AccountView key={uid??"guest"}
             profile={profile}
             onLogin={() => openAuth('login')}
             onSave={save}
@@ -280,7 +279,7 @@ export function App() {
         {view === 'bag' ? <BagView onLogin={() => openAuth('login')} onCheckin={() => open('checkin')} onTravel={next => { trip.current = next; show('temple'); }} /> : null}
         {view === 'checkin' ? <CheckinView onLogin={() => openAuth('login')} /> : null}
         {view !== 'temple' && view !== 'auth' && view !== 'account' && view !== 'profile' && view !== 'bag' && view !== 'checkin' ? (
-          <TempleView
+          <TempleView key={uid??"guest"}
             profile={profile}
             onLogin={() => openAuth('login')}
             onAccount={() => open('account')}

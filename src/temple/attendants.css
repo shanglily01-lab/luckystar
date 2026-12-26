@@ -1,0 +1,11 @@
+.attendant { position:absolute; aspect-ratio:1; transform:translate(-50%,-50%); pointer-events:none; z-index:2; }
+.face-tile {display:block; width:100%;aspect-ratio:1; background-image:url('./attendants.webp'); background-size:400% 400%; mask-image:radial-gradient(ellipse 42% 50%,black 49%,#000e 65%,transparent 100%); }
+[data-night=true] .attendant .face-tile {filter:brightness(1.035) sepia(.09)}
+.scene .attendant button { position:absolute;left:50%;top:50%;transform:translate(-50%,-50%); width:115%;min-width:24px;min-height:24px;height:145%;background:none;border:0;padding:0;margin:0;pointer-events:auto;cursor:zoom-in; }
+.attendant button:focus-visible {outline:1px solid #f3cb80}
+dialog.statue-detail {width:min(450px,94vw,76dvh);max-height:95dvh;overflow:auto;padding:0;margin:auto;background:#211209;border:1px solid #97744f;border-radius:12px;color:#ffe2ab}
+.statue-detail::backdrop {background:#0a0705d6}
+.statue-crop {aspect-ratio:1;display:grid;place-items:center}
+.statue-detail footer {display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:8px}
+.statue-detail footer button {font-size:14px;padding:7px;min-height:40px;color:inherit;border:1px solid #916d46;border-radius:8px;background:none}
+.statue-detail footer button[aria-pressed=true] {color:#3c220f;background:#f1cc88}

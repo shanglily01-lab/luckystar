@@ -8,11 +8,13 @@ import { pathToFileURL } from 'node:url';
 // The store persists beside its module. Never load a developer's live database in tests.
 test('temple rewards, inventory and usage', async t => {
   const root = await mkdtemp(join(tmpdir(), 'luckystar-economy-'));
-  t.after(() => rm(root, {recursive:true, force:true}));
-  for (const file of ['store.mjs','economy.mjs','visits.mjs']) {
+  delete process.env.LUCKYSTAR_DATA_DIR;
+  for (const file of ['store.mjs','database.mjs','economy.mjs','visits.mjs']) {
     await copyFile(new URL(file, import.meta.url), join(root,file));
   }
   const store = await import(pathToFileURL(join(root,'store.mjs')).href);
+  const database=await import(pathToFileURL(join(root,'database.mjs')).href);
+  t.after(async()=>{store.flushTraffic();database.closeDatabase(); await rm(root,{recursive:true,force:true})});
   const signup = (username, inviteCode) => store.register({username, email:username+'@example.test', password:'testing-only', inviteCode});
   await store.addTraffic({bytesIn:100,bytesOut:200});
   const gift = state => Object.fromEntries(state.bag.filter(g=>g.count).map(g=>[g.id,g.count]));
@@ -73,7 +75,26 @@ test('temple rewards, inventory and usage', async t => {
   await store.consumeTemple(other,'figure-guanyin','personal');
   await assert.rejects(store.exchangeTemple(other,'figure-guanyin'),{status:409});
   assert.deepEqual(store.snapshot(other).figures,['figure-guanyin']);
-  await t.test('admin credits are authenticated, positive and idempotent', async () => {
+  await t.test('批量兑换与消费请求可安全重试',async()=>{
+    const id='ab'.repeat(16);
+    const purchase=()=>store.exchangeTemple(user,'incense',2,id,5);
+    await Promise.all([purchase(),purchase()]);
+    assert.equal(current().balance,25);
+    assert.equal(count('incense'),4);
+    await assert.rejects(store.exchangeTemple(user,'incense',1,id),{status:409});
+    const take=()=>store.consumeTemple(user,'incense','guanyin',id);
+    await Promise.all([take(),take()]);
+    assert.equal(count('incense'),3);
+    assert.equal(store.archive(user).revision,0);
+    await store.archive(user,{data:{profile:{name:'test'},book:{rites:[]}},revision:0});
+    await assert.rejects(store.archive(user,{data:null,revision:0}),{status:409});
+    assert.equal(store.archive(other).data,null);
+    await store.archive(user,{data:null,revision:1});
+    assert.equal(store.archive(user).data,null);
+    assert.ok(database.backup(true));
+    assert.ok(store.operations().goods.length);
+  });
+  await t.test('admin credits are authenticated, positive and idempotent', async adminTest => {
     const grant = { userId:user.id, amount:25, requestId:'ab'.repeat(16), note:'test credit' };
     await assert.rejects(store.grantCoins(result.token,grant),{status:401});
     const {token} = await store.adminLogin({
@@ -86,14 +107,39 @@ test('temple rewards, inventory and usage', async t => {
     await assert.rejects(store.grantCoins(token,{...grant,userId:'missing'}),{status:404});
     const [first,second] = await Promise.all([store.grantCoins(token,grant),store.grantCoins(token,grant)]);
     assert.deepEqual(first,second);
-    assert.equal(current().balance,60);
+    assert.equal(current().balance,50);
     assert.equal(current().ledger[0].reason,'管理员发放');
     assert.equal(current().ledger[0].note,undefined);
     await assert.rejects(store.grantCoins(token,{...grant,amount:50}),{status:409});
+    const admin=store.adminUser(token);
+    await store.changeSetting(admin,{field:'calendar',key:first.day,value:'供灯祈福'});
+    assert.equal(current().announcement,'供灯祈福');
+    await store.changeSetting(admin,{field:'prices',key:'incense',value:8});
+    await assert.rejects(store.exchangeTemple(user,'incense',1,'cd'.repeat(16),5),{status:409});
+    assert.equal(current().balance,50);
+    await assert.rejects(store.changeSetting(admin,{field:'prices',key:'shrine',value:1}),{status:400});
     const report = store.adminGrants(first.day);
     assert.equal(report.rows.length,1);
     assert.equal(report.rows[0].note,grant.note);
-    assert.equal(report.users.find(u=>u.id===user.id).balance,60);
+    assert.equal(report.users.find(u=>u.id===user.id).balance,50);
+    await adminTest.test('feedback is private and only an accepted entry rewards its author once',async()=>{
+      for(const text of [' ', '字'.repeat(501)]) await assert.rejects(store.submitFeedback(user,{text}),{status:400});
+      const [row]=await store.submitFeedback(user,{text:' 增加阅读模式 ',status:'accepted'});
+      assert.equal(row.status,'pending');
+      assert.equal(store.myFeedback({id:'other'}).length,0);
+      await assert.rejects(store.submitFeedback(user,{text:'增加阅读模式'}),{status:409});
+      const decision={id:row.id,status:'accepted',reward:999,userId:'other'};
+      await assert.rejects(store.reviewFeedback(result.token,decision),{status:401});
+      await Promise.all([store.reviewFeedback(token,decision),store.reviewFeedback(token,decision)]);
+      assert.equal(current().balance,100);
+      assert.equal(store.myFeedback(user)[0].reward,50);
+      assert.equal(store.myFeedback(user)[0].operator,undefined);
+      assert.equal(store.coinLog(user).filter(r=>r.reason==='意见采纳奖励').length,1);
+      await assert.rejects(store.reviewFeedback(token,{id:row.id,status:'declined'}),{status:409});
+      const [other]=await store.submitFeedback(user,{text:'另一条'});
+      await store.reviewFeedback(token,{id:other.id,status:'declined'});
+      assert.equal(current().balance,100);
+    });
     await store.adminLogout(token);
     await assert.rejects(store.grantCoins(token,grant),{status:401});
   });

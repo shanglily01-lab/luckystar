@@ -29,9 +29,10 @@ export type Goods = {
 export type ItemUse = { id: string; goodsId: string; hall: string; at: string; until?: string };
 export type Session = {
   user: AccountUser | null;
+  announcement?:string;
   balance: number;
   checkedInToday: boolean;
-  invited: { username: string; at: string }[];
+  invited: { username: string; at: string; reward?:number }[];
   unlocks: string[];
   costs: Record<string, number>;
   rewards: { register: number; inviter: number; checkin: number };
@@ -55,14 +56,15 @@ type AuthValue = {
   logout: () => Promise<void>;
   checkin: () => Promise<void>;
   unlock: (feature: string) => Promise<void>;
-  exchangeTemple: (goodsId: string) => Promise<void>;
+  exchangeTemple: (goodsId: string, quantity?:number) => Promise<void>;
   consumeTemple: (goodsId: string, hall: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+export async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
+    signal: typeof AbortSignal.timeout==='function'?AbortSignal.timeout(15000):undefined,
     method: body ? 'POST' : 'GET',
     credentials: 'include',
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
@@ -104,6 +106,17 @@ function withGoodsInfo(session: Session | null): Session | null {
   return { ...session, bag };
 }
 
+class BroadcastChannelSafe {
+  channel?:BroadcastChannel;
+  constructor(){
+    try { this.channel=new BroadcastChannel('temple.session') } catch { /* unsupported or restricted */ }
+  }
+}
+function notifyAccountChange(){
+  const {channel}=new BroadcastChannelSafe();
+  channel?.postMessage('changed');channel?.close();
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [rawSession, setSession] = useState<Session | null>(null);
   const session = useMemo(() => withGoodsInfo(rawSession), [rawSession]);
@@ -123,6 +136,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh().finally(() => setReady(true));
   }, []);
 
+  useEffect(()=>{
+    let day = Math.floor((Date.now()+28800000)/86400000);
+    function check(){
+      const now=Math.floor((Date.now()+28800000)/86400000);
+      if(!document.hidden&&(now!==day||!session||offline)){day=now;void refresh()}
+    }
+    const timer=setInterval(check,30000);
+    const changes=new BroadcastChannelSafe();
+    if(changes.channel)changes.channel.onmessage=()=>void refresh();
+    document.addEventListener('visibilitychange',check);
+    window.addEventListener('online',check);
+    return ()=>{changes.channel?.close();clearInterval(timer);document.removeEventListener('visibilitychange',check);window.removeEventListener('online',check)};
+  },[offline,session]);
+
   async function register(input: { username: string; password: string; email: string; inviteCode?: string }) {
     const pending = await request<PendingMail>('/api/auth/register', input);
     setOffline(false);
@@ -135,21 +162,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   async function verify(input: { email: string; code: string }) {
     setSession(await request<Session>('/api/auth/verify', input));
+    notifyAccountChange();
     setOffline(false);
   }
 
   async function activate(token: string) {
     setSession(await request<Session>('/api/auth/activate', { token }));
+    notifyAccountChange();
     setOffline(false);
   }
 
   async function login(input: { username: string; password: string }) {
     setSession(await request<Session>('/api/auth/login', input));
+    notifyAccountChange();
     setOffline(false);
   }
 
   async function logout() {
     setSession(await request<Session>('/api/auth/logout', {}));
+    notifyAccountChange();
   }
 
   async function checkin() {
@@ -160,8 +191,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(await request<Session>('/api/unlock', { feature }));
   }
 
-  async function exchangeTemple(goodsId: string) {
-    const next = await request<Session>('/api/temple/exchange', { goodsId });
+  async function trade(path:string, args:Record<string,unknown>) {
+    const userId=session?.user?.id;
+    if(!userId) throw new Error('请先登录');
+    const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
+    const send=()=>request<Session>(path,{...args,userId,requestId});
+    try{return await send()}catch(error){
+      if(!(error instanceof TypeError||error instanceof DOMException)) throw error;
+      try{return await send()}catch{throw new Error('交易回执未确认，请刷新核对余额及背包，勿重复操作。')}
+    }
+  }
+  async function exchangeTemple(goodsId: string,quantity=1) {
+    const next = await trade('/api/temple/exchange',{goodsId,quantity,price:session?.bag.find(g=>g.id===goodsId)?.coins});
     if (!Array.isArray(next.bag) || !Number.isFinite(next.balance)) {
       throw new Error('兑换回执不完整，请刷新并核对余额及背包。');
     }
@@ -169,7 +210,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function consumeTemple(goodsId: string, hall: string) {
-    setSession(await request<Session>('/api/temple/consume', { goodsId, hall }));
+    setSession(await trade('/api/temple/consume',{ goodsId, hall }));
   }
 
   return (

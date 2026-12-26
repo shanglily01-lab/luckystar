@@ -5,13 +5,7 @@
   pointer-events:none;
   transform-origin:center bottom;
 }
-.pilgrim[data-pose=stand] { transform:translateX(-50%); bottom:2%; height:43%; left:50%; aspect-ratio:240/408; }
-.pilgrim[data-age=child] { scale:.82; }
-.pilgrim[data-age=teen] { scale:.94; }
-.pilgrim[data-pose=stand]::after {
-  content:"";
-  position:absolute;
-  inset:86% 14% 2%;
-  background:radial-gradient(ellipse,#210f0573,transparent 70%);
-}
+.pilgrim:not([data-pose=stand])[data-age=child], .standing-visitor[data-age=child] { scale:.82; }
+.pilgrim:not([data-pose=stand])[data-age=teen], .standing-visitor[data-age=teen] { scale:.94; }
+.pilgrim[data-pose=stand] { inset:0; z-index:1; }
 [data-night=true] .pilgrim { filter:brightness(.78) sepia(.14); }

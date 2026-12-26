@@ -35,9 +35,11 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin, quick
   const [tab,setTab] = useState(initial);
   const [category,setCategory] = useState<keyof typeof types>('all');
   const [chosen,choose] = useState('');
+  const [quantity,setQuantity]=useState(1);
   const confirmation = useRef<HTMLDialogElement>(null);
   const activeCard = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    setQuantity(1);
     if (!chosen) return;
     if (tab === 'shop') confirmation.current?.showModal();
     else activeCard.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -47,7 +49,7 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin, quick
   if (!session) return <p>{offline ? '暂时无法获取价目表，请检查连接后重试。' : '正在读取道具…'}</p>;
   if (!session.user && tab !== 'shop') return <button className="primary" onClick={onLogin}>登录后兑换</button>;
   const {bag,balance,figures = [],itemUses = []} = session;
-  const old = session.user ? loadBook().figures : [];
+  const old = session.user ? loadBook(session.user.id).figures : [];
   const enshrined = (item:Goods) => figures.includes(item.id) || old.includes(item.name);
   const owned = bag.filter(g=>g.count > 0);
   const groups = tab === 'shop'
@@ -55,6 +57,7 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin, quick
         .map(key => ({ title: types[key as keyof typeof types], items: bag.filter(g => g.kind !== 'premium' && g.coins !== null && categoryOf(g) === key && (!quick || quick.ids.includes(g.id))) })).filter(group=>group.items.length)
     : [{ title: '', items: owned }];
   const purchase = tab === 'shop' ? bag.find(g => g.id === chosen) : undefined;
+  const total=(purchase?.coins??0)*quantity;
   const places = purchase ? goodsPlaces(purchase) : [];
   const collection = bag.filter(g=>g.kind==='figure' && enshrined(g));
   async function transact(item:Goods, buy:boolean) {
@@ -62,9 +65,9 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin, quick
     setBusy(true);
     setNote('');
     try {
-      if (buy) await exchangeTemple(item.id);
+      if (buy) await exchangeTemple(item.id,quantity);
       else await consumeTemple(item.id,'personal');
-      setNote(item.name + (buy ? '已放入背包' : '已请入个人佛龛'));
+      setNote(item.name + (buy ? ' × '+quantity+' 已放入背包' : '已请入个人佛龛'));
       choose('');
       if (buy) quick?.onBought(item.id);
       else setTab('figures');
@@ -95,14 +98,20 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin, quick
       onCancel={event=>{event.stopPropagation(); if (busy) event.preventDefault(); else choose('');}}>
       <h3>{purchase.name} · {purchase.coins} 金币</h3>
       <p>{purchase.usage}</p>
+      {session.user&&purchase.kind!=='figure'&&<div className="goods-choices">
+        <button disabled={busy||quantity===1} aria-label="减少数量" onClick={()=>setQuantity(n=>n-1)}>−</button>
+        <strong>{quantity} 件 · 共 {total} 金币</strong>
+        <button disabled={busy||quantity>=99} aria-label="增加数量" onClick={()=>setQuantity(n=>n+1)}>＋</button>
+      </div>}
+      {note&&<p role="alert">{note}</p>}
       {purchase.kind!=='figure' && places.length>0 &&
         <p>可用地点 · {places.map(h=>h==='personal'?'我的佛龛':hallOf(h)?.name).filter(Boolean).join('、')}</p>}
       <div className="goods-choices">
         <button disabled={busy} onClick={()=>choose('')}>取消</button>
         {!session.user ? <button onClick={onLogin}>登录后兑换</button> :
-          (purchase.coins ?? 0)>balance ? <button onClick={onCheckin}>还差 {(purchase.coins ?? 0)-balance} 金币 · 去签到或邀请</button> :
+          total>balance ? <button onClick={onCheckin}>还差 {total-balance} 金币 · 去签到或邀请</button> :
           <button disabled={busy} onClick={()=>void transact(purchase,true)}>
-            {busy?'正在兑换…':'兑换 1 件 · 余 '+(balance-(purchase.coins ?? 0))+' 金币'}
+            {busy?'正在兑换…':'兑换 '+quantity+' 件 · 余 '+(balance-total)+' 金币'}
           </button>}
       </div>
     </dialog>}
@@ -121,6 +130,7 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin, quick
     </> : <>
       <p>{quick ? '轻触价格确认兑换，收入背包后回到当前场景。' : tab==='shop' ? '轻触价格，确认兑换后收入背包。' : '选取所需物品，前往相应殿堂。'}</p>
       {tab==='bag' && !owned.length && <button onClick={()=>switchTab('shop')}>暂无物品，往客堂请取 ›</button>}
+      {tab==='bag'&&session.lights.map(l=><p key={l.id}>供灯 · {hallOf(l.hall as HallId)?.name} · {new Date(l.until!).toLocaleDateString('zh-CN')} 到期</p>)}
       {groups.map(({title,items})=><section key={title} className="goods-group">
       {title && <h3>{title}<small>{items.length} 款</small></h3>}
       {items.map(item=>{

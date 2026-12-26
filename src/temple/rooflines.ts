@@ -101,10 +101,10 @@ const uplights: Record<string, Spot[]> = {
 export function lightMask(key: string) {
   if (!rooflines[key]) return undefined;
   const far = key === 'panorama' || key.startsWith('road-');
-  const radius = far ? 1.55 : 3.4;
+  const radius = far ? 1.48 : 2.75;
   const beams = uplights[key]?.map(([x,y,h,w,power = 1]) =>
     `<g transform="translate(${x} ${y}) scale(${w} ${h})" opacity="${power * (far ? .72 : .94)}">
-      <ellipse cy="-.46" rx="1.22" ry=".57" fill="url(#falloff)" opacity=".78"/>
+      <ellipse cy="-.46" rx="1.38" ry=".61" fill="url(#falloff)" opacity=".78"/>
       <ellipse cy="-.24" rx=".68" ry=".32" fill="url(#falloff)"/>
       <ellipse cy="-.07" rx=".38" ry=".12" opacity=".66" fill="url(#falloff)"/>
     </g>`).join('') ?? '';

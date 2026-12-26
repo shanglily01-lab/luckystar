@@ -1,0 +1,50 @@
+dialog.wash-play {
+  width: min(100vw, 116dvh, 1040px);
+  height: min(86dvh, 114vw, 800px);
+  max-width: 100vw;
+  max-height: 100dvh;
+  padding: 0;
+  margin: auto;
+  overflow: hidden;
+  border: 1px solid #ccb07880;
+  border-radius: 16px;
+  background: #142522;
+  touch-action: none;
+}
+.wash-play::backdrop { background: rgba(7, 12, 11, .87); }
+.wash-play :is(canvas, video, img) {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.wash-play canvas { opacity: 0; }
+[data-night=true] .wash-play video { filter: brightness(.7) sepia(.16); }
+.wash-play::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse, transparent 49%, #09130f60), linear-gradient(transparent 77%, #070e0dcf);
+}
+.wash-play span {
+  position: absolute;
+  z-index: 1;
+  bottom: 6%;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #ffedc9;
+  text-shadow: 0 2px 4px #15130e;
+  letter-spacing: .22em;
+  font-size: clamp(15px, 2.3vmin, 21px);
+  white-space: nowrap;
+}
+.wash-play span::before, .wash-play span::after {
+  content: "";
+  display: inline-block;
+  width: 32px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, #e8c785);
+  margin: 0 12px;
+  vertical-align: middle;
+}
+.wash-play span::after { transform: rotate(180deg); }

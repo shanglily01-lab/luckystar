@@ -4,11 +4,12 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv, publicOrigin, sendActivation } from './mail.mjs';
 import {
+  archive,coinLog,hallEvent,operations,changeSetting,
   activate,
   addTraffic,
   adminCheckins,
   adminGrants,
-  grantCoins,
+  grantCoins, myFeedback, submitFeedback, adminFeedback, reviewFeedback,
   adminExchanges,
   adminLogin,
   adminLogout,
@@ -99,6 +100,28 @@ function serveStatic(req, res, pathname) {
     res.end();
     return true;
   }
+  // Safari probes inline video with a short byte range before playback.
+  if (ext === '.mp4') {
+    res.setHeader('Accept-Ranges', 'bytes');
+    const range = /^bytes=([0-9]+)-([0-9]*)$/.exec(req.headers.range || '');
+    if (range) {
+      const start = Number(range[1]);
+      const end = range[2] ? Math.min(size - 1, Number(range[2])) : size - 1;
+      if (start > end) {
+        res.writeHead(416, { 'Content-Range': 'bytes */' + size });
+        res.end();
+        return true;
+      }
+      res.writeHead(206, {
+        'Content-Type': TYPES[ext],
+        'Content-Length': end - start + 1,
+        'Content-Range': 'bytes ' + start + '-' + end + '/' + size,
+      });
+      createReadStream(path, { start, end }).pipe(res);
+      addTraffic({ bytesIn: 0, bytesOut: end - start + 1 }).catch(() => {});
+      return true;
+    }
+  }
   if (gzip) res.setHeader('Content-Encoding', 'gzip');
   res.writeHead(200, {
     'Content-Type': TYPES[ext] || 'application/octet-stream',
@@ -124,7 +147,7 @@ function readBody(req) {
     let size = 0;
     req.on('data', (chunk) => {
       size += chunk.length;
-      if (size > 100_000) {
+      if (size > (req.url==='/api/archive'?2_000_000:100_000)) {
         reject(httpError(413, '请求过大'));
         req.destroy();
       } else {
@@ -189,15 +212,34 @@ async function deliverActivation(result) {
   return payload;
 }
 
+const metrics={requests:0,errors:0,totalMs:0};
 const server = createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://127.0.0.1');
   const bytesIn = Number(req.headers['content-length'] || 0);
   res.reqBytesIn = bytesIn;
+  if(url.pathname.startsWith('/api/')){
+    const start=performance.now();
+    res.on('finish',()=>{ metrics.requests++; metrics.totalMs+=performance.now()-start; if(res.statusCode>=500) metrics.errors++; });
+    res.setHeader('Cache-Control','no-store');
+    if(req.method==='POST' && req.headers['sec-fetch-site']==='cross-site') return send(res,403,{error:'请从本站操作'});
+  }
   try {
     const token = readCookie(req, 'ls_session');
     const user = sessionUser(token);
     const admin = adminUser(readCookie(req, 'ls_admin'));
 
+    if(['/api/archive','/api/ledger','/api/hall','/api/feedback'].includes(url.pathname)){
+      if(!user) throw httpError(401,'请先登录');
+      if(req.method==='GET' && url.pathname==='/api/feedback') return send(res,200,myFeedback(user));
+      if(req.method==='GET' && url.pathname==='/api/ledger') return send(res,200,coinLog(user));
+      if(req.method==='GET' && url.pathname==='/api/archive') return send(res,200,archive(user));
+      if(req.method!=='POST'||!req.headers['content-type']?.startsWith('application/json')) throw httpError(400,'请求无效');
+      const body=await readBody(req);
+      if(body.userId!==user.id) throw httpError(409,'账号已切换，请刷新');
+      if(url.pathname==='/api/feedback') return send(res,200,await submitFeedback(user,body));
+      if(url.pathname==='/api/archive') return send(res,200,await archive(user,body));
+      return send(res,200,await hallEvent(user,body));
+    }
     if (req.method === 'GET' && url.pathname === '/api/me') {
       send(res, 200, snapshot(user));
       return;
@@ -238,6 +280,15 @@ const server = createServer(async (req, res) => {
         return;
       }
       const day = url.searchParams.get('day') || '';
+      if(url.pathname==='/api/admin/feedback'){
+        if(req.method==='GET') return send(res,200,adminFeedback());
+        if(req.method!=='POST'||req.headers['content-type']?.split(';')[0].trim()!=='application/json'||req.headers['sec-fetch-site']==='cross-site') throw httpError(400,'请求无效');
+        return send(res,200,await reviewFeedback(readCookie(req,'ls_admin'),await readBody(req)));
+      }
+      if(url.pathname==='/api/admin/operations'){
+        if(req.method==='POST'&&req.headers['content-type']?.startsWith('application/json')) return send(res,200,await changeSetting(admin,await readBody(req)));
+        if(req.method==='GET') return send(res,200,{...operations(day),metrics});
+      }
       if (req.method === 'GET' && url.pathname === '/api/admin/me') {
         send(res, 200, { admin });
         return;
@@ -331,13 +382,15 @@ const server = createServer(async (req, res) => {
 
     if (req.method === 'POST' && url.pathname === '/api/temple/exchange') {
       const body = await readBody(req);
-      send(res, 200, await exchangeTemple(user, String(body.goodsId || '')));
+      if(body.userId&&body.userId!==user.id) throw httpError(409,'账号已切换，请刷新');
+      send(res,200,await exchangeTemple(user,String(body.goodsId||''),body.quantity,body.requestId,body.price));
       return;
     }
 
     if (req.method === 'POST' && url.pathname === '/api/temple/consume') {
       const body = await readBody(req);
-      send(res, 200, await consumeTemple(user, String(body.goodsId || ''), String(body.hall || '')));
+      if(body.userId&&body.userId!==user.id) throw httpError(409,'账号已切换，请刷新');
+      send(res,200,await consumeTemple(user,String(body.goodsId||''),String(body.hall||''),body.requestId));
       return;
     }
 
@@ -346,7 +399,8 @@ const server = createServer(async (req, res) => {
     send(res, 404, { error: '没有这个接口' });
   } catch (error) {
     const status = error.status || 500;
-    send(res, status, { error: error.message || '服务暂时不可用' });
+    if(status>=500) console.error(error);
+    send(res,status,{error:status>=500?'服务暂时不可用':error.message});
   }
 });
 
