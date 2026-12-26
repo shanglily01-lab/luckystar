@@ -35,6 +35,21 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
             p.goto(url)
             p.locator('.map-legend button').first.wait_for()
             return p
+        # Older servers return a full bag without the optional inventory history.
+        p=page(390,844)
+        snapshot=p.request.get(url+'/api/me').json()
+        for field in ('lights','figures','itemUses'):
+            snapshot.pop(field,None)
+        p.route('**/api/me',lambda route:route.fulfill(json=snapshot))
+        p.reload()
+        p.get_by_label('打开背包').click()
+        p.locator('.goods-row').filter(has_text='清香一炉').get_by_text('前往').click()
+        p.locator('.goods-choices button').first.wait_for()
+        p.get_by_role('button',name='我的佛龛',exact=True).click()
+        p.get_by_role('button',name='使用记录',exact=True).click()
+        p.get_by_text('暂无使用记录。').wait_for()
+        p.close()
+        print('Legacy bag passed')
         def hall(p,i):
             p.get_by_label('打开香客簿').wait_for()
             p.locator('.map-legend button').nth(i).click()

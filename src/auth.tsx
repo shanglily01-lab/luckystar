@@ -103,7 +103,13 @@ function withGoodsInfo(session: Session | null): Session | null {
       usage: item.usage ?? info?.usage ?? '',
     };
   });
-  return { ...session, bag };
+  // Legacy snapshots can omit inventory history even when the bag is populated.
+  return {
+    ...session, bag,
+    lights: Array.isArray(session.lights) ? session.lights : [],
+    itemUses: Array.isArray(session.itemUses) ? session.itemUses : [],
+    figures: Array.isArray(session.figures) ? session.figures : [],
+  };
 }
 
 class BroadcastChannelSafe {

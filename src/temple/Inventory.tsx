@@ -84,7 +84,7 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin, quick
   }
   return <div className="inventory">
     {session.user ? <><div className="purse"><strong>{balance} 金币</strong>
-      <button disabled={busy} onClick={onCheckin}>{session.checkedInToday ? '邀友得金币' : '签到 +'+session.rewards.checkin} ›</button>
+      <button disabled={busy} onClick={onCheckin}>{session.checkedInToday ? '邀友得金币' : session.rewards?.checkin == null ? '签到' : '签到 +'+session.rewards.checkin} ›</button>
     </div>
     {!quick && <div className="inventory-tabs">
       {(Object.keys(tabs) as (keyof typeof tabs)[]).map(key=><button key={key} disabled={busy} aria-pressed={tab===key} onClick={()=>switchTab(key)}>{tabs[key]}</button>)}
