@@ -18,7 +18,7 @@ export function makeHand(model: T.Group, side: number, visitor: VisitorLook | nu
   rig.position.set(-.009, -.032, .023);
   palm.add(rig);
   const mesh = rig.getObjectByName('r_handMeshNode') as T.SkinnedMesh;
-  const skin = new T.MeshStandardMaterial({ color: visitor?.band === 'elder' ? 0xb67754 : 0xcb9179, roughness: .56 });
+  const skin = new T.MeshStandardMaterial({ color: visitor?.band === 'elder' ? 0xb67754 : 0xc89680, roughness: .56 });
   // Subtle tint across fingertip pads, joint folds and the thinner palm skin.
   const points=mesh.geometry.attributes.position;
   const tones=new T.Float32BufferAttribute(new Float32Array(points.count*3),3);
@@ -94,7 +94,7 @@ export function makeHand(model: T.Group, side: number, visitor: VisitorLook | nu
   const arm = new T.Group();
   root.add(arm);
   const cloth = new T.MeshStandardMaterial({
-    color: visitor?.band === 'elder' ? 0x514139 : visitor?.gender === 'female' ? 0x654259 : 0x273848,
+    color: visitor?.band === 'elder' ? 0x514139 : visitor?.gender === 'female' ? 0x654259 : 0x31433e,
     roughness: .94,
   });
   function segment(start: number, length: number, a: number, b: number, material: T.Material) {
@@ -144,7 +144,7 @@ export function makeHand(model: T.Group, side: number, visitor: VisitorLook | nu
       wrist.set(0,.007,.079).applyQuaternion(palm.quaternion).add(palm.position);
       arm.position.copy(wrist);
       arm.rotation.set(-.23, rad(17 + yaw * .46), rad(roll * .85), 'YXZ');
-      skin.roughness = T.MathUtils.lerp(.68,.455,T.MathUtils.smoothstep(t,.8,1.4));
+      skin.roughness = T.MathUtils.lerp(.60,.52,T.MathUtils.smoothstep(t,.8,1.4));
       for (const bead of beads) bead.visible = t > 1.16;
     },
   };

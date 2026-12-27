@@ -28,70 +28,28 @@ export function VisitorNeedProfile({
   );
 }
 
-export function VisitorWash({ visitor, onDone, onCancel }: { visitor: VisitorLook; onDone: () => void; onCancel: () => void }) {
+const washPoster = '/temple/wash/rinse.webp?v=5';
+
+export function VisitorWash({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const label = useRef<HTMLSpanElement>(null);
-  function progress(t: number) {
-    const text = t < 1.55 ? '两掌相搓' : '净手礼成';
-    if (label.current && label.current.textContent !== text) label.current.textContent = text;
-  }
+  const [still, setStill] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
+
   useEffect(() => {
     const element = dialog.current!;
     element.showModal();
-    return () => element.close();
-  }, []);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const [mode, setMode] = useState<'live' | 'video' | 'still'>(() =>
-    (navigator.hardwareConcurrency <= 4 || matchMedia('(pointer: coarse)').matches) && document.createElement('video').canPlayType('video/mp4') ? 'video' : 'live');
-  useEffect(() => {
-    const controller = new AbortController();
-    const { signal } = controller;
-    let timer: number;
-    function fallback() {
-      if (signal.aborted) return;
-      controller.abort();
-      window.clearTimeout(timer);
-      setMode('video');
-    }
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || mode === 'still') {
-      setMode('still');
-      timer = window.setTimeout(onDone, 2000);
-    } else if (mode === 'video') {
-      const video=dialog.current!.querySelector('video')!;
-      function watchdog(){
-        clearTimeout(timer);
-        if(!document.hidden)timer=window.setTimeout(()=>setMode('still'),2500);
-      }
-      video.addEventListener('timeupdate',watchdog,{signal});
-      document.addEventListener('visibilitychange',()=>{
-        if(document.hidden)video.pause();
-        else void video.play().catch(()=>setMode('still'));
-        watchdog();
-      },{signal});
-      watchdog();
-    } else {
-      const target = canvas.current!;
-      target.addEventListener('webglcontextlost', fallback, { signal });
-      timer = window.setTimeout(fallback, 2500);
-      import('./washScene').then(async ({ startWash }) => {
-        if (signal.aborted) return;
-        await startWash(target, visitor, signal, onDone, progress);
-        if (!signal.aborted) window.clearTimeout(timer);
-      }).catch(fallback);
-    }
+    // Cap the wait even when the browser blocks autoplay or the connection stalls.
+    const timer = window.setTimeout(onDone, still ? 1000 : 1250);
     return () => {
       window.clearTimeout(timer);
-      controller.abort();
+      element.close();
     };
-  }, [visitor, onDone, mode]);
+  }, [onDone, still]);
 
   return (
     <dialog className="wash-play" ref={dialog} aria-label="净手" onCancel={onCancel}>
-      {mode === 'still' ? <img className="wash-still" src="/temple/wash/rinse.webp" alt="" />
-        : mode === 'video' ? <video src="/temple/wash/rinse.mp4?v=4" poster="/temple/wash/rinse.webp" onTimeUpdate={e => progress(e.currentTarget.currentTime)} muted playsInline autoPlay
-          onEnded={onDone} onError={() => setMode('still')} />
-        : <canvas ref={canvas} />}
-      <span ref={label} role="status">两掌相搓</span>
+      {still ? <img className="wash-still" src={washPoster} alt="" />
+        : <video src="/temple/wash/rinse.mp4?v=5" poster={washPoster} muted playsInline autoPlay
+            onEnded={onDone} onError={() => setStill(true)} />}
     </dialog>
   );
 }

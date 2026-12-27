@@ -1302,23 +1302,57 @@ button.paper-burn:disabled { cursor: default; }
   border-radius: 6px;
   display: block;
 }
-.notice-board {
-  left: 59.4%;
-  top: 71.4%;
-  width: 3.0%;
-  height: 14.2%;
+/* Mount the plaque on the right stone pier. The hit area can grow independently. */
+.scene-gate .notice-board {
+  left: 85.62%;
+  top: 60.55%;
+  width: 3.48%;
+  height: 19.5%;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 0;
+  container-type: size;
+  overflow: visible;
+  background: transparent;
+  box-shadow: none;
+  user-select: none;
+}
+.notice-board::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+.notice-board span {
+  position: absolute;
+  inset: 0;
   display: grid;
   place-items: center;
-  background: linear-gradient(#6d4726, #3a2414);
-  border: 1px solid #c9a24a;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.32);
-  color: #f6e2a8;
+  transform: skewX(2deg) rotateY(-6deg);
+  border-radius: 3cqw;
+  background:
+    radial-gradient(circle at 50% 5%, #e1b470 1.1%, #684123 1.8%, #241408 2.3%, transparent 2.8%),
+    radial-gradient(circle at 50% 95%, #c4995b 1.1%, #603719 1.8%, #241408 2.3%, transparent 2.8%),
+    linear-gradient(110deg, #edb27622, transparent 36%, #17070044),
+    repeating-linear-gradient(91deg, #30130230 0 1.5cqw, transparent 2cqw 6cqw, #ffb9660d 7cqw 9cqw),
+    linear-gradient(90deg,#482311,#713d22 40%,#542914);
+  box-shadow:
+    inset 1.8cqw 2.6cqw 1cqw #cf9764, inset -3cqw -3cqw 1cqw #281408,
+    inset 0 0 0 7cqw #60371e, inset 0 0 0 8.4cqw #ad7745, inset 0 0 11cqw 9cqw #2b130c,
+    4cqw 4cqw #301b11, 8cqw 7cqw 7cqw #1a0c04a6;
   writing-mode: vertical-rl;
-  letter-spacing: 0.16em;
-  font-size: clamp(9px, 0.92vw, 12px);
+  white-space: nowrap;
+  font: 600 54cqw/1 KaiTi, STKaiti, 'Kaiti SC', serif;
+  letter-spacing: 7cqw;
+  padding-top: 7cqw;
+  color: #e9c588;
+  text-shadow: -1cqw -1.6cqw 1cqw #200e05, 0 1cqw #ffdfa9;
 }
-.notice-board:hover,
-.notice-board:focus-visible { filter: brightness(1.12); }
+[data-night=true] .notice-board span {filter: brightness(.77) saturate(.85)}
+.scene-gate .notice-board:is(:hover,:focus-visible) span {filter: brightness(1.15)}
 .door-hit:hover,
 .door-hit:focus-visible,
 .wash-hit:hover,
@@ -2147,7 +2181,6 @@ button.paper-burn:disabled { cursor: default; }
 @media (max-width: 640px) {
   .way-board { grid-template-columns: repeat(2, 1fr); }
   .scene-caption { font-size: 0.82rem; max-width: 92%; }
-  .notice-board { left: 59.4%; top: 71.4%; width: 3.4%; height: 15.0%; }
   .walk-hit .way-sign { padding: 6px 9px; font-size: 12px; }
   .map-pin { width: 22px; height: 22px; }
   .map-pin i { font-size: 11px; }
@@ -2284,10 +2317,6 @@ button.paper-burn:disabled { cursor: default; }
     min-height: 40px;
     padding: 8px 10px;
     font-size: 13px;
-  }
-  .notice-board {
-    min-width: 28px;
-    min-height: 64px;
   }
   .rite-view {
     display: flex;

@@ -2,7 +2,7 @@ import * as T from 'three';
 
 export function createStream(scene:T.Scene) {
   const pipe = new T.Group();
-  pipe.position.set(0,.197,-.142);
+  pipe.position.set(0,.175,-.125);
   pipe.rotation.x = Math.PI/2+.17;
   scene.add(pipe);
   const bamboo = new T.MeshStandardMaterial({color:0x94924b,roughness:.53,side:T.DoubleSide});
@@ -36,8 +36,8 @@ export function createStream(scene:T.Scene) {
   }
 
   // Parabolic jet narrows as it accelerates. The free surface catches thin moving highlights.
-  const path = (u:number)=>new T.Vector3(0,.184-.026*u-.158*u*u,-.144+.158*u);
-  const geometry = new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({length:25},(_,i)=>path(i/24))),48,.014,24,false);
+  const path = (u:number)=>new T.Vector3(0,.162-.026*u-.136*u*u,-.126+.139*u);
+  const geometry = new T.TubeGeometry(new T.CatmullRomCurve3(Array.from({length:25},(_,i)=>path(i/24))),48,.009,24,false);
   const material = new T.ShaderMaterial({
     transparent:true,depthWrite:false,uniforms:{time:{value:0},hit:{value:0},light:{value:1}},
     vertexShader:`
@@ -48,7 +48,7 @@ export function createStream(scene:T.Scene) {
         st=uv;
         float a=uv.x*65.-time*28.;
         float r=1.-uv.x*.44+.055*sin(a+uv.y*19.)+.04*sin(a*2.-uv.y*31.);
-        vec3 pos=position+normal*.014*(r-1.);
+        vec3 pos=position+normal*.009*(r-1.);
         height=pos.y;
         edge=1.-abs(dot(normalize(cameraPosition-pos),normal));
         gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);

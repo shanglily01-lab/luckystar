@@ -404,7 +404,7 @@ export function TempleView({
         <StageFill src="/temple/gate.jpg?v=12" />
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(uid,id))} />
         {!visitor && <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
-        {washing && visitor ? <VisitorWash visitor={visitor} onDone={finishWash} onCancel={() => setWashing(false)} /> : null}
+        {washing && visitor ? <VisitorWash onDone={finishWash} onCancel={() => setWashing(false)} /> : null}
         <ScenePan watch="gate" title="山門" entrances={washed ? <MainAction label="入寺 · 往客堂" onClick={enterFromGate} /> : visitor && !washing && <MainAction label="净手" onClick={wash} />} note={hallOf('gate').note} etiquette={hallOf('gate').etiquette}>
         <figure className="scene scene-gate">
           <img className="facade" {...sceneImage('/temple/gate.jpg?v=12')} alt="棲雲寺" />
@@ -668,7 +668,7 @@ export function TempleView({
       <StageFill src={picture || scene?.cover || ''} />
       <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(uid,id))} />
       {!visitor && <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
-      {washing && visitor && hall.id === 'gate' ? <VisitorWash visitor={visitor} onDone={finishWash} onCancel={() => setWashing(false)} /> : null}
+      {washing && visitor && hall.id === 'gate' ? <VisitorWash onDone={finishWash} onCancel={() => setWashing(false)} /> : null}
       {kneelSeat && prayerHall && (
         <HallRite hall={hall} visitor={visitor} seat={kneelSeat} onSeat={chooseSeat} photo={picture!}
           onCancel={()=>setKneelSeat(null)}

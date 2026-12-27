@@ -77,16 +77,18 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
             hall(p,0)
             p.locator('.wash-play').wait_for()
             started=time.monotonic()
-            assert p.locator('.wash-play').bounding_box()['width'] <= 482
-            p.wait_for_timeout(700)
-            if width==390:
-                assert p.locator('.wash-play video').evaluate('v=>v.duration===2 && v.videoWidth===480')
+            assert p.locator('.wash-play').bounding_box()['width'] <= min(width*.60,height*.72,256)+1
+            p.wait_for_function("document.querySelector('.wash-play video')?.readyState >= 1",timeout=2000)
+            assert p.locator('.wash-play video').evaluate('v=>v.duration===1 && v.videoWidth===360 && v.videoHeight===240')
             print('Wash',width,p.locator('.wash-play').inner_html()[:170])
             p.locator('.wash-play').wait_for(state='detached',timeout=6000)
             elapsed=time.monotonic()-started
             print('Wash elapsed',round(elapsed,2))
-            assert elapsed >= 1.7
+            assert .75 <= elapsed < 2
             assert p.evaluate("sessionStorage.getItem('luckystar.washed."+uid+"')")=='1'
+            p.locator('.door-center').click(timeout=3000)
+            p.get_by_role('button',name='往').last.click(timeout=4000)
+            p.locator('.scene-office').wait_for(timeout=5000)
             p.close()
         for width,height in [(320,568),(844,390),(1366,768)]:
             p=page(width,height)
