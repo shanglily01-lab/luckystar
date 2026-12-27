@@ -76,9 +76,16 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
             p=page(width,height)
             hall(p,0)
             p.locator('.wash-play').wait_for()
-            p.wait_for_timeout(2200)
+            started=time.monotonic()
+            assert p.locator('.wash-play').bounding_box()['width'] <= 482
+            p.wait_for_timeout(700)
+            if width==390:
+                assert p.locator('.wash-play video').evaluate('v=>v.duration===2 && v.videoWidth===480')
             print('Wash',width,p.locator('.wash-play').inner_html()[:170])
-            p.locator('.wash-play').wait_for(state='detached',timeout=28000)
+            p.locator('.wash-play').wait_for(state='detached',timeout=6000)
+            elapsed=time.monotonic()-started
+            print('Wash elapsed',round(elapsed,2))
+            assert elapsed >= 1.7
             assert p.evaluate("sessionStorage.getItem('luckystar.washed."+uid+"')")=='1'
             p.close()
         for width,height in [(320,568),(844,390),(1366,768)]:

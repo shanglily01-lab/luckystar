@@ -6,7 +6,9 @@ import { createBasin } from './washBasin';
 
 
 const ease = (n: number) => .5 - .5 * Math.cos(Math.PI * T.MathUtils.clamp(n, 0, 1));
-export const duration = 10.8;
+export const duration = 2;
+// Keep the palm-rubbing section of the original choreography at normal speed.
+const clipStart = 2;
 
 // All poses use world space until the final mirror conversion. Both hands
 // follow a single contact plane so their palm normals stay opposed.
@@ -93,12 +95,12 @@ export async function createWash(canvas: HTMLCanvasElement, visitor: VisitorLook
   sun.position.set(-.56, .49, -.31);
   sun.castShadow = true;
   Object.assign(sun.shadow.camera, { left: -.43, right: .43, top: .43, bottom: -.43, near: .1, far: 2 });
-  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.mapSize.set(512,512);
   sun.shadow.normalBias = .0012;
   scene.add(sky, sun);
   const resize = () => {
     const w = canvas.clientWidth || 1, h = canvas.clientHeight || 1;
-    renderer.setPixelRatio(Math.min(devicePixelRatio, (economy?800:1440) / Math.max(w,h)));
+    renderer.setPixelRatio(Math.min(devicePixelRatio, (economy?400:480) / Math.max(w,h)));
     renderer.setSize(w,h,false);
     camera.aspect = w / h;
     const distance = Math.max(.465, .415 / camera.aspect);
@@ -124,7 +126,8 @@ export async function createWash(canvas: HTMLCanvasElement, visitor: VisitorLook
     renderer.dispose();
   }, {once:true});
   const poses = [choreography(-1), choreography(1)];
-  const draw = (t: number) => {
+  const draw = (elapsed: number) => {
+    const t = clipStart + elapsed;
     const night = !!canvas.closest('[data-night=true]');
     sky.intensity = night ? .7 : 1.13;
     sky.color.set(night ? 0x99baff : 0xfff5e7);
@@ -154,7 +157,7 @@ export async function startWash(canvas: HTMLCanvasElement, visitor: VisitorLook,
     const t = Math.max(0, (now - start) / 1000);
     draw(t);
     progress(t);
-    canvas.style.opacity = String(Math.min(ease(t / .28), ease((duration - t) / .28)));
+    canvas.style.opacity = String(Math.min(ease(t / .12), ease((duration - t) / .12)));
     if (t < duration) frame = requestAnimationFrame(tick);
     else done();
   };

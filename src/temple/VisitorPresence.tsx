@@ -32,7 +32,7 @@ export function VisitorWash({ visitor, onDone, onCancel }: { visitor: VisitorLoo
   const dialog = useRef<HTMLDialogElement>(null);
   const label = useRef<HTMLSpanElement>(null);
   function progress(t: number) {
-    const text = t < 1.97 ? '掬水润手' : t < 4.25 ? '两掌相搓' : t < 8.28 ? '轻揉手背' : t < 10.1 ? '流水涤净' : '净手礼成';
+    const text = t < 1.55 ? '两掌相搓' : '净手礼成';
     if (label.current && label.current.textContent !== text) label.current.textContent = text;
   }
   useEffect(() => {
@@ -55,12 +55,12 @@ export function VisitorWash({ visitor, onDone, onCancel }: { visitor: VisitorLoo
     }
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches || mode === 'still') {
       setMode('still');
-      timer = window.setTimeout(onDone, 1800);
+      timer = window.setTimeout(onDone, 2000);
     } else if (mode === 'video') {
       const video=dialog.current!.querySelector('video')!;
       function watchdog(){
         clearTimeout(timer);
-        if(!document.hidden)timer=window.setTimeout(()=>setMode('still'),12000);
+        if(!document.hidden)timer=window.setTimeout(()=>setMode('still'),2500);
       }
       video.addEventListener('timeupdate',watchdog,{signal});
       document.addEventListener('visibilitychange',()=>{
@@ -72,7 +72,7 @@ export function VisitorWash({ visitor, onDone, onCancel }: { visitor: VisitorLoo
     } else {
       const target = canvas.current!;
       target.addEventListener('webglcontextlost', fallback, { signal });
-      timer = window.setTimeout(fallback, 12000);
+      timer = window.setTimeout(fallback, 2500);
       import('./washScene').then(async ({ startWash }) => {
         if (signal.aborted) return;
         await startWash(target, visitor, signal, onDone, progress);
@@ -87,11 +87,11 @@ export function VisitorWash({ visitor, onDone, onCancel }: { visitor: VisitorLoo
 
   return (
     <dialog className="wash-play" ref={dialog} aria-label="净手" onCancel={onCancel}>
-      {mode === 'still' ? <img className="wash-still" src="/temple/wash-hands-basin.png" alt="" />
-        : mode === 'video' ? <video src="/temple/wash/rinse.mp4?v=3" onTimeUpdate={e => progress(e.currentTarget.currentTime)} muted playsInline autoPlay
+      {mode === 'still' ? <img className="wash-still" src="/temple/wash/rinse.webp" alt="" />
+        : mode === 'video' ? <video src="/temple/wash/rinse.mp4?v=4" poster="/temple/wash/rinse.webp" onTimeUpdate={e => progress(e.currentTarget.currentTime)} muted playsInline autoPlay
           onEnded={onDone} onError={() => setMode('still')} />
         : <canvas ref={canvas} />}
-      <span ref={label} role="status">掬水润手</span>
+      <span ref={label} role="status">两掌相搓</span>
     </dialog>
   );
 }

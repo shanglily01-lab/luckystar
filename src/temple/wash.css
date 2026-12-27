@@ -1,6 +1,6 @@
 dialog.wash-play {
-  width: min(100vw, 116dvh, 1040px);
-  height: min(86dvh, 114vw, 800px);
+  width: min(78vw, 85dvh, 480px);
+  height: min(62.4vw, 68dvh, 384px);
   max-width: 100vw;
   max-height: 100dvh;
   padding: 0;
