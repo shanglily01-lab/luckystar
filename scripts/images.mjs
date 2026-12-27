@@ -16,20 +16,29 @@ export async function prepareImages() {
     if (cached?.size && cached.mtimeMs >= Math.max(version, (await stat(input)).mtimeMs)) return;
     const image = sharp(input);
     if (width) {
-      await image.resize({ width, withoutEnlargement: true }).webp({ quality: width >= 1280 ? 89 : 92, smartSubsample: true }).toFile(target);
+      await image.resize({ width, withoutEnlargement: true }).webp({ quality: width === 384 ? 88 : width <= 432 ? 76 : width === 960 ? 81 : width === 1440 ? 83 : 89, smartSubsample: true }).toFile(target);
     } else {
       await image.webp({ lossless: true, effort: 3 }).toFile(target);
     }
   }
 
+  const atlas='src/temple/attendants.webp';
+  const preview=join(output,'attendants-512.webp');
+  const previous=await stat(preview).catch(()=>null);
+  if (!previous || previous.mtimeMs<Math.max(version,(await stat(atlas)).mtimeMs)) {
+    await sharp(atlas).resize(512).webp({quality:86}).toFile(preview);
+  }
+
   const jobs = [];
   for (const name of await readdir(root)) {
     if (name.startsWith('visitor-')) jobs.push([name, 240]);
+    else if (name==='burner.png'||name==='censer.png') jobs.push([name, 384], [name, 0]);
     else if (/^(gate|pool|mahavira|maitreya|guanyin|wenshu|yaoshi|dizang|.+-yard)\.jpg$/.test(name)) jobs.push([name, 216], [name, 432]);
     else if (name === 'offerings.png') jobs.push([name, 540]);
     else if (name.endsWith('.png') && name !== 'wash-hands-basin.png') jobs.push([name, 0]);
     if (name.endsWith('.jpg')) {
       const { width } = await sharp(join(root, name)).metadata();
+      if (name === 'panorama.jpg' || name.startsWith('road-')) jobs.push([name, 960]);
       if (width === 1280) jobs.push([name, 1280]);
       if (width === 2560) jobs.push([name, 1440], [name, 1920]);
     }

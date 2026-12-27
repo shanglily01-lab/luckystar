@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { goodsPlaces, useAuth, type Goods } from '../auth';
+import { goodsPlaces, useAuth, useDailyCheckin, type Goods } from '../auth';
 import { imageUrl } from './images';
 import { hallOf, type HallId } from './catalog';
 import { loadBook } from './records';
@@ -44,8 +44,10 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin, quick
     if (tab === 'shop') confirmation.current?.showModal();
     else activeCard.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [chosen, tab]);
-  const [busy,setBusy] = useState(false);
+  const [trading,setBusy] = useState(false);
   const [note,setNote] = useState('');
+  const daily=useDailyCheckin(setNote);
+  const busy=trading||daily.pending;
   if (!session) return <p>{offline ? '暂时无法获取价目表，请检查连接后重试。' : '正在读取道具…'}</p>;
   if (!session.user && tab !== 'shop') return <button className="primary" onClick={onLogin}>登录后兑换</button>;
   const {bag,balance,figures = [],itemUses = []} = session;
@@ -84,7 +86,8 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin, quick
   }
   return <div className="inventory">
     {session.user ? <><div className="purse"><strong>{balance} 金币</strong>
-      <button disabled={busy} onClick={onCheckin}>{session.checkedInToday ? '邀友得金币' : session.rewards?.checkin == null ? '签到' : '签到 +'+session.rewards.checkin} ›</button>
+      <button disabled={busy||daily.disabled} onClick={daily.sign}>{daily.label}</button>
+      {session.checkedInToday && <button disabled={busy} onClick={onCheckin}>邀友得金币</button>}
     </div>
     {!quick && <div className="inventory-tabs">
       {(Object.keys(tabs) as (keyof typeof tabs)[]).map(key=><button key={key} disabled={busy} aria-pressed={tab===key} onClick={()=>switchTab(key)}>{tabs[key]}</button>)}
@@ -109,7 +112,9 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin, quick
       <div className="goods-choices">
         <button disabled={busy} onClick={()=>choose('')}>取消</button>
         {!session.user ? <button onClick={onLogin}>登录后兑换</button> :
-          total>balance ? <button onClick={onCheckin}>还差 {total-balance} 金币 · 去签到或邀请</button> :
+          total>balance ? <button disabled={busy} onClick={session.checkedInToday?onCheckin:daily.sign}>
+            还差 {total-balance} 金币 · {session.checkedInToday?'邀友得金币':daily.label}
+          </button> :
           <button disabled={busy} onClick={()=>void transact(purchase,true)}>
             {busy?'正在兑换…':'兑换 '+quantity+' 件 · 余 '+(balance-total)+' 金币'}
           </button>}
@@ -117,7 +122,7 @@ export function Inventory({ initial = 'bag', onTravel, onCheckin, onLogin, quick
     </dialog>}
     <div className="inventory-list" key={tab+category}>
     {tab==='history' ? <>
-      <p>最近 40 次使用 · 兑换扣款见签到页金币记录</p>
+      <p>最近 40 次使用 · 兑换扣款见香客簿的金币记录</p>
       {!itemUses.length && <p>暂无使用记录。</p>}
       {itemUses.map(use => <div key={use.id} className="goods-row">
         <GoodsIcon id={use.goodsId}/><div>{bag.find(g=>g.id===use.goodsId)?.name}

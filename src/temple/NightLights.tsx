@@ -1,5 +1,5 @@
 import { createContext, memo, useContext, useMemo } from 'react';
-import { sceneImage } from './images';
+import { panoramaSrc, sceneImage } from './images';
 import { lightMask } from './rooflines';
 
 // Centre, horizontal and vertical radius of each lantern in the same frame as the eaves.
@@ -37,7 +37,7 @@ export function NightLights({ src }: { src: string }) {
 }
 
 const LightLayer = memo(function LightLayer({ src }: { src: string }) {
-  const key = src.split('/').pop()!.split('.')[0];
+  const key = src===panoramaSrc?'panorama':src.split('/').pop()!.split('.')[0];
   const maskImage = useMemo(() => lightMask(key), [key]);
   if (!maskImage) return null;
   const photo = key === 'panorama' ? { src } : sceneImage(src);

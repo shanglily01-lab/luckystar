@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useAuth } from '../auth';
+import { useAuth, useDailyCheckin } from '../auth';
 
 export function PayGate({
   feature,
@@ -18,6 +18,8 @@ export function PayGate({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
+  const [notice,setNotice]=useState('');
+  const daily=useDailyCheckin(setNotice);
   if (!ready) {
     return (
       <section className="sheet narrow">
@@ -72,12 +74,12 @@ export function PayGate({
       </p>
       {error ? <p className="error">{error}</p> : null}
       <div className="actions">
-        <button className="primary" type="button" disabled={busy || short} onClick={pay}>
+        <button className="primary" type="button" disabled={busy || daily.pending || short} onClick={pay}>
           {short ? '金币不足' : busy ? '正在扣金币…' : `花费 ${cost} 金币解锁`}
         </button>
-        <button className="ghost" type="button" onClick={onAccount}>
-          去签到
-        </button>
+        <button className="ghost" type="button" disabled={busy||daily.disabled} onClick={daily.sign}>{daily.label}</button>
+        <button className="ghost" type="button" onClick={onAccount}>香客簿</button>
+        {notice && <p role="status">{notice}</p>}
       </div>
     </section>
   );

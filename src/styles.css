@@ -2643,3 +2643,61 @@ button.paper-burn:disabled { cursor: default; }
 }
 .app.is-temple .topbar [inert] {opacity:.46}
 .bow-stage .bow-seat {z-index:3}
+
+.panel-body {display:contents}
+.panel-expand {display:none}
+@media (max-width:820px), (max-height:500px) {
+  .app:not(.is-temple) .bar-row + nav {display:none}
+  .app:not(.is-temple) .topbar .bar {padding-block:8px}
+  html:has(.app:not(.is-temple)) {scroll-padding-top:calc(70px + env(safe-area-inset-top))}
+  .app:not(.is-temple) main {padding-bottom:calc(28px + env(safe-area-inset-bottom))}
+  .app:not(.is-temple) main > .back {min-height:42px}
+  .scene-panel[role=dialog] {
+    display:flex; flex-direction:column; overflow:hidden; min-height:0;
+    padding:5px 10px 10px; background:#21160efa;
+    left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));
+  }
+  .scene-panel .panel-heading {display:flex;align-items:center;gap:6px;flex:none;padding-bottom:4px}
+  .scene-panel .panel-heading h2 {margin:0; flex:1; font-size:clamp(16px,4.5vw,20px);line-height:1.35}
+  .scene-panel .panel-heading button {
+    position:static; flex:none; min-height:38px; min-width:38px; font-size:18px;
+    border:1px solid #d7ae7680; color:#ffe0ab; background:#38261b;
+  }
+  .scene-panel .panel-heading .panel-expand {font-size:13px; padding:0 9px;border-radius:12px}
+  .scene-panel .panel-body {
+    display:block; min-height:0; flex:1 1 auto; overflow:auto;
+    overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+    scroll-padding-block:8px; scrollbar-color:#ba905c transparent; scrollbar-width:thin;
+  }
+  .scene-panel .field :is(input,select,textarea) {
+    color:#fff4dd; background-color:#20140e; font-size:16px; min-width:0; max-width:100%;
+  }
+  .scene-panel .field span {color:#efd6ac}
+  .scene-panel .field {min-width:0}
+  .scene-panel .field textarea {width:100%;resize:vertical}
+  .scene-panel .field input::placeholder {color:#cdbba3}
+  .scene-panel .panel-body :is(p,li) {overflow-wrap:anywhere}
+  .scene-panel .panel-body .stack {min-width:0}
+  .incense-rite .rite-hud .incense-pick {position:static;flex-wrap:wrap}
+  .incense-rite .rite-hud .incense-bundle {min-width:106px}
+  .incense-rite .rite-prayer textarea {min-height:64px}
+  .scene-panel .panel-body :is(input,select,textarea) {scroll-margin-block:14px}
+}
+@media (orientation:landscape) and (max-height:500px) {
+  .scene-office.is-inside .scene-panel:has(.inventory) {left:auto}
+  .scene-office .inventory .inventory-list > p:first-child:has(+ .goods-group) {display:none}
+  .scene-office .inventory .inventory-tabs {padding-bottom:2px}
+  .incense-rite .rite-hud .rite-prayer-acts {gap:4px}
+  .incense-rite .rite-hud .rite-prayer-acts > button {font-size:12px; padding-inline:4px}
+  .incense-rite .rite-hud .rite-prayer .hint {font-size:12px;line-height:1.45}
+  .incense-rite .rite-hud .rite-prayer .field textarea {height:68px; padding:5px}
+  .incense-rite .rite-hud .rite-prayer-label {font-size:12px}
+  .scene-office .inventory .goods-filter {margin:2px 0}
+}
+
+@media (orientation:landscape) and (max-height:360px) {
+  .scene-office .goods-group:first-of-type h3 {display:none}
+  .scene-office .inventory .goods-row {padding-block:5px}
+  .scene-office .scene-panel .inventory .goods-filter button {padding-block:6px}
+  .scene-office .scene-panel .inventory-tabs button {padding-block:5px}
+}

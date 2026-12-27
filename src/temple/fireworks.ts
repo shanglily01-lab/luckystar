@@ -60,13 +60,14 @@ function makeShell([time,x,y,radius,color,shape]:Cue,accent=false){
 export function playShow(canvas:HTMLCanvasElement,sound:(event:'launch'|'burst'|'pop',x:number,flight:number)=>void,finish:()=>void){
   const c=canvas.getContext('2d');
   if(!c){finish();return}
+  const mobile=matchMedia('(pointer: coarse), (max-width: 820px)').matches;
   const gentle=matchMedia('(prefers-reduced-motion: reduce)').matches;
   const shells=[...accents.map(cue=>makeShell(cue,true)),...score.map(cue=>makeShell(cue))];
   let w=0,h=0,unit=0,frame=0,elapsed=0,last=performance.now();
   const size=()=>{
     w=canvas.clientWidth;h=canvas.clientHeight;
     unit=Math.min(w*1.54,h);
-    const ratio=Math.min(devicePixelRatio,2,1680/Math.max(w,h));
+    const ratio=Math.min(devicePixelRatio,mobile?1.5:2,(mobile?1120:1680)/Math.max(w,h));
     canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
     c.setTransform(ratio,0,0,ratio,0,0);
   };
@@ -95,7 +96,7 @@ export function playShow(canvas:HTMLCanvasElement,sound:(event:'launch'|'burst'|
   const draw=(now:number)=>{
     frame=requestAnimationFrame(draw);
     if(document.hidden){last=now;return}
-    if(now-last<15)return;
+    if(now-last<(mobile?30:15))return;
     const before=elapsed;
     elapsed+=Math.min(.15,(now-last)/1000);last=now;
     if(elapsed>=24){cancelAnimationFrame(frame);finish();return}
@@ -188,7 +189,7 @@ export function playShow(canvas:HTMLCanvasElement,sound:(event:'launch'|'burst'|
         const px=cx+R*(dx*reach+bend*t*t);
         const py=cy+R*(dy*reach+fall*t*t);
         const tail=Math.min(t,willow?.16+.49*t:.12+.24*t);
-        const steps=willow?13:8;
+        const steps=mobile?(willow?8:5):(willow?13:8);
         c.strokeStyle=t<.18?'#ffdfa1':tint;
         c.lineWidth=(hot?1.23:.76)*(w<500?.82:1);
         c.globalAlpha=fade*(hot?.66:.38);

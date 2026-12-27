@@ -54,7 +54,7 @@ type AuthValue = {
   activate: (token: string) => Promise<void>;
   login: (input: { username: string; password: string }) => Promise<void>;
   logout: () => Promise<void>;
-  checkin: () => Promise<void>;
+  checkin: () => Promise<number | undefined>;
   unlock: (feature: string) => Promise<void>;
   exchangeTemple: (goodsId: string, quantity?:number) => Promise<void>;
   consumeTemple: (goodsId: string, hall: string) => Promise<void>;
@@ -190,7 +190,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function checkin() {
-    setSession(await request<Session>('/api/checkin', {}));
+    const next=await request<Session>('/api/checkin', {});
+    setSession(next);
+    return next.ledger?.[0]?.delta ?? next.rewards?.checkin;
   }
 
   async function unlock(feature: string) {
@@ -230,4 +232,24 @@ export function useAuth() {
   const value = useContext(AuthContext);
   if (!value) throw new Error('账户尚未接上');
   return value;
+}
+
+export function useDailyCheckin(notify:(text:string)=>void) {
+  const {session,checkin,refresh}=useAuth();
+  const [pending,setPending]=useState(false);
+  const amount=session?.rewards?.checkin;
+  const label=pending?'签到中…':session?.checkedInToday?'今日已签到':amount==null?'签到':'签到 +'+amount+' 金币';
+  async function sign(){
+    if(pending||!session?.user||session.checkedInToday)return;
+    setPending(true);
+    notify('');
+    try{
+      const reward=await checkin();
+      notify(reward==null?'签到成功':'签到成功，获得 '+reward+' 金币');
+    }catch(error){
+      notify(error instanceof Error?error.message:'签到失败，请重试');
+      await refresh();
+    }finally{setPending(false)}
+  }
+  return {sign,pending,label,disabled:pending||!!session?.checkedInToday};
 }

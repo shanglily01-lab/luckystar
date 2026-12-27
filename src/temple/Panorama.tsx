@@ -1,14 +1,15 @@
 import {Breeze} from './Environment';
 import {useAuth} from '../auth';
-import { FireworkShow } from './FireworkShow';
-import { useCallback, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { HallGuide } from './HallGuide';
 import { NightLights } from './NightLights';
-import { MapThumbnail } from './images';
+import { MapThumbnail, panoramaSrc } from './images';
 import { MAP_PINS, type Place } from './roads';
 import { hallOf, type HallId } from './catalog';
 import { VisitorNeedProfile } from './VisitorPresence';
 import type { VisitorLook } from './visitor';
+
+const FireworkShow=lazy(()=>import('./FireworkShow').then(m=>({default:m.FireworkShow})));
 
 export function Panorama({
   current,
@@ -46,14 +47,14 @@ export function Panorama({
   const announcement=useAuth().session?.announcement;
   return (
     <section className={home ? 'temple is-stage is-home' : 'temple is-stage'}>
-      <img className="stage-fill" src="/temple/panorama.jpg?v=1" alt="" aria-hidden="true" />
+      <img className="stage-fill" src={panoramaSrc} alt="" aria-hidden="true" decoding="async" />
       {!visitor && <VisitorNeedProfile loggedIn={loggedIn} onFill={onFill} />}
-      {show && <FireworkShow onClose={closeShow}/>}
+      {show && <Suspense fallback={<p role="status" className="flash">正在准备烟花秀…</p>}><FireworkShow onClose={closeShow}/></Suspense>}
       {guide && <HallGuide initial={guide} onClose={()=>setGuide(null)} />}
       <figure className="scene scene-map">
         <button type="button" className="ways-hit guide-open" onClick={()=>setGuide(currentHall)}>参礼导览</button>
-        <img className="facade" width={1280} height={720} fetchPriority="high" src="/temple/panorama.jpg?v=1" alt="栖云寺全景" />
-        <NightLights src="/temple/panorama.jpg?v=1" />
+        <img className="facade" width={1280} height={720} fetchPriority="high" decoding="async" src={panoramaSrc} alt="栖云寺全景" />
+        <NightLights src={panoramaSrc} />
         <Breeze/>
         {home && <button className="ways-hit show-start" type="button" onClick={()=>setShow(true)}>烟花秀</button>}
         {home && <div className="entrance-count" title="今日到访估算，含模拟人数">

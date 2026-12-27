@@ -42,3 +42,9 @@
 [data-quality=low] :is(.temple-breeze,.stage-fill){display:none}
 [data-quality=low] .scene-pan > .scene{animation:none}
 [data-quality=medium] .temple-breeze i:nth-child(n+5){display:none}
+@media (pointer:coarse), (max-width:820px) {
+  :is([data-quality=auto],[data-quality=medium]) .temple-breeze i:nth-child(n+4) {display:none}
+  [data-quality=auto] .temple-breeze::before {animation:none}
+  .scene:has(.scene-panel) .temple-breeze {display:none}
+}
+.temple:has(dialog[open]) :is(.scene-map, .scene-pan) :is(.temple-breeze i,.tower-pearl i,.rising-mist,.furnace-fire,.firelight) {animation-play-state:paused}

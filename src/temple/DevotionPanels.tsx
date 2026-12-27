@@ -83,7 +83,7 @@ export function MemorialDesk({
           <input maxLength={20} value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} />
         </label>
         <label className="field"><span>回向愿文</span>
-          <input maxLength={40} value={form.prayer} onChange={(event) => setForm({ ...form, prayer: event.target.value })} />
+          <textarea rows={2} maxLength={40} value={form.prayer} onChange={(event) => setForm({ ...form, prayer: event.target.value })} />
         </label>
         <button className="primary" type="submit" disabled={submitting}>{hasTablet ? '立往生牌' : '请取往生牌'}</button>
       </form>

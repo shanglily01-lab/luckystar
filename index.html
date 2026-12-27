@@ -2,7 +2,7 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content" />
     <title>栖云寺</title>
     <meta
       name="description"
@@ -11,7 +11,9 @@
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" as="image" href="/temple/panorama.jpg?v=1" fetchpriority="high" />
+    <link rel="preload" as="fetch" href="/api/me" crossorigin="use-credentials" />
+    <link rel="preload" as="image" media="(max-width: 820px), (max-height: 500px)" href="/src/generated/temple/panorama-960.webp" fetchpriority="high" />
+    <link rel="preload" as="image" media="(min-width: 821px) and (min-height: 501px)" href="/temple/panorama.jpg?v=1" fetchpriority="high" />
   </head>
   <body>
     <div id="root"></div>

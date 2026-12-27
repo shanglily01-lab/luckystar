@@ -9,11 +9,10 @@ import { Altar, clearAltar } from './Altar';
 import { NightLights } from './NightLights';
 import { Censer, PaperFurnace } from './Vessels';
 import { sceneImage } from './images';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth';
 import type { Profile } from '../types';
 import { entryLabel, hallOf, nextHall, prevHall, type HallId } from './catalog';
-import { ShrineTower } from './ShrineTower';
 import { loadBook, saveBook, type Book } from './records';
 import { VisitorNeedProfile, VisitorWash } from './VisitorPresence';
 import { HallRite } from './HallRite';
@@ -22,6 +21,8 @@ import { BURN_MS, burnState, clearBowed, clearBurns, loadBowed, loadBurns, loadN
 import { visitorFromProfile } from './visitor';
 import { Panorama } from './Panorama';
 import { approachRoad, hallLabel, parseRoad, roadPlace, roadScene, type Place } from './roads';
+
+const ShrineTower = lazy(()=>import('./ShrineTower').then(m=>({default:m.ShrineTower})));
 
 const PLAQUES: Partial<Record<HallId, string>> = {
   gate: '棲雲寺',
@@ -803,7 +804,7 @@ export function TempleView({
                 panel={(children)=><ScenePanel title="供养" onClose={()=>setPanel(null)}>{children}</ScenePanel>} />
             </>}
             {panel === 'shop' && hall.id === 'office' ? (
-              <ScenePanel title="客堂 · 道具价目表" onClose={() => setPanel(null)}>
+              <ScenePanel expandable title="客堂 · 道具价目表" onClose={() => setPanel(null)}>
                 <Inventory initial="shop" onTravel={travel} onLogin={onLogin} onCheckin={onCheckin} />
               </ScenePanel>
             ) : null}

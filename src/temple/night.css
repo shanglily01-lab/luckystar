@@ -129,3 +129,9 @@
 @media(prefers-reduced-motion:reduce) {
   .tower-pearl i,.tower-pearl::before {animation:none}
 }
+
+.is-home .scene-map .ways-hit.show-start {
+  inset:auto 12px 12px auto;
+  color:#ffe4ab; background:linear-gradient(#702e24,#471a15);
+  border-color:#e0ab60;
+}

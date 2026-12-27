@@ -2,6 +2,7 @@ import { useContext, useEffect, useRef } from 'react';
 import { NightContext, NightFilters, NightLights } from './NightLights';
 import { fireworkSound, SoundSwitch } from './HallSound';
 import { playShow } from './fireworks';
+import { panoramaSrc } from './images';
 import './fireworks.css';
 
 export function FireworkShow({onClose}:{onClose:()=>void}){
@@ -18,9 +19,9 @@ export function FireworkShow({onClose}:{onClose:()=>void}){
   return <dialog className="firework-show" data-night="true" ref={dialog} aria-label="栖云寺烟花秀" onCancel={onClose}>
     {!night&&<NightFilters/>}
     <div className="show-hills">
-      <img className="facade" src="/temple/panorama.jpg?v=1" alt="夜色中的栖云寺"/>
+      <img className="facade" src={panoramaSrc} alt="夜色中的栖云寺"/>
       <span className="tower-pearl panorama" aria-hidden="true"><i/></span>
-      <NightContext.Provider value={true}><NightLights src="/temple/panorama.jpg?v=1"/></NightContext.Provider>
+      <NightContext.Provider value={true}><NightLights src={panoramaSrc}/></NightContext.Provider>
     </div>
     <canvas ref={canvas} aria-hidden="true"/>
     <header><span>栖云寺 · 烟花秀</span><SoundSwitch compact label="烟花音效"/>

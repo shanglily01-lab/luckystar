@@ -1,5 +1,16 @@
 import { useId, type CSSProperties } from 'react';
 
+import compactPanorama from '../generated/temple/panorama-960.webp';
+
+// Use the same source for the backdrop, night lighting and the visible map.
+const compact = matchMedia('(max-width: 820px), (max-height: 500px)');
+export function mobileAssets(){
+  const quality=document.documentElement.dataset.quality;
+  return quality==='low'||(compact.matches && quality!=='high' && quality!=='medium');
+}
+export const panoramaSrc = compact.matches
+  ? compactPanorama : '/temple/panorama.jpg?v=1';
+
 const variants = import.meta.glob<string>(['../generated/temple/*.webp', '!../generated/temple/offerings-*.webp', '!../generated/temple/panorama-*.webp','!../generated/temple/pov-wash-*.webp'], {
   eager: true, query: '?url', import: 'default',
 });
@@ -12,7 +23,10 @@ export function imageUrl(src: string, width = 0) {
 export function sceneImage(src: string) {
   const medium = imageUrl(src, 1440);
   const quality=document.documentElement.dataset.quality;
-  if(medium!==src&&quality==='low')return {src:medium,width:16,height:9};
+  if(mobileAssets()) {
+    if(medium!==src)return {src:medium,width:16,height:9};
+    if(src.includes('/road-')&&imageUrl(src,960)!==src)return {src:imageUrl(src,960),width:16,height:9};
+  }
   if(medium!==src&&quality==='medium')return {src:imageUrl(src,1920),width:16,height:9};
   if(medium!==src&&quality==='high')return {src,width:16,height:9};
   return {

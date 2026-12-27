@@ -160,6 +160,7 @@ export function MainAction({ label, onClick }: { label: string; onClick: () => v
 }
 
 export function ScenePanel({
+  expandable=false,
   title,
   onClose,
   children,
@@ -167,12 +168,17 @@ export function ScenePanel({
   title: string;
   onClose: () => void;
   children: ReactNode;
+  expandable?: boolean;
 }) {
+  const [expanded,setExpanded]=useState(false);
   return (
-    <div className="scene-panel" role="dialog" aria-label={title}>
-      <button className="panel-close" type="button" onClick={onClose} aria-label="收起">×</button>
-      <h2>{title}</h2>
-      {children}
+    <div className="scene-panel" data-expanded={expanded} role="dialog" aria-label={title}>
+      <div className="panel-heading">
+        <h2>{title}</h2>
+        {expandable&&<button className="panel-expand" type="button" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>{expanded?'还原':'展开'}</button>}
+        <button className="panel-close" type="button" onClick={onClose} aria-label="收起">×</button>
+      </div>
+      <div className="panel-body">{children}</div>
     </div>
   );
 }

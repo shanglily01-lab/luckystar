@@ -1,5 +1,5 @@
 import { memo, useId } from 'react';
-import { imageUrl } from './images';
+import { imageUrl, mobileAssets } from './images';
 import './vessels.css';
 
 type Burn = 'none' | 'lit' | 'spent';
@@ -42,7 +42,7 @@ export const Censer = memo(function Censer({ burn, count=1 }: { count?:number; b
         <path d="M31 146 Q26 305 95 341 Q232 407 385 341 Q453 301 449 146Z"/>
         <path d="M81 317 L145 333 L136 484 H94Z M335 333 L399 317 L386 484 H344Z M196 355 H284 L265 550 H215Z"/>
       </g>
-      <image width="480" height="570" href={imageUrl('/temple/censer.png?v=11')} className="cast-metal"/>
+      <image width="480" height="570" href={imageUrl('/temple/censer.png?v=11',mobileAssets()?384:0)} className="cast-metal"/>
       <ellipse cx="240" cy="134" rx="182" ry="29" fill="#aa8056" opacity=".42"/>
       <path d="M30 143 Q229 194 450 143" fill="none" stroke="#f1bf71" strokeWidth="4" opacity=".83"/>
       {incense.map(({x,y}, i) => (
@@ -93,7 +93,7 @@ export function PaperFurnace() {
       <path fill="#38291e" d="M28 163 H372 L386 288 L371 398 L333 436 L316 505 H288 L285 436 H239 L220 544 H180 L161 436 H115 L112 505 H84 L67 436 L29 398 L14 288Z"/>
       <path fill="#231b15" d="M18 68 L117 61 L153 22 H247 L283 61 L382 68 L340 92 V160 H60 V92Z"/>
       <circle cx="200" cy="298" r="76" fill="#190c08"/>
-      <image width="400" height="552" href={imageUrl('/temple/burner.png?v=3')} className="cast-metal"/>
+      <image width="400" height="552" href={imageUrl('/temple/burner.png?v=3',mobileAssets()?384:0)} className="cast-metal"/>
       <path stroke="#c09350" strokeWidth="3" fill="none" d="M22 157 H378 M32 399 L115 419 H285 L368 399"/>
       <circle cx="200" cy="298" r="78" stroke="#bb894b" strokeWidth="4" fill="none"/>
       <circle cx="200" cy="314" r="104" fill={`url(#${id})`} className="firelight"/>

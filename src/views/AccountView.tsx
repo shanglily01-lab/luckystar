@@ -1,6 +1,6 @@
 import { FeedbackBox } from './Feedback';
 import { lazy, useState } from 'react';
-import { useAuth } from '../auth';
+import { useAuth, useDailyCheckin } from '../auth';
 import { AccountGate } from '../components/AccountGate';
 import { PrivacyNote } from '../components/PrivacyNote';
 import { visitorFromProfile } from '../temple/visitor';
@@ -23,6 +23,8 @@ export function AccountView({
 }) {
   const { logout } = useAuth();
   const [message, setMessage] = useState('');
+  const [signNote,setSignNote]=useState('');
+  const daily=useDailyCheckin(setSignNote);
   const look = visitorFromProfile(profile);
 
   return (
@@ -93,9 +95,12 @@ export function AccountView({
                 <strong>背包</strong>
                 <small>{bagCount ? `现有 ${bagCount} 件随身物品` : '查看所请香品、供具与佛像'}</small>
               </button>
+              <button type="button" onClick={daily.sign} disabled={daily.disabled}>
+                <strong>{daily.label}</strong>
+                {signNote && <small role="status">{signNote}</small>}
+              </button>
               <button type="button" onClick={() => onOpen('checkin')}>
-                <strong>签到</strong>
-                <small>{account.checkedInToday ? '今日已签到' : `今日可领 ${account.rewards.checkin} 金币`} · 邀请与金币记录</small>
+                <strong>邀请与金币记录</strong>
               </button>
             </div>
 

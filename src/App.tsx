@@ -1,4 +1,4 @@
-import { AccountView } from './views/AccountView';
+import { panoramaSrc } from './temple/images';
 import { SoundSwitch } from './temple/HallSound';
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from './auth';
@@ -9,6 +9,7 @@ import type { Trip } from './temple/Inventory';
 import { TempleView } from './temple/TempleView';
 import { NightContext, NightFilters } from './temple/NightLights';
 
+const AccountView = lazy(() => import('./views/AccountView').then(m => ({ default: m.AccountView })));
 const AuthView = lazy(() => import('./views/AuthView').then(m => ({ default: m.AuthView })));
 const ProfileView = lazy(() => import('./views/ProfileView').then(m => ({ default: m.ProfileView })));
 const BagView = lazy(() => import('./views/BagView').then(m => ({ default: m.BagView })));
@@ -245,7 +246,7 @@ export function App() {
         <ViewBoundary resetKey={view}>
         <NightContext.Provider value={night}>
         <Suspense fallback={<p role="status">正在加载…</p>}>
-        {view==='temple'&&!ready?<p role="status" className="flash">正在开启山门…</p>:view === 'temple' ? (
+        {view==='temple'&&!ready?<section className="temple is-stage"><img className="facade" src={panoramaSrc} alt="栖云寺全景" style={{width:'100%',aspectRatio:'16/9'}}/><p role="status" className="map-caption">正在开启山门…</p></section>:view === 'temple' ? (
           <TempleView key={uid??"guest"}
             profile={profile}
             onLogin={() => openAuth('login')}

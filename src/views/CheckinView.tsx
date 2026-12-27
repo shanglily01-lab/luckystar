@@ -1,12 +1,10 @@
 import { useState } from 'react';
-import { useAuth } from '../auth';
+import { useDailyCheckin } from '../auth';
 import { AccountGate } from '../components/AccountGate';
 
 export function CheckinView({ onLogin }: { onLogin: () => void }) {
-  const { checkin } = useAuth();
   const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const daily=useDailyCheckin(setMessage);
 
   async function copy(text: string, setNote: (value: string) => void) {
     try {
@@ -22,26 +20,13 @@ export function CheckinView({ onLogin }: { onLogin: () => void }) {
       {(account) => {
         const link = `${window.location.origin}${window.location.pathname}?invite=${account.user.inviteCode}`;
 
-        async function sign() {
-          setBusy(true);
-          setError('');
-          setMessage('');
-          try {
-            await checkin();
-            setMessage(`签到成功，+${account.rewards.checkin} 金币`);
-          } catch (reason) {
-            setError(reason instanceof Error ? reason.message : '签到失败');
-          } finally {
-            setBusy(false);
-          }
-        }
 
         return (
           <section className="sheet">
             <div className="view-head">
               <div>
                 <p className="eyebrow">香客簿</p>
-                <h1>签到</h1>
+                <h1>邀请与金币记录</h1>
                 <p className="lead">每日签到可领 {account.rewards.checkin} 金币，北京时间零点更新。</p>
               </div>
               <div className="score-orb">
@@ -50,12 +35,11 @@ export function CheckinView({ onLogin }: { onLogin: () => void }) {
               </div>
             </div>
             <div className="actions">
-              <button className="primary" type="button" disabled={busy || account.checkedInToday} onClick={sign}>
-                {account.checkedInToday ? '今日已签到' : `签到 +${account.rewards.checkin}`}
+              <button className="primary" type="button" disabled={daily.disabled} onClick={daily.sign}>
+                {daily.label}
               </button>
             </div>
             {message ? <p className="hint">{message}</p> : null}
-            {error ? <p className="error">{error}</p> : null}
 
             <h2>邀友同参</h2>
             <p className="lead">

@@ -96,11 +96,26 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
                         el.click(trial=True)
                         assert box['x']>=0 and box['x']+box['width']<=width+1
                 if i==1:
+                    panel=p.locator('.scene-office .scene-panel')
+                    if width==320:
+                        panel.get_by_text('展开',exact=True).click()
+                        assert panel.get_attribute('data-expanded')=='true'
+                        panel.get_by_text('还原',exact=True).click()
+                    if width<1000:
+                        for category in panel.locator('.goods-filter button').all()[1:]:
+                            category.click()
+                            panel.locator('.goods-row button').last.click(trial=True)
+                        panel.get_by_text('全部',exact=True).click()
+                        panel.locator('.goods-row button').last.click()
+                        p.locator('.goods-confirm').get_by_text('取消').click()
+                        assert panel.locator('.panel-body').evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+                        panel.locator('.panel-close').click(trial=True)
                     p.locator('.goods-row').filter(has_text='清香一炉').locator('button').first.click()
                     p.get_by_label('增加数量').click()
                     p.locator('.goods-confirm button').last.click()
                     p.locator('.goods-confirm').wait_for(state='detached')
                 if i==8:
+                    p.locator('.tower-cell').first.wait_for(state='attached')
                     assert 0<p.locator('.tower-cell').count()<336
                     p.get_by_label('向左转').click()
             print('Navigation',width,'passed')
@@ -168,7 +183,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         p.locator('.burner-left').click()
         p.get_by_text('核对愿文',exact=True).click()
         p.get_by_text('确认焚化 · 纸钱一把',exact=True).click()
-        p.get_by_text('焚化礼成',exact=False).wait_for(timeout=12000)
+        p.locator('.paper-rite [role=status]').filter(has_text='焚化礼成').wait_for(timeout=12000)
         assert next(i['count'] for i in p.request.get(url+'/api/me').json()['bag'] if i['id']=='paper')==2
         print('Paper passed')
         p.reload()
