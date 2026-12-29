@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         sock.bind(('127.0.0.1',0))
         port=sock.getsockname()[1]
     url='http://127.0.0.1:'+str(port)
-    env=dict(os.environ,LUCKYSTAR_DATA_DIR=directory,LUCKYSTAR_PORT=str(port),LUCKYSTAR_HOST='127.0.0.1',LUCKYSTAR_ADMIN_USER='tester',LUCKYSTAR_ADMIN_PASSWORD='test-local-only')
+    env=dict(os.environ,LUCKYSTAR_DATA_DIR=directory,LUCKYSTAR_PORT=str(port),LUCKYSTAR_HOST='127.0.0.1',LUCKYSTAR_ADMIN_USER='manager',LUCKYSTAR_ADMIN_PASSWORD='test-local-only')
     seed="""import * as s from './server/store.mjs';
     const pending=await s.register({username:'tester',password:'testing-only',email:'test@example.test'});
     const result=await s.activate(pending.token);
@@ -35,6 +35,48 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
             p.goto(url)
             p.locator('.map-legend button').first.wait_for()
             return p
+        # A guest can enter and pray without a profile or an account.
+        p=browser.new_page(viewport=dict(width=390,height=844),is_mobile=True,has_touch=True)
+        p.set_default_timeout(6000)
+        p.on('pageerror',lambda e:errors.append(str(e)))
+        p.goto(url)
+        p.get_by_role('button',name='游客入寺').first.click()
+        p.locator('.wash-hit').click()
+        p.locator('.wash-play').wait_for()
+        p.locator('.wash-play').wait_for(state='detached')
+        p.locator('.door-center').click()
+        p.get_by_role('button',name='往').last.click()
+        p.locator('.entry-sign').first.click()
+        p.get_by_role('button',name='登录兑换').wait_for()
+        p.goto(url)
+        p.locator('.map-legend button').nth(3).click()
+        p.get_by_role('button',name='往').last.click()
+        p.locator('.entry-sign').first.click()
+        p.get_by_role('button',name='合掌礼拜',exact=True).first.click()
+        p.get_by_role('button',name='开始礼拜').click()
+        p.locator('.hall-rite[data-phase=settle]').wait_for()
+        p.locator('.hall-rite').wait_for(state='detached',timeout=30000)
+        assert p.evaluate("JSON.parse(sessionStorage.getItem('luckystar.temple.v1.guest')).rites.length===1")
+        assert not p.evaluate("localStorage.getItem('luckystar.temple.v1.guest')")
+        assert not p.request.get(url+'/api/me').json()['user']
+        assert p.request.get(url+'/api/admin/overview').status==401
+        p.goto(url)
+        p.get_by_role('button',name='登录',exact=True).click()
+        p.locator('input[name=username]').fill('tester')
+        p.locator('input[name=password]').fill('testing-only')
+        p.locator('form button[type=submit]').first.click()
+        p.get_by_label('打开背包').wait_for()
+        assert not p.evaluate("localStorage.getItem('luckystar.profile.v1."+uid+"')")
+        p.get_by_label('打开香客簿').click()
+        p.locator('.account-menu').wait_for()
+        p.locator('.account-menu button').first.click()
+        p.get_by_role('heading',name='生辰八字',exact=True).wait_for()
+        p.goto(url+'/admin')
+        p.get_by_role('button',name='登录后台').wait_for()
+        assert p.request.post(url+'/api/admin/login',data=dict(username='tester',password='testing-only')).status==401
+        assert p.request.post(url+'/api/auth/login',data=dict(username='manager',password='test-local-only')).status==401
+        p.close()
+        print('Guest tour, optional profile and admin separation passed')
         # Older servers return a full bag without the optional inventory history.
         p=page(390,844)
         snapshot=p.request.get(url+'/api/me').json()
@@ -208,7 +250,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         p.get_by_role('button',name='提交意见').click()
         p.get_by_text('感谢建言，意见已送达。').wait_for()
         assert p.request.get(url+'/api/admin/feedback').status==401
-        assert p.request.post(url+'/api/admin/login',data=dict(username='tester',password='test-local-only')).ok
+        assert p.request.post(url+'/api/admin/login',data=dict(username='manager',password='test-local-only')).ok
         p.goto(url+'/admin')
         p.get_by_role('button',name='意见箱').click()
         p.get_by_role('button',name='采纳并奖励 50 金币').click()

@@ -129,20 +129,34 @@ function pruneOld(day) {
   db.traffic = db.traffic.filter((item) => item.day >= keep);
 }
 
-function ensureAdmin() {
-  const username = String(process.env.LUCKYSTAR_ADMIN_USER || 'admin').trim() || 'admin';
-  const password = String(process.env.LUCKYSTAR_ADMIN_PASSWORD || 'qiyun-admin');
-  if (!db.admin || db.admin.username !== username || process.env.LUCKYSTAR_ADMIN_PASSWORD) {
-    if (!db.admin || db.admin.username !== username || !samePassword(password, db.admin)) {
-      const passwordRecord = hashPassword(password);
-      db.admin = { username, salt: passwordRecord.salt, hash: passwordRecord.hash };
-      persist();
-    }
-  }
+function adminName() {
+  return process.env.LUCKYSTAR_ADMIN_USER?.trim() || db.admin?.username || 'admin';
 }
 
-export function prepareAdmin() {
-  ensureAdmin();
+function reservedName(name) {
+  const normalized = name.normalize('NFKC').trim().toLowerCase();
+  return normalized === 'admin' || normalized === adminName().normalize('NFKC').toLowerCase();
+}
+
+export function prepareAdmin(savePassword) {
+  const username = adminName();
+  // Recognize the retired default only for migration. Never use it to sign in.
+  const retired = 'qiyun-admin';
+  const configured = process.env.LUCKYSTAR_ADMIN_PASSWORD;
+  let credentials = db.admin;
+  if (configured && configured !== retired) {
+    if (!credentials || !samePassword(configured, credentials)) credentials = hashPassword(configured);
+  } else if (!credentials || samePassword(retired, credentials)) {
+    const generated = randomBytes(24).toString('base64url');
+    savePassword(generated);
+    process.env.LUCKYSTAR_ADMIN_PASSWORD = generated;
+    credentials = hashPassword(generated);
+  }
+  if (credentials !== db.admin || db.admin.username !== username) {
+    db.admin = { username, salt: credentials.salt, hash: credentials.hash };
+    db.adminSessions = [];
+    persist();
+  }
 }
 
 export function sessionUser(token) {
@@ -150,7 +164,8 @@ export function sessionUser(token) {
   const now = Date.now();
   const session = db.sessions.find((item) => item.token === token && item.expiresAt > now);
   if (!session) return null;
-  return db.users.find((user) => user.id === session.userId) ?? null;
+  const user = db.users.find(item => item.id === session.userId);
+  return user && !reservedName(user.username) ? user : null;
 }
 
 export function snapshot(user) {
@@ -224,6 +239,7 @@ export function register({ username, password, email, inviteCode }) {
     const mail = String(email ?? '').trim().toLowerCase();
     const code = String(inviteCode ?? '').trim().toUpperCase();
     if (!name) throw httpError(400, '请填写用户名');
+    if (reservedName(name)) throw httpError(400, '该用户名不可用，请换一个名字');
     if (!validEmail(mail)) throw httpError(400, '请填写有效邮箱');
     if (secret.length > 64) throw httpError(400, '密码不能超过 64 位');
     if (db.users.some((user) => user.username.toLowerCase() === name.toLowerCase())) {
@@ -330,6 +346,7 @@ export function login({ username, password }) {
   return mutate(() => {
     const name = String(username ?? '').trim();
     const secret = String(password ?? '');
+    if (reservedName(name)) throw httpError(401, '账号或密码不对');
     const user = db.users.find((item) => item.username.toLowerCase() === name.toLowerCase());
     if (!user || !samePassword(secret, user)) throw httpError(401, '账号或密码不对');
     if (user.email && !user.verifiedAt) throw httpError(403, '这个账号还没激活，请先填写邮箱里的验证码');
@@ -339,6 +356,8 @@ export function login({ username, password }) {
 }
 
 function openSession(userId) {
+  const user = db.users.find(item => item.id === userId);
+  if (!user || reservedName(user.username)) throw httpError(403, '该账号无法登录');
   const token = randomBytes(24).toString('hex');
   db.sessions.push({
     token,
@@ -522,7 +541,6 @@ export function adminUser(token) {
 
 export function adminLogin({ username, password }) {
   return mutate(() => {
-    ensureAdmin();
     const name = String(username ?? '').trim();
     const secret = String(password ?? '');
     if (!db.admin || name !== db.admin.username || !samePassword(secret, db.admin)) {

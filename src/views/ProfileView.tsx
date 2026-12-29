@@ -25,7 +25,7 @@ export function ProfileView({
         <section className="sheet">
           <p className="eyebrow">香客簿</p>
           <h1>生辰八字</h1>
-          <p className="lead">填写姓名、出生年月日和性别。保存后生成八字，并按年龄设定头像。</p>
+          <p className="lead">香客资料为选填，不影响入寺参礼。保存后生成八字，并按年龄设定头像。</p>
           {profile ? (
             <p className="who">
               {profile.name} · {profile.gender === 'male' ? '男' : '女'} · {solarText(profile.year, profile.month, profile.day)} · {lunarText(profile.year, profile.month, profile.day)} · {pad(profile.hour)}:{pad(profile.minute)} · {findCity(profile.cityId).name}
@@ -34,7 +34,7 @@ export function ProfileView({
           <ProfileForm
             initial={profile}
             title={profile ? '修改资料' : '基础信息'}
-            submitLabel={profile ? '保存并生成八字' : '保存并入寺'}
+            submitLabel="保存并生成八字"
             onSubmit={onSave}
           />
           <PrivacyNote compact />

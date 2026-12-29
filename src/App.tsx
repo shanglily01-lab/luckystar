@@ -27,6 +27,29 @@ if (retryView === 'account' || retryView === 'profile' || retryView === 'bag' ||
 let visitSent = false;
 const NIGHT_KEY = 'luckystar.temple.night';
 
+export function AdminApp() {
+  return (
+    <div className="app">
+      <header className="topbar">
+        <div className="frame bar">
+          <div className="bar-row">
+            <a className="brand" href="/">
+              <span className="seal">栖</span>
+              <span>
+                <strong>栖云寺</strong>
+                <small>后台管理</small>
+              </span>
+            </a>
+          </div>
+        </div>
+      </header>
+      <main className="frame">
+        <Suspense fallback={<p role="status">正在加载管理页面…</p>}><AdminView /></Suspense>
+      </main>
+    </div>
+  );
+}
+
 export function App() {
   const { session, ready, activate } = useAuth();
   const [history, setHistory] = useState<ViewId[]>(initialViews);
@@ -76,8 +99,8 @@ export function App() {
         params.delete('activate');
         const query = params.toString();
         window.history.replaceState({}, '', query ? `${window.location.pathname}?${query}` : window.location.pathname);
-        setFlash({ text: '邮箱已激活，注册金币与供品已到账。请填写姓名、生辰和性别。' });
-        setHistory(['temple', 'account']);
+        setFlash({ text: '邮箱已激活，注册金币与供品已到账。', temporary: true });
+        setHistory(['temple']);
       })
       .catch((reason) => {
         setFlash({ text: reason instanceof Error ? reason.message : '账户激活未完成' });
@@ -86,11 +109,10 @@ export function App() {
   }, [ready, activate]);
 
   function save(next: Profile) {
-    const first = !profile;
     if(!uid) return;
     saveProfile(next,profileKey);
     setFlash({ text: '资料已保存', temporary: true });
-    setHistory(first ? ['temple'] : ['temple', 'account']);
+    setHistory(['temple', 'account']);
   }
 
   function open(next: ViewId) {
@@ -118,14 +140,6 @@ export function App() {
     open('auth');
   }
 
-  function afterAuth() {
-    if (!profile) {
-      setFlash(null);
-      setHistory(['temple', 'account']);
-      return;
-    }
-    back();
-  }
 
   function rememberInvite(code: string) {
     const next = code.trim().toUpperCase();
@@ -134,10 +148,9 @@ export function App() {
   }
 
   const loggedIn = Boolean(session?.user);
-  const isAdmin = window.location.pathname === '/admin' || window.location.pathname.startsWith('/admin/');
 
   useEffect(() => {
-    if (isAdmin || visitSent) return;
+    if (visitSent) return;
     visitSent = true;
     fetch('/api/visit', {
       method: 'POST',
@@ -147,30 +160,7 @@ export function App() {
     }).then(response=>response.json()).then(({entranceCount})=>{
       if (Number.isSafeInteger(entranceCount) && entranceCount >= 100) setEntranceCount(entranceCount);
     }).catch(() => undefined);
-  }, [isAdmin]);
-
-  if (isAdmin) {
-    return (
-      <div className="app">
-        <header className="topbar">
-          <div className="frame bar">
-            <div className="bar-row">
-              <a className="brand" href="/">
-                <span className="seal">栖</span>
-                <span>
-                  <strong>栖云寺</strong>
-                  <small>后台管理</small>
-                </span>
-              </a>
-            </div>
-          </div>
-        </header>
-        <main className="frame">
-          <Suspense fallback={<p role="status">正在加载管理页面…</p>}><AdminView /></Suspense>
-        </main>
-      </div>
-    );
-  }
+  }, []);
 
   return (
     <div className={view === 'temple' ? 'app is-temple' : view === 'auth' ? 'app is-auth' : 'app'} data-night={view === 'temple' && night}>
@@ -199,7 +189,7 @@ export function App() {
               </button>
             )}
             {view === 'temple' && <SoundSwitch />}
-            {view === 'temple' && loggedIn && profile && (
+            {view === 'temple' && loggedIn && (
               <button className="account-chip pack-link" onClick={() => open('bag')} aria-label="打开背包">背包</button>
             )}
             {view === 'auth' ? (
@@ -250,7 +240,6 @@ export function App() {
           <TempleView key={uid??"guest"}
             profile={profile}
             onLogin={() => openAuth('login')}
-            onAccount={() => open('account')}
             onCheckin={() => open('checkin')}
             entranceCount={entranceCount}
             homeKey={templeHome}
@@ -263,14 +252,13 @@ export function App() {
             initialMode={authMode}
             inviteCode={inviteCode}
             onInviteCode={rememberInvite}
-            onDone={afterAuth}
+            onDone={back}
           />
         ) : null}
         {view === 'account' ? (
           <AccountView key={uid??"guest"}
             profile={profile}
             onLogin={() => openAuth('login')}
-            onSave={save}
             onOpen={open}
           />
         ) : null}
@@ -283,7 +271,6 @@ export function App() {
           <TempleView key={uid??"guest"}
             profile={profile}
             onLogin={() => openAuth('login')}
-            onAccount={() => open('account')}
             onCheckin={() => open('checkin')}
             entranceCount={entranceCount}
           />

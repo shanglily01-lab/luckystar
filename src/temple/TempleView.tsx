@@ -14,11 +14,11 @@ import { useAuth } from '../auth';
 import type { Profile } from '../types';
 import { entryLabel, hallOf, nextHall, prevHall, type HallId } from './catalog';
 import { loadBook, saveBook, type Book } from './records';
-import { VisitorNeedProfile, VisitorWash } from './VisitorPresence';
+import { VisitorWash } from './VisitorPresence';
 import { HallRite } from './HallRite';
 import { PaperRite, TowerPrayer, YardRite } from './Rite';
 import { BURN_MS, burnState, clearBowed, clearBurns, loadBowed, loadBurns, loadNoticed, markBurn, markNoticed, saveBowed, type BurnMap } from './burn';
-import { visitorFromProfile } from './visitor';
+import { defaultVisitor, visitorFromProfile } from './visitor';
 import { Panorama } from './Panorama';
 import { approachRoad, hallLabel, parseRoad, roadPlace, roadScene, type Place } from './roads';
 
@@ -113,7 +113,6 @@ function YardCenser({ burn, count, onOpen }: { count:number;burn: 'none' | 'lit'
 export function TempleView({
   profile,
   onLogin,
-  onAccount,
   onCheckin,
   trip, onArrive,
   entranceCount,
@@ -121,7 +120,6 @@ export function TempleView({
 }: {
   profile: Profile | null;
   onLogin: () => void;
-  onAccount: () => void;
   onCheckin: () => void;
   trip?: Trip | null;
   onArrive?: () => void;
@@ -138,7 +136,7 @@ export function TempleView({
     void fetch('/api/hall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hall:place,action,userId:uid})}).catch(()=>{});
   }
   useEffect(()=>{track('visit')},[place]);
-  const visitor = visitorFromProfile(profile);
+  const visitor = visitorFromProfile(profile) ?? defaultVisitor;
   const [washed, setWashed] = useState(() => sessionStorage.getItem('luckystar.washed.'+uid) === '1');
   const [washing, setWashing] = useState(false);
   const [offered,setOffered]=useState<string[]>(()=>{
@@ -226,7 +224,6 @@ export function TempleView({
 
   useEffect(() => {
     if (!destination) return;
-    if (!visitor) { onArrive?.(); travel(null); onAccount(); return; }
     if (!washed) {
       onArrive?.();
       setPlace('path');
@@ -283,13 +280,7 @@ export function TempleView({
     catch{ setDoorNote('本机存储空间不足，本次记录未保存，请勿重复消耗供品。') }
   }
 
-  function requestProfile() {
-    if (session?.user) onAccount();
-    else onLogin();
-  }
-
   function wash() {
-    if (!visitor) return requestProfile();
     if (washed || washing) return;
     setDoorNote('');
     setWashing(true);
@@ -325,7 +316,6 @@ export function TempleView({
   }
 
   function walkOn(id: HallId) {
-    if (!visitor) return requestProfile();
     setEntered(false);
     setGuideOpen(false);
     setMemorialId('');
@@ -341,7 +331,6 @@ export function TempleView({
   }
 
   function enterFromGate() {
-    if (!visitor) return requestProfile();
     if (!washed) {
       setDoorNote('请先于左侧净手钵前净手。');
       return;
@@ -363,7 +352,6 @@ export function TempleView({
   }
 
   function goHall(id: HallId) {
-    if (!visitor) return requestProfile();
     setEntered(false);
     setGuideOpen(false);
     setMemorialId('');
@@ -403,9 +391,8 @@ export function TempleView({
       <section className="temple is-stage">
         <StageFill src="/temple/gate.jpg?v=12" />
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(uid,id))} />
-        {!visitor && <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
-        {washing && visitor ? <VisitorWash onDone={finishWash} onCancel={() => setWashing(false)} /> : null}
-        <ScenePan watch="gate" title="山門" entrances={washed ? <MainAction label="入寺 · 往客堂" onClick={enterFromGate} /> : visitor && !washing && <MainAction label="净手" onClick={wash} />} note={hallOf('gate').note} etiquette={hallOf('gate').etiquette}>
+        {washing ? <VisitorWash onDone={finishWash} onCancel={() => setWashing(false)} /> : null}
+        <ScenePan watch="gate" title="山門" entrances={washed ? <MainAction label="入寺 · 往客堂" onClick={enterFromGate} /> : !washing && <MainAction label="净手" onClick={wash} />} note={hallOf('gate').note} etiquette={hallOf('gate').etiquette}>
         <figure className="scene scene-gate">
           <img className="facade" {...sceneImage('/temple/gate.jpg?v=12')} alt="棲雲寺" />
           <NightLights src={'/temple/gate.jpg?v=12'} />
@@ -428,7 +415,7 @@ export function TempleView({
             {doorNote || (
               <>
                 {mark ? `今日农历${mark}。` : ''}
-                {!visitor ? '请先登录并登记香客资料，再净手入寺。' : washing ? '正在净手。' : washed ? '净手已毕，请入山门。' : '左侧净手，右侧可阅入寺须知。'}
+                {washing ? '正在净手。' : washed ? '净手已毕，请入山门。' : '左侧净手，右侧可阅入寺须知。'}
               </>
             )}
           </p>
@@ -439,7 +426,6 @@ export function TempleView({
         </ScenePan>
         <SceneDock
           actions={[
-            ...(!visitor && !session?.user ? [{label:'登录入寺',onClick:onLogin,primary:true}] : []),
             { label: '入寺须知', onClick: () => setPanel('guide') },
             { label: '出寺', onClick: leave },
             { label: '快速到达', onClick: openMap },
@@ -453,9 +439,7 @@ export function TempleView({
     return (
       <Panorama
         current={mapFrom}
-        visitor={visitor}
         loggedIn={Boolean(session?.user)}
-        onFill={session?.user ? onAccount : onLogin}
         onPick={goHall}
         onBack={closeMap}
         onGate={() => setPlace('path')}
@@ -474,7 +458,6 @@ export function TempleView({
       <section className="temple is-stage">
         <StageFill src={scene.src} />
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(uid,id))} />
-        {!visitor && <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
         <ScenePan watch={place} title={behind + ' · 往' + ahead}>
         <figure className={scene.src.includes('road-gate-office') ? 'scene scene-road scene-road-office' : 'scene scene-road'}>
           <img className="facade" {...sceneImage(scene.src)} alt={`${behind}通往${ahead}的山路`} />
@@ -561,7 +544,6 @@ export function TempleView({
       <section className="temple is-stage is-rite">
         <StageFill src={scene?.cover || ''} />
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(uid,id))} />
-        {visitor ? null : <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
         {quickShop}
         <YardRite
           key={`${hall.id}-incense`}
@@ -602,7 +584,6 @@ export function TempleView({
       <section className="temple is-stage is-rite">
         <StageFill src={scene?.cover || ''} />
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(uid,id))} />
-        {visitor ? null : <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
         {quickShop}
         <PaperRite
           key={`${hall.id}-paper`}
@@ -667,8 +648,7 @@ export function TempleView({
     <section className="temple is-stage">
       <StageFill src={picture || scene?.cover || ''} />
       <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(uid,id))} />
-      {!visitor && <VisitorNeedProfile loggedIn={Boolean(session?.user)} onFill={session?.user ? onAccount : onLogin} />}
-      {washing && visitor && hall.id === 'gate' ? <VisitorWash onDone={finishWash} onCancel={() => setWashing(false)} /> : null}
+      {washing && hall.id === 'gate' ? <VisitorWash onDone={finishWash} onCancel={() => setWashing(false)} /> : null}
       {kneelSeat && prayerHall && (
         <HallRite hall={hall} visitor={visitor} seat={kneelSeat} onSeat={chooseSeat} photo={picture!}
           onCancel={()=>setKneelSeat(null)}

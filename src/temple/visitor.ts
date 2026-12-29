@@ -54,12 +54,15 @@ function look(id: VisitorId, gender: Gender, band: AgeBand, hint: string): Visit
   };
 }
 
+// Visual fallback only. No personal details are inferred or stored.
+export const defaultVisitor = look('man-young', 'male', 'young', '青衣入寺');
+
 export const VISITORS: VisitorLook[] = [
   look('man-child', 'male', 'child', '牵衣入寺'),
   look('woman-child', 'female', 'child', '牵衣入寺'),
   look('man-teen', 'male', 'teen', '随喜入寺'),
   look('woman-teen', 'female', 'teen', '随喜入寺'),
-  look('man-young', 'male', 'young', '青衣入寺'),
+  defaultVisitor,
   look('woman-young', 'female', 'young', '素衣入寺'),
   look('man-middle', 'male', 'middle', '稳步入寺'),
   look('woman-middle', 'female', 'middle', '缓步入寺'),

@@ -6,12 +6,18 @@
     <title>栖云寺</title>
     <meta
       name="description"
-      content="栖云寺：入寺礼佛，登记生辰后按香客身份游览。"
+      content="栖云寺，游客可直接入寺参礼，注册后可自愿登记香客资料。"
     />
     <link rel="icon" href="/favicon.ico" sizes="any" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="preload" as="fetch" href="/api/me" crossorigin="use-credentials" />
+    <script>
+      if (!/^\/admin\/?$/.test(location.pathname)) {
+        const link = document.createElement('link');
+        Object.assign(link, { rel: 'preload', as: 'fetch', href: '/api/me', crossOrigin: 'use-credentials' });
+        document.head.append(link);
+      }
+    </script>
     <link rel="preload" as="image" media="(max-width: 820px), (max-height: 500px)" href="/src/generated/temple/panorama-960.webp" fetchpriority="high" />
     <link rel="preload" as="image" media="(min-width: 821px) and (min-height: 501px)" href="/temple/panorama.jpg?v=1" fetchpriority="high" />
   </head>

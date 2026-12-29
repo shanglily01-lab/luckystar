@@ -149,7 +149,13 @@ export function ShrineTower(props: Props) {
   return (
     <section className="tower-interior" aria-label="延寿塔内">
       <header className="tower-head">
-        <button onClick={onClose}>‹ 出塔</button>
+        <button type="button" className="tower-exit" onClick={onClose}>
+          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none"
+            stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M8 4 2 10l6 6M2 10h16" />
+          </svg>
+          出塔
+        </button>
         <h1>延寿塔</h1>
         <button onClick={() => open('list')}>我的供奉 · {active.length}</button>
       </header>

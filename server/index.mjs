@@ -2,7 +2,7 @@ import { createReadStream, existsSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadEnv, publicOrigin, sendActivation } from './mail.mjs';
+import { loadEnv, saveAdminPassword, publicOrigin, sendActivation } from './mail.mjs';
 import {
   archive,coinLog,hallEvent,operations,changeSetting,
   activate,
@@ -36,7 +36,7 @@ import {
 import { clientIp } from './visits.mjs';
 
 loadEnv();
-prepareAdmin();
+prepareAdmin(saveAdminPassword);
 
 const dist = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'dist');
 const host = process.env.LUCKYSTAR_HOST || '127.0.0.1';
@@ -187,7 +187,7 @@ function sessionCookie(token, maxAge) {
 }
 
 function adminCookie(token, maxAge) {
-  return `ls_admin=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${maxAge}`;
+  return `ls_admin_v2=${token}; HttpOnly; SameSite=Strict; Path=/api/admin; Max-Age=${maxAge}`;
 }
 
 async function deliverActivation(result) {
@@ -225,8 +225,9 @@ const server = createServer(async (req, res) => {
   }
   try {
     const token = readCookie(req, 'ls_session');
-    const user = sessionUser(token);
-    const admin = adminUser(readCookie(req, 'ls_admin'));
+    const adminRoute = url.pathname.startsWith('/api/admin/');
+    const user = adminRoute ? null : sessionUser(token);
+    const admin = adminRoute ? adminUser(readCookie(req, 'ls_admin_v2')) : null;
 
     if(['/api/archive','/api/ledger','/api/hall','/api/feedback'].includes(url.pathname)){
       if(!user) throw httpError(401,'请先登录');
@@ -269,7 +270,7 @@ const server = createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && url.pathname === '/api/admin/logout') {
-      await adminLogout(readCookie(req, 'ls_admin'));
+      await adminLogout(readCookie(req, 'ls_admin_v2'));
       send(res, 200, { admin: null }, adminCookie('', 0));
       return;
     }
@@ -283,7 +284,7 @@ const server = createServer(async (req, res) => {
       if(url.pathname==='/api/admin/feedback'){
         if(req.method==='GET') return send(res,200,adminFeedback());
         if(req.method!=='POST'||req.headers['content-type']?.split(';')[0].trim()!=='application/json'||req.headers['sec-fetch-site']==='cross-site') throw httpError(400,'请求无效');
-        return send(res,200,await reviewFeedback(readCookie(req,'ls_admin'),await readBody(req)));
+        return send(res,200,await reviewFeedback(readCookie(req,'ls_admin_v2'),await readBody(req)));
       }
       if(url.pathname==='/api/admin/operations'){
         if(req.method==='POST'&&req.headers['content-type']?.startsWith('application/json')) return send(res,200,await changeSetting(admin,await readBody(req)));
@@ -303,7 +304,7 @@ const server = createServer(async (req, res) => {
           return;
         }
         const body = await readBody(req);
-        send(res, 200, await grantCoins(readCookie(req, 'ls_admin'), body));
+        send(res, 200, await grantCoins(readCookie(req, 'ls_admin_v2'), body));
         return;
       }
       if (req.method === 'GET' && url.pathname === '/api/admin/overview') {

@@ -25,6 +25,16 @@ export function loadEnv() {
   }
 }
 
+export function saveAdminPassword(password) {
+  const file = join(root, '.env');
+  const previous = existsSync(file) ? readFileSync(file, 'utf8') : '';
+  const entry = 'LUCKYSTAR_ADMIN_PASSWORD=' + password;
+  const key = /^[^\S\r\n]*LUCKYSTAR_ADMIN_PASSWORD[ \t]*=.*$/gm;
+  const content = key.test(previous) ? previous.replace(key, entry) :
+    previous + (previous && !previous.endsWith('\n') ? '\n' : '') + entry + '\n';
+  writeFileSync(file, content, { mode: 0o600 });
+}
+
 export function publicOrigin() {
   return (process.env.LUCKYSTAR_PUBLIC_ORIGIN || 'http://127.0.0.1:5173').replace(/\/$/, '');
 }

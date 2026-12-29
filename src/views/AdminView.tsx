@@ -110,7 +110,7 @@ export function AdminView() {
   const [reportVersion, refreshReports] = useState(0);
   const [admin, setAdmin] = useState<AdminInfo | null>(null);
   const [ready, setReady] = useState(false);
-  const [username, setUsername] = useState('admin');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
