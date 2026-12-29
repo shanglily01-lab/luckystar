@@ -1,6 +1,6 @@
 import {useState,useEffect,useRef,type ReactNode} from 'react';
 import {hallOf,type HallId} from './catalog';
-import {sceneImage} from './images';
+import {DetailContext,sceneImage} from './images';
 export function Plaque({ text }: { text: string }) {
   const chars = [...text];
   return (
@@ -108,7 +108,7 @@ export function ScenePan({ watch, title, focus, note, etiquette, entrances, chil
         {zoomed ? '恢复全景' : '放大细看'}
       </button>
     </div>
-    <div className={zoomed ? 'scene-pan is-zoomed' : 'scene-pan'} ref={ref}>{children}</div>
+    <div className={zoomed ? 'scene-pan is-zoomed' : 'scene-pan'} ref={ref}><DetailContext.Provider value={zoomed}>{children}</DetailContext.Provider></div>
     {entrances}
     {note && !zoomed && <div className="scene-context">
       <p>{note}</p>

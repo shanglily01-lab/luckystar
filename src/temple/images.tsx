@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from 'react';
+import { createContext, useContext, useId, type CSSProperties } from 'react';
 
 import compactPanorama from '../generated/temple/panorama-960.webp';
 
@@ -20,12 +20,29 @@ export function imageUrl(src: string, width = 0) {
   return variants[`../generated/temple/${name}-${width}.webp`] ?? src;
 }
 
-export function sceneImage(src: string) {
+export function saveData() {
+  const connection = (navigator as Navigator & {connection?: {saveData?:boolean}}).connection;
+  return document.documentElement.dataset.quality === 'low' || !!connection?.saveData;
+}
+
+export function nicheAtlas() {
+  return imageUrl('/temple/tower/niches.png', mobileAssets() ? (saveData() ? 576 : 864) : 1440);
+}
+
+export const DetailContext = createContext(false);
+
+export function ScenePhoto({src, className, alt}: {src:string; className:string; alt:string}) {
+  const detail = useContext(DetailContext);
+  return <img className={className} {...sceneImage(src, detail)} alt={alt} decoding="async" />;
+}
+
+export function sceneImage(src: string, detail = false) {
   const medium = imageUrl(src, 1440);
   const quality=document.documentElement.dataset.quality;
   if(mobileAssets()) {
-    if(medium!==src)return {src:medium,width:16,height:9};
-    if(src.includes('/road-')&&imageUrl(src,960)!==src)return {src:imageUrl(src,960),width:16,height:9};
+    const width = detail ? (medium === src ? 1280 : 1440) : saveData() ? 720 : 960;
+    const compactSrc = imageUrl(src, width);
+    if (compactSrc !== src) return {src:compactSrc, width:16, height:9};
   }
   if(medium!==src&&quality==='medium')return {src:imageUrl(src,1920),width:16,height:9};
   if(medium!==src&&quality==='high')return {src,width:16,height:9};
@@ -61,6 +78,6 @@ export function HandImage({ src }: { src: string }) {
         <feMerge><feMergeNode in="smoke" /><feMergeNode in="hands" /></feMerge>
       </filter>
     </svg>}
-    <img src={imageUrl(src)} alt="" style={matte ? { '--hand-matte': `url(#${id})` } as CSSProperties : undefined} />
+    <img src={imageUrl(src,mobileAssets()?640:0)} alt="" style={matte ? { '--hand-matte': `url(#${id})` } as CSSProperties : undefined} />
   </>;
 }

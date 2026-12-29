@@ -1,3 +1,4 @@
+import { sceneImage } from './images';
 import {useRef,useState,type CSSProperties} from 'react';
 import type {HallId} from './catalog';
 import './attendants.css';
@@ -44,7 +45,7 @@ export function Attendants({hall,photo,interactive=false}:{hall:HallId;photo:str
     })}
     {interactive&&<dialog className="statue-detail" ref={dialog} aria-label="造像细赏" onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
       {id===hall&&<div className="statue-crop" style={{
-        backgroundImage:'url("'+photo+'")',backgroundSize:64000/width+'% auto',
+        backgroundImage:'url("'+sceneImage(photo,true).src+'")',backgroundSize:64000/width+'% auto',
         backgroundPosition:(x-width/2)*100/(640-width)+'% '+(y-width/2)*100/(360-width)+'%'
       }}>
         <i className="face-tile" style={{...tile(index),width:100/1.72+'%'}} aria-hidden="true"/>

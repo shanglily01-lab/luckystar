@@ -67,6 +67,10 @@
   transform-origin:0 0; backface-visibility:hidden;
   background:#240e04; transition:top .3s, transform .36s ease;
 }
+/* Portrait screens cannot see the outer four bays on either side. */
+@container (max-aspect-ratio:1/1) {
+  .tower-bay[data-peripheral] { visibility:hidden; }
+}
 .tower-bay::before,.tower-bay > span {
   content:""; position:absolute; width:100%; left:0; height:calc(.49 * var(--height)); bottom:100%;
   background:linear-gradient(#29180f,#734329 12%,#241208 19%,#100905 76%,#9a612c 85%,#3b1a0d);
@@ -74,7 +78,7 @@
 }
 .tower-bay > span { top:100%; bottom:auto; font-size:calc(.22 * var(--height)); line-height:calc(.49 * var(--height)); color:#e9b976; }
 .tower-interior .tower-cell,.tower-icon {
-  display:block; background:#1b0d08 url('/temple/tower/niches.png') 0 center / 300% 100% no-repeat;
+  display:block; background:#1b0d08 var(--niche-atlas) 0 center / 300% 100% no-repeat;
   border:0; border-radius:0; padding:0; width:100%; height:var(--height);
 }
 .tower-cell.vacant { box-shadow:inset 0 0 0 200px #10080773; }

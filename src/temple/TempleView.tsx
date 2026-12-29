@@ -8,7 +8,7 @@ import { Inventory, QuickShop, type Trip } from './Inventory';
 import { Altar, clearAltar } from './Altar';
 import { NightLights } from './NightLights';
 import { Censer, PaperFurnace } from './Vessels';
-import { sceneImage } from './images';
+import { nicheAtlas, saveData, ScenePhoto, sceneImage } from './images';
 import { lazy, useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../auth';
 import type { Profile } from '../types';
@@ -22,7 +22,8 @@ import { defaultVisitor, visitorFromProfile } from './visitor';
 import { Panorama } from './Panorama';
 import { approachRoad, hallLabel, parseRoad, roadPlace, roadScene, type Place } from './roads';
 
-const ShrineTower = lazy(()=>import('./ShrineTower').then(m=>({default:m.ShrineTower})));
+const loadTower = () => import('./ShrineTower').then(m => ({default:m.ShrineTower}));
+const ShrineTower = lazy(loadTower);
 
 const PLAQUES: Partial<Record<HallId, string>> = {
   gate: '棲雲寺',
@@ -171,8 +172,18 @@ export function TempleView({
     return () => { active = false; };
   }, [date, place]);
   useEffect(()=>{
+    if (saveData()) return;
+    if (place === 'tower') {
+      // Start the module and the shared image together while the courtyard is visible.
+      void loadTower().catch(() => {});
+      const atlas = new Image();
+      atlas.fetchPriority = 'low';
+      atlas.src = nicheAtlas();
+      void atlas.decode().catch(() => {});
+      return;
+    }
     const road=parseRoad(place);
-    if(!road||document.documentElement.dataset.quality==='low')return;
+    if (!road) return;
     const src=SCENES[road.to]?.cover;
     if(!src)return;
     const timer=setTimeout(()=>{
@@ -394,7 +405,7 @@ export function TempleView({
         {washing ? <VisitorWash onDone={finishWash} onCancel={() => setWashing(false)} /> : null}
         <ScenePan watch="gate" title="山門" entrances={washed ? <MainAction label="入寺 · 往客堂" onClick={enterFromGate} /> : !washing && <MainAction label="净手" onClick={wash} />} note={hallOf('gate').note} etiquette={hallOf('gate').etiquette}>
         <figure className="scene scene-gate">
-          <img className="facade" {...sceneImage('/temple/gate.jpg?v=12')} alt="棲雲寺" />
+          <ScenePhoto className="facade" src={'/temple/gate.jpg?v=12'} alt="棲雲寺" />
           <NightLights src={'/temple/gate.jpg?v=12'} />
           <Plaque text="棲雲寺" />
           <span className="couplet right tone-red" data-verse={COUPLETS.gate!.upper}>{[...COUPLETS.gate!.upper].map((ch,index)=><i key={index}>{ch}</i>)}</span>
@@ -460,7 +471,7 @@ export function TempleView({
         <BurnNotices halls={spentHalls} onAck={(id) => setNoticed(markNoticed(uid,id))} />
         <ScenePan watch={place} title={behind + ' · 往' + ahead}>
         <figure className={scene.src.includes('road-gate-office') ? 'scene scene-road scene-road-office' : 'scene scene-road'}>
-          <img className="facade" {...sceneImage(scene.src)} alt={`${behind}通往${ahead}的山路`} />
+          <ScenePhoto className="facade" src={scene.src} alt={`${behind}通往${ahead}的山路`} />
           <NightLights src={scene.src} /><Breeze/>
           {scene.src.includes('road-gate-office') ? (
             <>
@@ -680,7 +691,7 @@ export function TempleView({
             ) : !panel && <MainAction {...mainAction} />}
             note={showInside ? hall.imageMeaning : hall.note} etiquette={hall.etiquette} watch={`${hall.id}:${showInside ? 'in' : 'yard'}`}>
           <figure className={`scene scene-${hall.id}${showInside ? ' is-inside' : ''}`}>
-            <img className={showInside ? 'inside' : 'facade'} {...sceneImage(picture || '')} alt={hall.name} />
+            <ScenePhoto className={showInside ? 'inside' : 'facade'} src={picture || ''} alt={hall.name} />
             <NightLights src={picture || ''} />
             {showInside&&picture&&<Attendants hall={hall.id} photo={picture} interactive={!panel&&!guideOpen}/> }
             {hall.id==='pool'&&<Pond/>}

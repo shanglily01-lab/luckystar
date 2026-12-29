@@ -1,3 +1,4 @@
+import { imageUrl, mobileAssets } from './images';
 import type { Ref } from 'react';
 import type { VisitorLook } from './visitor';
 import './pilgrim.css';
@@ -11,7 +12,8 @@ export function Pilgrim({ visitor, pose, seat, ref, onReady,onError }: {
   onReady?: () => void;
 }) {
   const who = visitor?.gender === 'female' ? 'woman' : 'man';
-  const src = '/temple/poses/' + who + '-' + pose + '.webp' + (pose==='stand'?'?v=8':'?v=7');
+  const original = '/temple/poses/' + who + '-' + pose + '.webp' + (pose==='stand'?'?v=8':'?v=7');
+  const src = mobileAssets() ? imageUrl(original,1152) : original;
   return <div ref={ref} className="pilgrim" data-pose={pose} data-seat={seat}
     data-age={visitor?.band} aria-hidden="true" style={{ backgroundImage: 'url('+src+')' }}>
     {onReady && <img hidden src={src} alt="" onLoad={onReady} onError={onError??onReady} />}

@@ -168,7 +168,16 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
                 if i==8:
                     p.locator('.tower-cell').first.wait_for(state='attached')
                     assert 0<p.locator('.tower-cell').count()<336
+                    cell=p.locator('.tower-cell').first
+                    atlas=cell.evaluate('el=>getComputedStyle(el).backgroundImage')
+                    assert 'niches-864' in atlas and '.webp' in atlas, atlas
                     p.get_by_label('向左转').click()
+                    p.locator('.storeys button').last.click()
+                    p.get_by_role('button',name='近观',exact=True).click()
+                    p.locator('.tower-levels button').first.click()
+                    assert cell.evaluate('el=>getComputedStyle(el).backgroundImage')==atlas
+                    p.locator('.tower-exit').click()
+                    p.locator('.tower-interior').wait_for(state='detached')
             print('Navigation',width,'passed')
             p.close()
         p=page(390,844)

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useRef } from 'react';
 import { Censer } from './Vessels';
 import type { VisitorLook } from './visitor';
 import { Pilgrim, renderBow } from './Pilgrim';
-import { imageUrl } from './images';
+import { imageUrl, mobileAssets } from './images';
 import './incense.css';
 
 export type IncenseStep = 'take' | 'light' | 'lighting' | 'hold' | 'insert' | 'inserting' | 'still' | 'bowing' | 'done';
@@ -46,7 +46,7 @@ export function IncenseStage({ step, visitor, sandal, spent, onComplete, onCount
   const ref = useRef<HTMLDivElement>(null);
   const avatar = useRef<HTMLDivElement>(null);
   const female = visitor?.gender === 'female';
-  const hands = imageUrl('/temple/pov-incense-'+(female?'woman':'man')+'-middle.png');
+  const hands = imageUrl('/temple/pov-incense-'+(female?'woman':'man')+'-middle.png',mobileAssets()?640:0);
   useEffect(() => {
     const el = ref.current!;
     if (step === 'take') return;

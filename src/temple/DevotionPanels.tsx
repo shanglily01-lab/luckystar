@@ -1,3 +1,4 @@
+import { imageUrl, mobileAssets } from './images';
 import {useState} from 'react';
 import {ARTICLES,DEAD_RELATIONS,WISH_KINDS} from './catalog';
 import type {Book} from './records';
@@ -15,7 +16,7 @@ export function Inquiry({ back }: { back: { id: string; name: string; mantra: st
   const [bowed, setBowed] = useState(false);
   return (
     <div className="inquiry">
-      <img src={BACK_SCENES[back.id] || ''} alt={back.name} />
+      <img src={imageUrl(BACK_SCENES[back.id] || '',mobileAssets()?640:0)} decoding="async" alt={back.name} />
       <p className="mantra">{back.mantra}</p>
       <p>{back.seek}</p>
       {bowed ? <p className="hint">问讯礼毕。</p> : <button className="rite-act" type="button" onClick={() => setBowed(true)}>合掌问讯</button>}

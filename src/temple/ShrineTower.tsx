@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { HOPES, RELATIONS } from './catalog';
 import { activeShrines, addYear, type Book, type Deity, type Shrine } from './records';
+import { nicheAtlas } from './images';
 import './tower.css';
 
 const floors = ['一', '二', '三', '四', '五', '六', '七'];
@@ -76,8 +77,8 @@ type Props = {
 export function ShrineTower(props: Props) {
   const { book, now, loggedIn, hasTicket, onClose, onLogin, onSave, onUse } = props;
   const votives = useMemo(()=>arrangeVotives(book.shrines), [book.shrines]);
-  const active = activeShrines(book, now);
-  const occupied = new Map(active.map(item => [locationOf(item), item]));
+  const active = useMemo(() => activeShrines(book, now), [book, now]);
+  const occupied = useMemo(() => new Map(active.map(item => [locationOf(item), item])), [active]);
   const initial = active.length ? locationOf(active[active.length - 1]) : 0;
   const [floor, setFloor] = useState(Math.floor(initial / perFloor));
   const [turn, setTurn] = useState(initial % columns);
@@ -90,7 +91,7 @@ export function ShrineTower(props: Props) {
   const [pending, setPending] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const drag = useRef<{ start: number; turn: number; moved: boolean } | null>(null);
+  const drag = useRef<{ start: number; turn: number; moved: boolean; width: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const sample = typeof picked === 'number' ? votives.get(picked) : undefined;
   const selected = typeof picked === 'number' ? occupied.get(picked) : undefined;
@@ -103,7 +104,7 @@ export function ShrineTower(props: Props) {
     else dialog.current?.close();
   }, [picked]);
 
-  function open(slot: number | 'list' | null) {
+  const open = useCallback((slot: number | 'list' | null) => {
     setConfirm(false);
     setCompleted(false);
     setMessage('');
@@ -114,7 +115,30 @@ export function ShrineTower(props: Props) {
     if (zoomRow !== null) setZoomRow(Math.floor(slot % perFloor / columns));
     setFigure(occupied.get(slot)?.deity ?? 'guanyin');
     setHope('平安');
-  }
+  }, [occupied, zoomRow]);
+
+  // Fractional turns change only the projection, not the buttons in each bay.
+  const bays = useMemo(() => Array.from({length:columns/2-1}, (_,i)=>wrap(front+i-columns/4+1)), [front]);
+  const cells = useMemo(() => {
+    const result: Record<number, React.ReactNode> = {};
+    for (const col of bays) {
+      result[col] = floors.map((_, n) => {
+        const row = 6 - n;
+        const slot = floor * perFloor + row * columns + col;
+        const votive = votives.get(slot);
+        const item = occupied.get(slot) ?? votive;
+        const deity = item?.deity ?? 'guanyin';
+        return (
+          <button key={slot} type="button" tabIndex={col === front && (zoomRow === null || row === zoomRow) ? 0 : -1}
+            className={`tower-cell ${zoomRow === row ? 'close-row' : ''} ${item ? 'lit '+deity : 'vacant'}`}
+            aria-label={address(slot) + (votive ? ' 生祠示例 '+statues[deity] : item ? ' 已供奉'+statues[deity] : ' 空龛')}
+            title={address(slot) + (votive ? ' · 生祠供奉示例' : item ? ' · 已供奉' : ' · 预览')}
+            onClick={() => open(slot)} />
+        );
+      });
+    }
+    return result;
+  }, [bays, floor, front, occupied, open, votives, zoomRow]);
 
   async function offer(data: FormData) {
     if (sample || pending || completed || typeof picked !== 'number') return;
@@ -147,7 +171,8 @@ export function ShrineTower(props: Props) {
   }
 
   return (
-    <section className="tower-interior" aria-label="延寿塔内">
+    <section className="tower-interior" aria-label="延寿塔内"
+      style={{'--niche-atlas': 'url("'+nicheAtlas()+'")'} as CSSProperties}>
       <header className="tower-head">
         <button type="button" className="tower-exit" onClick={onClose}>
           <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none"
@@ -171,7 +196,8 @@ export function ShrineTower(props: Props) {
         style={{'--radius': 1 / (2 * Math.tan(Math.PI / columns))} as CSSProperties}
         onPointerDown={e => {
           if (!e.isPrimary || e.button !== 0) return;
-          drag.current = { start: e.clientX, turn, moved: false };
+          const width = e.currentTarget.querySelector('.tower-bay')!.clientWidth / 2;
+          drag.current = { start: e.clientX, turn, moved: false, width };
         }}
         onPointerMove={e => {
           const d = drag.current;
@@ -183,8 +209,7 @@ export function ShrineTower(props: Props) {
             d.moved = true;
             setDragging(true);
           }
-          const width = e.currentTarget.querySelector('.tower-bay')!.clientWidth / 2;
-          setTurn(d.turn + dx / width);
+          setTurn(d.turn + dx / d.width);
         }}
         onPointerUp={() => { setDragging(false); setTurn(Math.round); }}
         onPointerCancel={() => { drag.current = null; setDragging(false); setTurn(Math.round); }}
@@ -195,25 +220,12 @@ export function ShrineTower(props: Props) {
         <div className="tower-camera">
           <div className="tower-cylinder">
             {/* Project each bay separately to avoid clipping the inner wall at the camera plane. */}
-            {Array.from({length:columns/2-1},(_,i)=>wrap(front+i-columns/4+1)).map(col => (
-              <div className="tower-bay" key={col} style={{
+            {bays.map((col, i) => (
+              <div className="tower-bay" key={col} data-peripheral={Math.abs(i - 11) > 7 || undefined} style={{
                 transform: `perspective(var(--distance)) translateZ(var(--distance)) rotateY(${(turn-col) * angle + .04}deg) translateZ(calc(-1 * var(--distance))) scale(.5) translate(-50%, -50%)`,
                 top: `calc(${verticalCenter - 3} * var(--height) / 2)`,
               }}>
-                {floors.map((_, n) => {
-                  const row = 6 - n;
-                  const slot = floor * perFloor + row * columns + col;
-                  const votive = votives.get(slot);
-                  const item = occupied.get(slot) ?? votive;
-                  const deity = item?.deity ?? 'guanyin';
-                  return (
-                    <button key={slot} type="button" tabIndex={col === front && (zoomRow === null || row === zoomRow) ? 0 : -1}
-                      className={`tower-cell ${zoomRow === row ? 'close-row' : ''} ${item ? 'lit '+deity : 'vacant'}`}
-                      aria-label={address(slot) + (votive ? ' 生祠示例 '+statues[deity] : item ? ' 已供奉'+statues[deity] : ' 空龛')}
-                      title={address(slot) + (votive ? ' · 生祠供奉示例' : item ? ' · 已供奉' : ' · 预览')}
-                      onClick={() => open(slot)} />
-                  );
-                })}
+                {cells[col]}
                 <span aria-hidden="true">{number(col)}</span>
               </div>
             ))}
