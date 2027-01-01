@@ -1,3 +1,4 @@
+import { ask } from '../components/Decision';
 import {Attendants} from './Attendants';
 import {Library, Inquiry, MemorialDesk, WishPool} from './DevotionPanels';
 import {Plaque,ScenePan,RouteBar,DoorHit,ScenePanel,StageFill,BurnNotices} from './SceneControls';
@@ -367,8 +368,11 @@ export function TempleView({
     setPlace(id==='gate'||!washed?'path':id);
   }
 
-  function requestLeave(){
-    if(window.confirm('出寺后将结束本次参礼，下次入寺需重新净手。确认出寺？'))leave();
+  async function requestLeave(){
+    if(await ask({
+      style:'leave',title:'此刻出寺？',message:'出寺将结束本次参礼。\n下次入寺时，请重新净手。',
+      cancel:'继续参礼',action:'确认出寺',
+    })) leave();
   }
 
   const navigation={route:mode,total:route.length,onMap:openMap};

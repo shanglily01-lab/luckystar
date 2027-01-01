@@ -35,6 +35,16 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
             p.goto(url)
             p.locator('.map-legend button').first.wait_for()
             return p
+        p=browser.new_page(viewport=dict(width=390,height=844))
+        p.set_default_timeout(5500)
+        p.goto(url)
+        p.get_by_role('button',name='注册',exact=True).first.click()
+        p.locator('form:has(input[name=username]) button[type=submit]').first.click()
+        p.locator('.field-notice').wait_for()
+        assert p.locator('input[name=username]').evaluate('e=>document.activeElement===e')
+        p.locator('input[name=username]').fill('tester')
+        assert not p.locator('.field-notice').count()
+        p.close()
         # A direct choice survives purification. A map preview restores the actual interior.
         p=browser.new_page(viewport=dict(width=320,height=568),is_mobile=True,has_touch=True)
         p.set_default_timeout(6000)
@@ -62,9 +72,15 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         p.locator('.route-next').click()
         p.locator('.scene-tower').wait_for()
         p.locator('.route-more').click()
-        p.once('dialog',lambda d:d.dismiss())
         p.locator('.scene-more').get_by_text('出寺').click()
+        p.locator('.decision').get_by_text('继续参礼').click()
         p.locator('.scene-tower').wait_for()
+        assert p.evaluate("sessionStorage.getItem('luckystar.washed.guest')")=='1'
+        p.locator('.route-more').click()
+        p.locator('.scene-more').get_by_text('出寺').click()
+        p.locator('.decision').get_by_text('确认出寺').click()
+        p.locator('.scene-map').wait_for()
+        assert not p.evaluate("sessionStorage.getItem('luckystar.washed.guest')")
         p.close()
         print('Route selection, map return, direct and scenic navigation passed')
         # A guest can enter and pray without a profile or an account.
@@ -219,7 +235,11 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
                     p.get_by_role('button',name='近观',exact=True).click()
                     p.locator('.tower-levels button').first.click()
                     assert cell.evaluate('el=>getComputedStyle(el).backgroundImage')==atlas
-                    p.locator('.tower-exit').click()
+                    exit_tower=p.locator('.tower-controls .tower-exit')
+                    assert p.locator('.tower-exit').count()==1
+                    box=exit_tower.bounding_box()
+                    assert box['y']>=height/2 and box['y']+box['height']<=height+1
+                    exit_tower.click()
                     p.locator('.tower-interior').wait_for(state='detached')
             print('Navigation',width,'passed')
             p.close()
@@ -282,16 +302,18 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         p.reload()
         p.locator('.map-legend button').nth(9).click()
         p.locator('.burner-left').click()
-        p.get_by_text('核对愿文',exact=True).click()
         p.get_by_text('确认焚化 · 纸钱一把',exact=True).click()
         p.locator('.paper-rite [role=status]').filter(has_text='焚化礼成').wait_for(timeout=12000)
         assert next(i['count'] for i in p.request.get(url+'/api/me').json()['bag'] if i['id']=='paper')==2
-        print('Paper passed')
+        p.locator('.paper-rite').wait_for(state='detached',timeout=3500)
+        p.locator('.scene-dizang:not(.is-inside)').wait_for()
+        assert not p.locator('.topbar [inert]').count()
+        print('Paper auto-return passed')
         p.reload()
         p.get_by_label('打开香客簿').click()
         p.get_by_text('资料管理 · 备份与恢复').click()
-        p.on('dialog',lambda d:d.accept())
         p.get_by_role('button',name='备份到云端').click()
+        p.locator('.decision').get_by_text('确认备份').click()
         p.get_by_text('已备份至本账号').wait_for()
         assert p.request.get(url+'/api/archive').json()['data']['profile']['name']=='测试'
         balance=p.request.get(url+'/api/me').json()['balance']
@@ -304,6 +326,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         p.goto(url+'/admin')
         p.get_by_role('button',name='意见箱').click()
         p.get_by_role('button',name='采纳并奖励 50 金币').click()
+        p.locator('.decision').get_by_text('采纳并发放').click()
         p.get_by_text('已采纳，50 金币已入账。').wait_for()
         assert p.request.get(url+'/api/me').json()['balance']==balance+50
         p.goto(url)
@@ -316,6 +339,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         p.get_by_text('运营管理').click()
         p.get_by_text('数据库备份').click()
         p.get_by_text('立即备份').click()
+        p.locator('.decision').get_by_text('确认备份').click()
         p.get_by_text('操作已完成').wait_for()
         assert p.request.get(url+'/api/admin/operations').json()['halls']['mahavira']['bow']==1
         assert not errors,errors
@@ -391,15 +415,16 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         assert '¥' not in d.inner_text()
         d.get_by_label('供奉者',exact=True).select_option(index=1)
         d.get_by_text('10 金币',exact=True).click()
-        p.once('dialog',lambda x:x.dismiss())
         d.locator('.tower-submit').click()
+        p.locator('.decision').get_by_text('返回修改').click()
         assert p.request.get(url+'/api/me').json()['balance']==before
-        p.on('dialog',lambda x:x.accept())
         d.locator('.tower-submit').click()
+        p.locator('.decision').get_by_text('扣款供奉').click()
         d.get_by_text('返回塔内').click()
         p.get_by_text('我的供奉',exact=False).first.click()
         d.locator('.tower-record').last.click()
         d.get_by_text('确认续供',exact=False).click()
+        p.locator('.decision').get_by_text('扣款续供').click()
         d.get_by_text('返回塔内').click()
         assert p.request.get(url+'/api/me').json()['balance']==before-20
         assert not errors,errors

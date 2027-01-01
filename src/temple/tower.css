@@ -11,22 +11,22 @@
 .tower-interior button:focus-visible { outline:2px solid #ffe1a2; outline-offset:-3px; }
 .tower-interior button:hover { color:#fff1c9; border-color:#d59e59; }
 .tower-head { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; padding:12px 4%; }
-.tower-head button.tower-exit {
-  justify-self:start; display:inline-flex; align-items:center; justify-content:center; gap:6px;
+.tower-controls button.tower-exit {
+  min-width:clamp(84px,10vw,140px); white-space:nowrap;
   padding:7px clamp(10px, 2vw, 18px); min-height:44px;
   font-size:16px; font-weight:700; color:#391a07;
   background:linear-gradient(#ffeaa3,#ffc044);
   border:1px solid #fff1b4; border-radius:9px;
   box-shadow:inset 0 -2px 0 #ae5d1c66, 0 2px 12px #ffb63338;
 }
-.tower-head button.tower-exit:hover { color:#301504; background:#ffe497; border-color:#fff4d1; }
-.tower-head button.tower-exit:active { background:#ffbd45; box-shadow:inset 0 2px 3px #8c460b55; }
-.tower-head button.tower-exit:focus-visible { outline:2px solid #572507; outline-offset:-4px; }
+.tower-controls button.tower-exit:hover { color:#301504; background:#ffe497; border-color:#fff4d1; }
+.tower-controls button.tower-exit:active { background:#ffbd45; box-shadow:inset 0 2px 3px #8c460b55; }
+.tower-controls button.tower-exit:focus-visible { outline:2px solid #572507; outline-offset:-4px; }
 @media (max-height:500px) {
-  .tower-head button.tower-exit { min-height:36px; padding:5px 10px; font-size:15px; }
+  .tower-controls button.tower-exit { min-height:36px; padding:5px 10px; font-size:15px; }
 }
 .tower-head button:last-child { justify-self:end; }
-.tower-head h1 { margin:0; font-size:23px; letter-spacing:.26em; color:#ffdda1; }
+.tower-head h1 { grid-column:2; margin:0; font-size:23px; letter-spacing:.26em; color:#ffdda1; }
 .tower-head h1::before,.tower-head h1::after { content:""; display:inline-block; width:55px; margin:0 15px; height:1px; background:linear-gradient(90deg,transparent,#d69948); vertical-align:middle; }
 .tower-head h1::after { transform:rotate(180deg); }
 .storeys,.tower-levels { display:flex; align-self:center; gap:5px; padding:0 8px 11px; }
@@ -145,7 +145,7 @@
   .tower-head button:last-child { grid-column:3; }
   .storeys { z-index:1; font-size:12px; padding:5px; }
   .storeys button,.tower-levels button { padding:6px; }
-  .tower-controls { padding:4px; font-size:12px; }
+  .tower-controls { padding:4px 4px max(4px,env(safe-area-inset-bottom)); font-size:12px; }
 }
 @media (max-height:500px) and (max-width:540px) {
   .tower-head { position:static; padding:2px 6px; }
@@ -180,6 +180,17 @@
 .tower-payment {display:grid;gap:5px}
 .tower-payment button {width:100%;min-height:42px}
 .tower-row .find-niche {white-space:nowrap;font-weight:bold}
+@media(max-width:620px) and (min-height:501px), (max-width:480px){
+  .tower-controls .tower-row {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .tower-row button[aria-label="向左转"] {grid-area:1/1;justify-self:start;width:44px}
+  .tower-row button[aria-label="向右转"] {grid-area:1/3;justify-self:end;width:44px}
+  .tower-row .tower-bearing {grid-area:1/1/2/4;margin-inline:52px}
+  .tower-controls .tower-row button {min-height:44px}
+}
+@media(min-width:621px) and (max-width:760px){
+  .tower-row {gap:6px}
+  .tower-row .tower-bearing {width:35vw}
+}
 @media(max-width:620px){
   .tower-row .tower-bearing {width:auto;min-width:0;flex:1;font-size:11px}
   .tower-row button {padding-inline:6px;min-width:34px}

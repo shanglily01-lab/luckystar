@@ -37,3 +37,18 @@
 .paper-progress { height:2px; background:linear-gradient(90deg,#a34723,#ffdb88); transform-origin:left; animation:paper-progress linear both; }
 @keyframes paper-progress { from { transform:scaleX(0); } to { transform:scaleX(1); } }
 @media(prefers-reduced-motion:reduce) { .paper-progress { animation:none; } }
+
+.paper-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; }
+.paper-rite .paper-actions button { margin:0; min-height:42px; }
+.paper-rite .paper-actions .rite-act { padding-inline:12px; }
+.paper-rite .rite-hud p { margin-block:0; }
+
+.paper-rite .paper-recipient {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px}
+.paper-rite .paper-recipient select {min-width:0;padding:6px}
+@media(max-width:820px) and (orientation:portrait) and (max-height:680px) {
+  .temple.is-rite .paper-rite .rite-hud {gap:5px;padding:7px 10px;height:52dvh}
+  .paper-rite .paper-track {display:none}
+  .paper-rite .rite-prayer .field textarea {height:58px;padding:5px}
+  .paper-rite .paper-actions button {font-size:14px;padding-inline:8px}
+  .paper-rite .rite-prayer-acts:empty {display:none}
+}

@@ -1,3 +1,4 @@
+import { ask, editValue } from '../components/Decision';
 import { AdminTower } from './AdminTower';
 import { AdminUsers, UserDetail } from './AdminUsers';
 import { FeedbackReview } from './Feedback';
@@ -606,8 +607,19 @@ function Operations({day,version}:{day:string;version:number}){
     return ()=>{live=false};
   },[day,version,revision]);
   async function change(field:string,key='',initial:string|number=''){
-    const text=field==='backup'?'':prompt(field==='calendar'?day+' 节日活动（留空取消）':field==='announcement'?'首页公告（留空撤下）':'请输入 1 至 10000 的整数',String(initial));
-    if(text===null||!confirm(field==='backup'?'立即生成数据库备份？':'确认保存？更改将对后续操作生效。'))return;
+    let text:string|null='';
+    if(field==='backup'){
+      if(!await ask({title:'备份数据库',message:'立即生成一份当前数据库的备份，完成后可在备份记录中查看。',action:'确认备份'}))return;
+    }else{
+      const integer=field==='prices'||field==='rewards';
+      const subject=field==='prices'?data?.goods.find(g=>g.id===key)?.name:labels[key];
+      text=await editValue({
+        title:integer?subject+' · '+labels[field]:field==='calendar'?'设置当日活动':'编辑首页公告',
+        message:integer?'保存后对后续操作生效。':field==='calendar'?day+' · 留空可取消当日活动。':'留空可撤下当前公告。',
+        action:'保存更改',
+      },{integer,label:integer?'金币数（1 至 10000）':labels[field]+'（最多 100 字）',initial:String(initial)});
+      if(text===null)return;
+    }
     setBusy(true);
     try{
       await request(endpoint,{field,key,value:field==='announcement'||field==='calendar'?text:Number(text)});

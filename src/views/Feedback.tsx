@@ -1,3 +1,4 @@
+import { ask } from '../components/Decision';
 import { useEffect, useState } from 'react';
 import { request, useAuth } from '../auth';
 import { FEEDBACK_REWARD } from '../../server/economy.mjs';
@@ -80,7 +81,12 @@ export function FeedbackReview({version}:{version:number}){
   },[version]);
   async function review(row:Entry,status:'accepted'|'declined'){
     const accept=status==='accepted';
-    if(busy||!window.confirm(accept?'采纳该意见并向 '+row.username+' 发放 '+FEEDBACK_REWARD+' 金币？':'确认不采纳这条意见？'))return;
+    if(busy||!await ask({
+      title:accept?'采纳这条意见？':'不采纳这条意见？',
+      message:'审核结果提交后无法更改。',
+      detail:accept?'向 '+row.username+' 发放 '+FEEDBACK_REWARD+' 金币':undefined,
+      action:accept?'采纳并发放':'确认不采纳',style:accept?undefined:'danger',
+    }))return;
     setBusy(true);
     setNote('');
     try{

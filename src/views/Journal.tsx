@@ -1,3 +1,4 @@
+import { ask } from '../components/Decision';
 import {Volume} from '../temple/HallSound';
 import {useState} from 'react';
 import {request,type Session} from '../auth';
@@ -44,8 +45,12 @@ export default function Journal({account,profile}:{account:Session;profile:Profi
     if(previous.userId&&previous.userId!==uid)throw Error('账号已切换，请刷新');
     if(action!=='save'&&!previous.data) throw Error('尚无云端存档');
     const stamp=previous.data?'已有存档于 '+new Date(previous.at!).toLocaleString()+'。':'';
-    const prompt=action==='save'?'将姓名、生辰、祈愿、追思和礼佛记录上传并覆盖本账号云端存档？':action==='load'?'用云端资料覆盖本机当前账号资料和礼佛簿？':'删除云端存档？本机资料保留。';
-    if(!confirm(stamp+prompt))return;
+    const options={
+      save:{title:'备份到云端',message:'将姓名、生辰、祈愿、追思和礼佛记录上传至本账号。'+(previous.data?'这将覆盖原有云端存档。':''),action:'确认备份'},
+      load:{title:'恢复云端存档',message:'将用云端存档覆盖当前账号在本机的资料和礼佛簿。',action:'覆盖并恢复'},
+      delete:{title:'删除云端存档？',message:'删除后无法恢复，本机资料将保留。',action:'确认删除'},
+    };
+    if(!await ask({...options[action],detail:stamp,style:action==='delete'?'danger':undefined}))return;
     if(action==='load'){restore(previous.data!);location.reload();return}
     await request('/api/archive',{userId:uid,revision:previous.revision,data:action==='delete'?null:{profile,book}});
     setMessage(action==='delete'?'云端存档已删除':'已备份至本账号');
@@ -65,8 +70,8 @@ export default function Journal({account,profile}:{account:Session;profile:Profi
       <details><summary>我的礼佛簿 · {book.rites.length} 次</summary>
         <h3>祈愿与还愿</h3>
         {!book.wishes.length&&<p>尚无所愿，可前往许愿池系红绸。</p>}
-        {book.wishes.map(w=><p key={w.id}>{day(w.at)} · {w.body} {w.done?'已还愿':<button onClick={()=>{
-          if(!confirm('此愿已圆满，确认还愿？'))return;
+        {book.wishes.map(w=><p key={w.id}>{day(w.at)} · {w.body} {w.done?'已还愿':<button onClick={async()=>{
+          if(!await ask({title:'此愿已圆满？',message:'确认后，礼佛簿会将这条心愿标记为已还愿。',action:'确认还愿'}))return;
           const next={...book,wishes:book.wishes.map(x=>x.id===w.id?{...x,done:true}:x)};
           saveBook(next,uid);setBook(next);
         }}>还愿</button>}</p>)}
@@ -89,7 +94,7 @@ export default function Journal({account,profile}:{account:Session;profile:Profi
       <p>仅保存在本机，主动备份才会上传。请妥善保管导出的私人资料。</p>
       <fieldset disabled={busy}>
         {legacy&&!profile&&<button onClick={()=>run(async()=>{
-          if(confirm('确认这台设备上的旧版资料属于你？认领后会移入当前账号。')){
+          if(await ask({title:'认领旧版资料',message:'请确认本机旧版资料属于你。认领后，资料将移入当前账号。',action:'确认认领'})){
             const data={profile:legacy,book:loadBook('')};
             restore(data);
             localStorage.removeItem('luckystar.profile.v1');localStorage.removeItem('luckystar.temple.v1');location.reload();
@@ -98,8 +103,8 @@ export default function Journal({account,profile}:{account:Session;profile:Profi
         {profile&&<><button onClick={exportFile}>导出本机资料</button><button onClick={()=>run(()=>cloud('save'))}>备份到云端</button></>}
         <button onClick={()=>run(()=>cloud('load'))}>从云端恢复</button>
         <button onClick={()=>run(()=>cloud('delete'))}>删除云端存档</button>
-        {profile&&<button onClick={()=>{
-          if(!confirm('删除当前账号在本机的生辰和全部礼佛记录？此操作无法撤销。'))return;
+        {profile&&<button onClick={async()=>{
+          if(!await ask({title:'清除本机资料？',message:'将删除当前账号在本机的生辰和全部礼佛记录。此操作无法撤销。',style:'danger',action:'确认清除'}))return;
           localStorage.removeItem(pk);localStorage.removeItem('luckystar.temple.v1.'+uid);
           for(const k of Object.keys(sessionStorage))if(k.startsWith('luckystar.')&&k.endsWith('.'+uid))sessionStorage.removeItem(k);
           location.reload();

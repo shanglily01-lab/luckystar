@@ -1,0 +1,55 @@
+.decision {
+  --cream:#ffebbe;
+  width:min(394px,calc(100vw - 28px)); max-height:calc(100dvh - 36px);
+  margin:auto; padding:0; overflow:auto; overscroll-behavior:contain;
+  border:1px solid #c29a5f; border-radius:18px;
+  color:var(--cream); background:linear-gradient(155deg,#372317,#1d130f 76%);
+  box-shadow:0 20px 75px #08030199, inset 0 0 0 4px #25160d, inset 0 0 0 5px #cb995c36;
+  text-align:center; scrollbar-width:thin; color-scheme:dark;
+}
+.decision::backdrop {background:#0d0704a8;backdrop-filter:blur(3px)}
+.decision form {margin:0}
+.decision-content {padding:24px clamp(18px,6vw,30px) 26px}
+.decision-gate {
+  position:relative;aspect-ratio:2.55;container-type:inline-size;
+  background:linear-gradient(transparent 42%,#27180f66 70%,#27180f),url('../generated/temple/gate-720.webp') center 47% /cover;
+  mask-image:linear-gradient(#000 58%,transparent);
+}
+.decision-gate span {
+  position:absolute;top:30.6%;left:50.4%;transform:translate(-50%,-50%);
+  color:#ffde86;letter-spacing:.13em;text-indent:.13em;font:700 3.4cqw/1 "KaiTi","STKaiti",serif;
+}
+.decision-gate + .decision-content {position:relative;padding-top:0;margin-top:-17px}
+.decision-mark {display:flex;align-items:center;justify-content:center;gap:12px;color:#e9b866}
+.decision-mark::before,.decision-mark::after {content:'';width:64px;height:1px;background:linear-gradient(to right,transparent,#d3a658)}
+.decision-mark::after {transform:rotate(180deg)}
+.decision h2 {margin:9px 0;font-size:22px;line-height:1.45;letter-spacing:.08em}
+.decision p {margin:0;color:#e3cfb4;line-height:1.75;font-size:15px;overflow-wrap:anywhere;white-space:pre-line;text-wrap:balance}
+.decision strong {display:block;margin-top:12px;padding:10px 8px;border-radius:8px;background:#140c0866;color:#ffcf7d;font-size:15px;overflow-wrap:anywhere}
+.decision label {color:#f5dab0;display:block;margin-top:16px;text-align:left;font-size:14px}
+.decision input {width:100%;display:block;margin-top:6px;padding:11px;border:1px solid #a67947;border-radius:9px;background:#160e09;color:#ffefd7;font-size:16px}
+.decision [role=alert] {display:block;color:#ffad92;margin-top:6px}
+.decision-actions {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:22px}
+.decision button {min-height:46px;border:1px solid #906941;border-radius:10px;background:#382319;color:#f3dbb2;font-size:16px;padding:7px 2px}
+.decision button[type=submit] {background:linear-gradient(#ffe3a0,#edb74f);color:#41230f;border-color:#ffe2a0;font-weight:bold}
+.decision[data-style=danger] button[type=submit] {background:#923e30;color:#fff4dc;border-color:#db8164}
+.decision button:hover {filter:brightness(1.1)}
+.decision :focus-visible {outline:2px solid #ffdf99;outline-offset:2px}
+@media(prefers-reduced-motion:no-preference){
+  .decision[open] {animation:decision-open .17s ease-out}
+  @keyframes decision-open {from{opacity:0;transform:translateY(6px)}}
+}
+@media(max-height:450px){
+  .decision-gate {display:none}
+  .decision .decision-content {padding:16px 22px;margin:0}
+  .decision-mark {display:none}
+  .decision h2 {margin:0 0 6px;font-size:19px}
+  .decision-actions {margin-top:12px}
+}
+
+.field-notice {
+  position:fixed;inset:auto;z-index:9999;margin:0;pointer-events:none;
+  width:max-content;max-width:calc(100vw - 16px);padding:8px 13px;
+  border:1px solid #edc587;border-radius:8px;background:#53291d;color:#fff0cc;
+  box-shadow:0 4px 16px #1f0c0633;font-size:14px;line-height:1.5;overflow-wrap:anywhere;
+}

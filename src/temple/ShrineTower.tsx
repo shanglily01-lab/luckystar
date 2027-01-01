@@ -1,3 +1,4 @@
+import { ask } from '../components/Decision';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Deity } from './records';
 import { request, useAuth } from '../auth';
@@ -201,7 +202,12 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
     const payCoins=!withdraw&&!ticket;
     if (payCoins) {
       if (tower.balance<plan.coins) return setMessage('金币不足');
-      if (!window.confirm(address(picked)+' · '+(selected?'续供':'供奉')+plan.label+'，确认使用 '+plan.coins+' 金币？扣除后余额 '+(tower.balance-plan.coins)+' 金币。')) return;
+      if (!await ask({
+        title:selected?'确认续供':'确认供奉',
+        message:address(picked)+' · '+plan.label,
+        detail:'使用 '+plan.coins+' 金币，余 '+(tower.balance-plan.coins)+' 金币',
+        action:selected?'扣款续供':'扣款供奉',cancel:'返回修改',
+      })) return;
     }
     setPending(true);
     setMessage('');
@@ -232,13 +238,6 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
     <section className="tower-interior" aria-label="延寿塔内"
       style={{'--niche-atlas': 'url("'+nicheAtlas()+'")'} as CSSProperties}>
       <header className="tower-head">
-        <button type="button" className="tower-exit" onClick={onClose}>
-          <svg aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none"
-            stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M8 4 2 10l6 6M2 10h16" />
-          </svg>
-          出塔
-        </button>
         <h1>延寿塔</h1>
         <button onClick={() => open('list')}>我的供奉 · {active.length}</button>
       </header>
@@ -291,6 +290,9 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
         </div>
       </div>
       <footer className="tower-controls">
+        {zoomRow !== null && <div className="tower-levels">
+          {floors.map((v,i) => <button key={v} aria-pressed={i===zoomRow} onClick={() => setZoomRow(i)}>{v}排</button>)}
+        </div>}
         <div className="tower-row">
           <button className="tower-submit find-niche" disabled={nearest===undefined} onClick={()=>{if(nearest!==undefined)open(nearest)}}>{nearest===undefined?'本层已满':'选空龛'}</button>
           <button aria-label="向左转" onClick={() => setTurn(t => t-1)}>‹</button>
@@ -305,10 +307,8 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
           </div>
           <button aria-label="向右转" onClick={() => setTurn(t => t+1)}>›</button>
           <button onClick={() => setZoomRow(zoomRow === null ? 3 : null)}>{zoomRow === null ? '近观' : '全景'}</button>
+          <button type="button" className="tower-exit" onClick={onClose}>出塔</button>
         </div>
-        {zoomRow !== null && <div className="tower-levels">
-          {floors.map((v,i) => <button key={v} aria-pressed={i===zoomRow} onClick={() => setZoomRow(i)}>{v}排</button>)}
-        </div>}
         <p>本层点亮 {count(floor)} / {perFloor} · 含 {[...votives.keys()].filter(slot=>Math.floor(slot/perFloor)===floor).length} 处供奉示例</p>
       </footer>
       <dialog ref={dialog} className="shrine-dialog" aria-label="佛龛供奉" onCancel={e => { e.preventDefault(); if (!pending) open(null); }}>

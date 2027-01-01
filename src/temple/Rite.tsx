@@ -7,10 +7,19 @@ import { NightLights } from './NightLights';
 import type { Memorial } from './records';
 import './paper.css';
 import { imageUrl, sceneImage } from './images';
-import { useLayoutEffect,useEffect, useRef, useState } from 'react';
+import { useLayoutEffect,useEffect,useEffectEvent, useRef, useState } from 'react';
 import { visitorPoses, type VisitorLook } from './visitor';
 
 
+
+function useRiteLock(locked:boolean){
+  useLayoutEffect(()=>{
+    if(!locked)return;
+    const navigation=document.querySelectorAll<HTMLElement>('.app.is-temple .topbar :is(a,button):not(.sound-switch):not([inert])');
+    navigation.forEach(el=>{el.inert=true});
+    return ()=>navigation.forEach(el=>{el.inert=false});
+  },[locked]);
+}
 
 function usePanCenter(watch: string) {
   const ref = useRef<HTMLDivElement>(null);
@@ -258,12 +267,7 @@ export function YardRite({
   };
 
   const locked=step!=='take'&&!viewingBurn&&!localError;
-  useLayoutEffect(()=>{
-    if(!locked)return;
-    const navigation=document.querySelectorAll<HTMLElement>('.app.is-temple .topbar :is(a,button):not(.sound-switch):not([inert])');
-    navigation.forEach(el=>{el.inert=true});
-    return ()=>navigation.forEach(el=>{el.inert=false});
-  },[locked]);
+  useRiteLock(locked);
 
   function begin(id: 'incense'|'sandal') {
     if (step !== 'take' || blocked) return;
@@ -370,7 +374,7 @@ export function PaperRite({
   onDone: (wish: string, recipient: string) => void;
   onLeave: (recipient: string) => void;
 }) {
-  const [phase, setPhase] = useState<'write'|'review'|'pending'|'burning'|'done'>('write');
+  const [phase, setPhase] = useState<'write'|'pending'|'burning'|'done'>('write');
   const [recipient, setRecipient] = useState(initialId);
   const selected = memorials.find(item => item.id === recipient);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
@@ -384,14 +388,21 @@ export function PaperRite({
   const subject = selected ? '追思 · ' + selected.relation + ' ' + selected.name : hallId==='dizang' ? '追思先亡' : '祈安寄愿';
   const blocked = !washed || !paperCount;
 
+  useRiteLock(phase!=='write');
+  const returnToOrigin=useEffectEvent(()=>onLeave(recipient));
   useEffect(() => {
-    if (!burning) return;
-    const timer = window.setTimeout(()=>setPhase('done'), PAPER_MS);
-    return () => window.clearTimeout(timer);
-  }, [burning]);
+    if (phase==='burning') {
+      const timer=window.setTimeout(()=>setPhase('done'),PAPER_MS);
+      return ()=>window.clearTimeout(timer);
+    }
+    if (phase==='done') {
+      const timer=window.setTimeout(()=>returnToOrigin(),1100);
+      return ()=>window.clearTimeout(timer);
+    }
+  }, [phase]);
 
   async function burn() {
-    if (phase !== 'review' || submitting.current || blocked) return;
+    if (phase !== 'write' || submitting.current || blocked) return;
     submitting.current = true;
     setError('');
     setPhase('pending');
@@ -400,7 +411,7 @@ export function PaperRite({
     } catch (reason) {
       submitting.current = false;
       setError(reason instanceof Error ? reason.message : '焚化未成，请稍后重试。');
-      setPhase('review');
+      setPhase('write');
       return;
     }
     setPhase('burning');
@@ -426,16 +437,16 @@ export function PaperRite({
     <div className="rite-hud">
       <p className="rite-step">{hallName} · 化宝炉</p>
       <div className="paper-track" aria-label="焚化次第">
-        {['书愿','核对','焚化','礼成'].map((label,i)=><span key={label} aria-current={i===({write:0,review:1,pending:1,burning:2,done:3})[phase]?'step':undefined}>{label}</span>)}
+        {['书愿','焚化','礼成'].map((label,i)=><span key={label} aria-current={i===({write:0,pending:1,burning:1,done:2})[phase]?'step':undefined}>{label}</span>)}
       </div>
       {error && <p className="error" role="alert">{error}</p>}
       {phase==='write' && <>
-        <p className="hint">焚化纸钱属民间习俗，随愿参与。礼佛无需焚纸。</p>
+        <p className="hint">焚化为民间习俗，随愿参与。</p>
         {blocked ? <>
           <p>{!washed ? '请先往山门净手。' : '背包暂无纸钱，可在此请取。'}</p>
           <button className="rite-act" onClick={!washed ? onNeedWash : onNeedShop}>{!washed?'往山门净手':'请取纸钱'}</button>
         </> : <>
-          {memorials.length > 0 && <label>追思对象
+          {memorials.length > 0 && <label className="paper-recipient">追思对象
             <select value={recipient} onChange={e=>{
               const id = e.target.value;
               setRecipient(id);
@@ -445,19 +456,13 @@ export function PaperRite({
             </select>
           </label>}
           <PrayerField key={recipient} prayer={wish} onChange={setWish} hint="敬书愿文，亦可默祷。" />
-          <button className="rite-act" onClick={()=>setPhase('review')}>核对愿文</button>
+          <p className="hint">余 {paperCount} 把纸钱 · 本次用一把，不扣金币。</p>
         </>}
+        <div className="paper-actions">
+          <button className="rite-leave" onClick={()=>onLeave(recipient)}>{leave}</button>
+          {!blocked&&<button className="rite-act" onClick={burn}>确认焚化 · 纸钱一把</button>}
+        </div>
       </>}
-      {phase==='review' && <>
-        {blocked ? <button className="rite-act" onClick={onNeedShop}>请取纸钱</button> : <>
-          <p>{subject}</p>
-          <blockquote>{wish.trim() || '一心默祷'}</blockquote>
-          <p className="hint">背包尚有 {paperCount} 把。确认焚化用一把，不另扣金币。</p>
-          <button className="rite-act" onClick={burn}>确认焚化 · 纸钱一把</button>
-        </>}
-        <button className="rite-leave" onClick={()=>{setError('');setPhase('write')}}>修改愿文</button>
-      </>}
-      {(phase==='write' || phase==='review') && <button className="rite-leave" onClick={()=>onLeave(recipient)}>{leave}</button>}
       {phase==='pending' && <p role="status">正在核验纸钱，请稍候…</p>}
       {burning && <>
         <p role="status">纸帛随风入炉，静心默祷。</p>
@@ -466,9 +471,7 @@ export function PaperRite({
       </>}
       {phase==='done' && <>
         <p role="status">{subject} · 焚化礼成</p>
-        <blockquote>{wish.trim() || '一心默祷'}</blockquote>
-        <p className="hint">愿以此善念，回向一切有情。</p>
-        <button className="rite-act" onClick={()=>onLeave(recipient)}>{leave}</button>
+        <p className="hint">愿以此善念，回向一切有情。即将{leave}。</p>
       </>}
     </div>
   </div>;
