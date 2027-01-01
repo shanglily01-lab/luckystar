@@ -24,7 +24,6 @@ if (retryView === 'account' || retryView === 'profile' || retryView === 'bag' ||
   window.history.replaceState({...window.history.state, retryView:null}, '');
 }
 
-let visitSent = false;
 const NIGHT_KEY = 'luckystar.temple.night';
 
 export function AdminApp() {
@@ -149,18 +148,26 @@ export function App() {
 
   const loggedIn = Boolean(session?.user);
 
+  // Keep the receipt in this document only. A shared IP cannot identify an account.
+  const visit = useRef<{account?:string; receipt:Promise<string | undefined>} | null>(null);
   useEffect(() => {
-    if (visitSent) return;
-    visitSent = true;
-    fetch('/api/visit', {
-      method: 'POST',
-      credentials: 'include',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ path: `${window.location.pathname}` || '/' }),
-    }).then(response=>response.json()).then(({entranceCount})=>{
-      if (Number.isSafeInteger(entranceCount) && entranceCount >= 100) setEntranceCount(entranceCount);
-    }).catch(() => undefined);
-  }, []);
+    if (!ready) return;
+    const prior = visit.current;
+    if (prior && (!uid || prior.account === uid)) return;
+    const receipt = (async () => {
+      const previous = prior ? await prior.receipt : undefined;
+      const response = await fetch('/api/visit', {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({path: window.location.pathname, receipt: previous}),
+      });
+      if (!response.ok) return;
+      const data = await response.json();
+      if (Number.isSafeInteger(data.entranceCount) && data.entranceCount >= 100) setEntranceCount(data.entranceCount);
+      return data.receipt as string | undefined;
+    })().catch(() => undefined);
+    visit.current = {account: uid, receipt};
+  }, [ready, uid]);
 
   return (
     <div className={view === 'temple' ? 'app is-temple' : view === 'auth' ? 'app is-auth' : 'app'} data-night={view === 'temple' && night}>

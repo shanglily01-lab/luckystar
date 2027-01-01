@@ -18,8 +18,10 @@ type Overview = {
 };
 
 type VisitReport = {
+  geoEnabled: boolean;
   day: string;
   rows: {
+    userId: string;
     ip: string;
     region: string;
     visits: number;
@@ -31,6 +33,8 @@ type VisitReport = {
     paths: string[];
   }[];
   recent: {
+    source: string;
+    signedInAt?: string;
     at: string;
     ip: string;
     region: string;
@@ -311,7 +315,9 @@ export function AdminView() {
 
       {tab === 'visits' && visits ? (
         <>
-          <h2>按 IP 汇总</h2>
+          <h2>按账号与 IP 汇总</h2>
+          <p className="hint">同一 IP 下的不同账号分开统计。游客按 IP 合并，次数为页面到访次数。区域按 IP 估算。</p>
+          {visits.geoEnabled === false && <p className="hint">服务器尚未配置公网 IP 属地服务。内网地址不查询属地。</p>}
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
@@ -326,12 +332,12 @@ export function AdminView() {
               </thead>
               <tbody>
                 {visits.rows.map((row) => (
-                  <tr key={row.ip}>
+                  <tr key={JSON.stringify([row.ip,row.userId,row.users])}>
                     <td>{row.ip}</td>
                     <td>{row.region}</td>
                     <td>{row.visits}</td>
                     <td>{formatBytes(row.bytesIn + row.bytesOut)}</td>
-                    <td>{row.users.join('、') || '未登录'}</td>
+                    <td>{row.users.join('、') || '游客'}</td>
                     <td>{formatTime(row.lastAt)}</td>
                   </tr>
                 ))}
@@ -346,19 +352,21 @@ export function AdminView() {
                 <tr>
                   <th>时间</th>
                   <th>IP</th>
+                  <th>IP 来源</th>
                   <th>区域</th>
                   <th>页面</th>
                   <th>香客</th>
                 </tr>
               </thead>
               <tbody>
-                {visits.recent.map((row) => (
-                  <tr key={row.at + row.ip + row.path}>
+                {visits.recent.map((row,index) => (
+                  <tr key={row.at + row.ip + index}>
                     <td>{formatTime(row.at)}</td>
                     <td>{row.ip}</td>
+                    <td>{row.source === 'socket' ? '直连地址' : row.source || '历史未记录'}</td>
                     <td>{row.region}</td>
                     <td>{row.path}</td>
-                    <td>{row.username || '未登录'}</td>
+                    <td>{row.username || '游客'}{row.signedInAt && <small>（到访后登录）</small>}</td>
                   </tr>
                 ))}
               </tbody>

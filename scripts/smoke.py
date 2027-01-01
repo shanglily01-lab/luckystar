@@ -60,11 +60,14 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         assert not p.evaluate("localStorage.getItem('luckystar.temple.v1.guest')")
         assert not p.request.get(url+'/api/me').json()['user']
         assert p.request.get(url+'/api/admin/overview').status==401
-        p.goto(url)
+        with p.expect_response('**/api/visit') as anonymous:
+            p.goto(url)
         p.get_by_role('button',name='登录',exact=True).click()
         p.locator('input[name=username]').fill('tester')
         p.locator('input[name=password]').fill('testing-only')
-        p.locator('form button[type=submit]').first.click()
+        with p.expect_response('**/api/visit') as authenticated:
+            p.locator('form button[type=submit]').first.click()
+        assert anonymous.value.json()['receipt']==authenticated.value.json()['receipt']
         p.get_by_label('打开背包').wait_for()
         assert not p.evaluate("localStorage.getItem('luckystar.profile.v1."+uid+"')")
         p.get_by_label('打开香客簿').click()

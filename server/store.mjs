@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
 import {initialize,commit,restore,backup,backups} from './database.mjs';
 import { FEEDBACK_REWARD, COSTS, FEATURE_LABEL, REWARDS, TEMPLE_GOODS, WELCOME_GOODS, todayKey } from './economy.mjs';
-import { lookupRegion, privateRegion } from './visits.mjs';
+import { geoEnabled, lookupRegion, privateRegion } from './visits.mjs';
 
 const VISIT_KEEP_DAYS = 90;
 
@@ -479,17 +479,40 @@ export async function addTraffic({bytesIn=0,bytesOut=0}={}){
   dirty=true;
 }
 
-export function recordVisit({ ip, path, user, bytesIn = 0, bytesOut = 0, ua = '' }) {
+const pendingRegions = new Set();
+const missingRegion = new Set(['查询中','未知区域','未启用属地查询']);
+
+function visitRegion(ip) {
+  const local = privateRegion(ip);
+  if (local) return local;
+  if (!geoEnabled()) return '未启用属地查询';
+  const cached = db.geoCache[ip];
+  if (cached?.region && !missingRegion.has(cached.region) &&
+      Date.now() - Date.parse(cached.at) < 7 * 86400000) return cached.region;
+  return '查询中';
+}
+
+export function recordVisit({ ip, source = 'socket', receipt, path, user, bytesIn = 0, bytesOut = 0, ua = '' }) {
   return mutate(() => {
     const day = todayKey();
-    const cached = db.geoCache[ip];
+    const page = String(path || '/').split(/[?#]/)[0].slice(0, 200);
+    // Only a verified session can claim its own anonymous page view.
+    if (user && typeof receipt === 'string' && /^v_[a-f0-9]{48}$/.test(receipt)) {
+      const previous = db.visits.find(v => v.id === receipt && v.ip === ip && v.day === day && v.path === page);
+      if (previous && (!previous.userId || previous.userId === user.id)) {
+        if (!previous.userId) {
+          previous.userId = user.id;
+          previous.username = user.username;
+          previous.signedInAt = new Date().toISOString();
+        }
+        previous.bytesIn += bytesIn;
+        return previous;
+      }
+    }
     const visit = {
-      id: id('v'),
-      day,
-      at: new Date().toISOString(),
-      ip,
-      region: cached?.region || privateRegion(ip) || '查询中',
-      path: String(path || '/').split(/[?#]/)[0].slice(0, 200),
+      id: 'v_' + randomBytes(24).toString('hex'),
+      day, at: new Date().toISOString(), ip, source,
+      region: visitRegion(ip), path: page,
       userId: user?.id || '',
       username: user?.username || '',
       bytesIn: Math.max(0, Number(bytesIn) || 0),
@@ -499,15 +522,16 @@ export function recordVisit({ ip, path, user, bytesIn = 0, bytesOut = 0, ua = ''
     db.visits.push(visit);
     pruneOld(day);
     return visit;
-  },['visits','traffic']).then((visit) => {
-    if (visit.region !== '查询中') return visit;
-    void lookupRegion(visit.ip).then(value=>mutate(() => {
-      const region=value || '未知区域';
-      db.geoCache[visit.ip] = { region, at: new Date().toISOString() };
+  },['visits','traffic']).then(visit => {
+    if (visit.region !== '查询中' || pendingRegions.has(ip)) return visit;
+    pendingRegions.add(ip);
+    void lookupRegion(ip).then(region => mutate(() => {
+      if (!missingRegion.has(region)) db.geoCache[ip] = {region, at: new Date().toISOString()};
+      else delete db.geoCache[ip];
       for (const item of db.visits) {
-        if (item.ip === visit.ip && (item.region === '查询中' || item.region === '未知区域')) item.region = region;
+        if (item.ip === ip && item.region === '查询中') item.region = region;
       }
-    },['visits','geoCache'])).catch(console.error);
+    }, ['visits','geoCache'])).catch(console.error).finally(() => pendingRegions.delete(ip));
     return visit;
   });
 }
@@ -524,7 +548,7 @@ export function entranceDisplay(day) {
 export function noteVisitBytes(visitId, bytesOut) {
   return mutate(() => {
     const visit = db.visits.find((item) => item.id === visitId);
-    if (visit) visit.bytesOut = Math.max(0, Number(bytesOut) || 0);
+    if (visit) visit.bytesOut += Math.max(0, Number(bytesOut) || 0);
   },['visits']);
 }
 
@@ -602,7 +626,10 @@ export function adminVisits(day) {
   const visits = db.visits.filter((item) => item.day === key);
   const grouped = new Map();
   for (const visit of visits) {
-    const row = grouped.get(visit.ip) || {
+    const identity = visit.userId || (visit.username ? 'name:'+visit.username : '');
+    const group = JSON.stringify([visit.ip,identity]);
+    const row = grouped.get(group) || {
+      userId: visit.userId || '',
       ip: visit.ip,
       region: visit.region || '未知区域',
       visits: 0,
@@ -621,12 +648,14 @@ export function adminVisits(day) {
     if (visit.region && visit.region !== '查询中') row.region = visit.region;
     if (visit.username) row.users.add(visit.username);
     if (visit.path) row.paths.add(visit.path);
-    grouped.set(visit.ip, row);
+    grouped.set(group, row);
   }
   return {
     day: key,
+    geoEnabled: geoEnabled(),
     rows: [...grouped.values()]
       .map((row) => ({
+        userId: row.userId,
         ip: row.ip,
         region: row.region,
         visits: row.visits,
@@ -645,6 +674,8 @@ export function adminVisits(day) {
       .map((visit) => ({
         at: visit.at,
         ip: visit.ip,
+        source: visit.source || '',
+        signedInAt: visit.signedInAt,
         region: visit.region,
         path: visit.path,
         username: visit.username || '',

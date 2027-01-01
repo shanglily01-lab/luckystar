@@ -33,7 +33,7 @@ import {
   unlock,
   verifyCode,
 } from './store.mjs';
-import { clientIp } from './visits.mjs';
+import { clientAddress } from './visits.mjs';
 
 loadEnv();
 prepareAdmin(saveAdminPassword);
@@ -249,14 +249,15 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/visit') {
       const body = await readBody(req);
       const visit = await recordVisit({
-        ip: clientIp(req),
+        ...clientAddress(req),
+        receipt: body.receipt,
         path: body.path || url.searchParams.get('path') || '/',
         user,
         bytesIn,
         bytesOut: 0,
         ua: req.headers['user-agent'] || '',
       });
-      const payload = { ok: true, region: visit.region, entranceCount: entranceDisplay(visit.day) };
+      const payload = { ok: true, receipt: visit.id, region: visit.region, entranceCount: entranceDisplay(visit.day) };
       await noteVisitBytes(visit.id, Buffer.byteLength(JSON.stringify(payload)));
       send(res, 200, payload);
       return;

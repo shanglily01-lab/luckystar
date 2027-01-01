@@ -5,6 +5,29 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+test('同机代理、多层代理和直接访问的 IP 来源',async()=>{
+  const {clientAddress,normalizeIp,isPrivateIp}=await import('./visits.mjs');
+  const old=process.env.LUCKYSTAR_TRUST_PROXY;
+  const read=(remoteAddress,headers)=>clientAddress({socket:{remoteAddress},headers});
+  const headers={'x-forwarded-for':'192.0.2.7, 203.0.113.12'};
+  try {
+    delete process.env.LUCKYSTAR_TRUST_PROXY;
+    assert.deepEqual(read('::1',headers),{ip:'203.0.113.12',source:'X-Forwarded-For'});
+    assert.equal(read('::ffff:127.0.0.1',{'x-real-ip':'[2001:db8::1]:8080'}).ip,'2001:db8::1');
+    assert.equal(read('192.168.1.9',headers).ip,'192.168.1.9');
+    assert.equal(read('127.0.0.1',{'x-forwarded-for':'not-an-ip'}).ip,'127.0.0.1');
+    process.env.LUCKYSTAR_TRUST_PROXY='0';
+    assert.equal(read('::1',headers).ip,'127.0.0.1');
+    process.env.LUCKYSTAR_TRUST_PROXY='203.0.113.12';
+    assert.equal(read('::1',headers).ip,'192.0.2.7');
+    assert.equal(normalizeIp('::ffff:c000:201'),'192.0.2.1');
+    assert.ok(isPrivateIp('FD00::1') && isPrivateIp('100.64.0.1'));
+  } finally {
+    if(old===undefined)delete process.env.LUCKYSTAR_TRUST_PROXY;
+    else process.env.LUCKYSTAR_TRUST_PROXY=old;
+  }
+});
+
 // The store persists beside its module. Never load a developer's live database in tests.
 test('temple rewards, inventory and usage', async t => {
   const root = await mkdtemp(join(tmpdir(), 'luckystar-economy-'));
@@ -46,6 +69,48 @@ test('temple rewards, inventory and usage', async t => {
   const b = await signup('second',current().user.inviteCode);
   assert.equal(current().balance,50);
   const second = await store.verifyCode({email:b.email, code:b.code});
+  await t.test('到访按页面关联登录，不能按共享 IP 合并账号',async()=>{
+    const ip = '192.168.1.12';
+    const guest = await store.recordVisit({ip,path:'/?invite=hidden'});
+    await store.recordVisit({ip});
+    await store.recordVisit({ip,user,receipt:guest.id});
+    await store.recordVisit({ip,user,receipt:guest.id});
+    await store.recordVisit({ip,user:store.sessionUser(second.token),receipt:guest.id});
+    const report = store.adminVisits();
+    assert.equal(report.rows.length,3);
+    assert.deepEqual(report.recent.map(row=>row.username),['second','','first']);
+    assert.ok(report.recent[2].signedInAt);
+    assert.ok(report.recent.every(row=>row.path==='/' && row.region==='本机或内网'));
+    assert.equal(store.adminOverview().uniqueIps,1);
+    assert.equal(store.adminOverview().visits,3);
+    const other = await store.recordVisit({ip:'10.0.0.1',user,receipt:guest.id});
+    assert.notEqual(other.id,guest.id);
+  });
+  await t.test('属地失败后可重试，成功后复用缓存',async()=>{
+    const ip='203.0.113.21';
+    const previous=process.env.LUCKYSTAR_GEO_URL;
+    const original=globalThis.fetch;
+    try {
+      delete process.env.LUCKYSTAR_GEO_URL;
+      assert.equal((await store.recordVisit({ip})).region,'未启用属地查询');
+      process.env.LUCKYSTAR_GEO_URL='https://example.invalid/{ip}';
+      let requests=0;
+      globalThis.fetch=async()=>++requests===1 ? new Response(null,{status:503}) :
+        Response.json({status:'success',query:ip,country:'中国',regionName:'浙江',city:'杭州'});
+      await store.recordVisit({ip});
+      await new Promise(resolve=>setImmediate(resolve));
+      assert.equal(store.adminVisits().recent[0].region,'未知区域');
+      await store.recordVisit({ip});
+      await new Promise(resolve=>setImmediate(resolve));
+      assert.equal(store.adminVisits().recent[0].region,'中国 浙江 杭州');
+      await store.recordVisit({ip});
+      assert.equal(requests,2);
+    } finally {
+      globalThis.fetch=original;
+      if(previous===undefined)delete process.env.LUCKYSTAR_GEO_URL;
+      else process.env.LUCKYSTAR_GEO_URL=previous;
+    }
+  });
   assert.equal(second.snapshot.balance,50);
   assert.deepEqual(gift(second.snapshot),welcome);
   await store.activate(a.token);
