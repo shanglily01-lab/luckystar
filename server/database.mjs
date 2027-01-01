@@ -36,6 +36,26 @@ export function logActivity(userId,kind,hall,ip,source,region) {
 export function finishActivityRegion(ip,region) {
   sql.prepare("UPDATE account_activity SET region=? WHERE ip=? AND region='查询中'").run(region,ip);
 }
+export function fillActivityRegions(resolve) {
+  const update = sql.prepare('UPDATE account_activity SET region=? WHERE id=?');
+  const rows = sql.prepare('SELECT id,ip,region FROM account_activity WHERE at>=?').iterate(activitySince());
+  let count = 0;
+  sql.exec('BEGIN IMMEDIATE');
+  try {
+    for (const row of rows) {
+      const region = resolve(row);
+      if (region && region !== row.region) {
+        update.run(region, row.id);
+        count++;
+      }
+    }
+    sql.exec('COMMIT');
+    return count;
+  } catch (error) {
+    sql.exec('ROLLBACK');
+    throw error;
+  }
+}
 export function activityFor(userId) {
   return sql.prepare('SELECT at,kind,hall,ip,source,region FROM account_activity WHERE userId=? AND at>=? ORDER BY at DESC,id DESC')
     .all(userId,activitySince());

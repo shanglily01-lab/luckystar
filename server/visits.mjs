@@ -1,3 +1,4 @@
+import {offlineReady, offlineRegion} from './offlineGeo.mjs';
 import { isIP } from 'node:net';
 
 function parseAddress(raw) {
@@ -59,6 +60,10 @@ export function clientIp(req) {
 }
 
 export function geoEnabled() {
+  return offlineReady() || remoteGeoEnabled();
+}
+
+export function remoteGeoEnabled() {
   const template = process.env.LUCKYSTAR_GEO_URL;
   return !!template?.startsWith('https://') && template.includes('{ip}');
 }
@@ -70,7 +75,7 @@ export function privateRegion(ip) {
 export async function lookupRegion(ip) {
   const local = privateRegion(ip);
   if (local) return local;
-  if (!geoEnabled()) return '未启用属地查询';
+  if (!remoteGeoEnabled()) return offlineRegion(normalizeIp(ip));
   try {
     const response = await fetch(
       process.env.LUCKYSTAR_GEO_URL.replace('{ip}',encodeURIComponent(ip)), {signal:AbortSignal.timeout(1800)},

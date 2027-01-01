@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import {loadOfflineGeo} from './offlineGeo.mjs';
 
 test('同机代理、多层代理和直接访问的 IP 来源',async()=>{
   const {clientAddress,normalizeIp,isPrivateIp}=await import('./visits.mjs');
@@ -28,17 +28,16 @@ test('同机代理、多层代理和直接访问的 IP 来源',async()=>{
   }
 });
 
-// The store persists beside its module. Never load a developer's live database in tests.
+// Set a disposable data directory before importing the store.
 test('temple rewards, inventory and usage', async t => {
   const root = await mkdtemp(join(tmpdir(), 'luckystar-economy-'));
-  delete process.env.LUCKYSTAR_DATA_DIR;
-  for (const file of ['store.mjs','database.mjs','economy.mjs','visits.mjs']) {
-    await copyFile(new URL(file, import.meta.url), join(root,file));
-  }
+  process.env.LUCKYSTAR_DATA_DIR = root;
+  delete process.env.LUCKYSTAR_GEO_URL;
+  await loadOfflineGeo();
   process.env.LUCKYSTAR_ADMIN_USER = 'manager';
   delete process.env.LUCKYSTAR_ADMIN_PASSWORD;
-  const store = await import(pathToFileURL(join(root,'store.mjs')).href);
-  const database=await import(pathToFileURL(join(root,'database.mjs')).href);
+  const store = await import('./store.mjs');
+  const database=await import('./database.mjs');
   t.after(async()=>{store.flushTraffic();database.closeDatabase(); await rm(root,{recursive:true,force:true})});
   const signup = (username, inviteCode) => store.register({username, email:username+'@example.test', password:'testing-only', inviteCode});
   await t.test('only the separate administrator login accepts reserved accounts', async () => {
@@ -92,7 +91,8 @@ test('temple rewards, inventory and usage', async t => {
     const original=globalThis.fetch;
     try {
       delete process.env.LUCKYSTAR_GEO_URL;
-      assert.equal((await store.recordVisit({ip})).region,'未启用属地查询');
+      assert.match((await store.recordVisit({ip:'223.5.5.5'})).region,/^中国/);
+      assert.match((await store.recordVisit({ip:'2001:4860:4860::8888'})).region,/^美国/);
       process.env.LUCKYSTAR_GEO_URL='https://example.invalid/{ip}';
       let requests=0;
       globalThis.fetch=async()=>++requests===1 ? new Response(null,{status:503}) :

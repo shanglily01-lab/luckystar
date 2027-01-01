@@ -14,8 +14,10 @@
   },
   "dependencies": {
     "astronomy-engine": "^2.1.19",
+    "dbip-city-lite": "^1.0.21",
     "iztro": "^2.6.5",
     "lunar-javascript": "^1.7.8",
+    "mmdb-lib": "^3.0.7",
     "nodemailer": "^10.6.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

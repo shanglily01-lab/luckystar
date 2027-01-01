@@ -4,7 +4,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv, saveAdminPassword, publicOrigin, sendActivation } from './mail.mjs';
 import {
-  towerView, towerAction, towerReport, manageTower,
+  backfillRegions, towerView, towerAction, towerReport, manageTower,
   archive,coinLog,hallEvent,operations,changeSetting,
   activate,
   addTraffic,
@@ -36,7 +36,16 @@ import {
 } from './store.mjs';
 import { clientAddress } from './visits.mjs';
 
+import {loadOfflineGeo} from './offlineGeo.mjs';
+
 loadEnv();
+try {
+  await loadOfflineGeo();
+} catch (error) {
+  console.error('离线属地库加载失败',error.message);
+}
+const filled = backfillRegions();
+if (filled) console.log('已补全历史属地记录',filled);
 prepareAdmin(saveAdminPassword);
 
 const dist = join(fileURLToPath(new URL('.', import.meta.url)), '..', 'dist');

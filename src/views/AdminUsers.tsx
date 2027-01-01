@@ -112,7 +112,7 @@ export function UserDetail({id,onGrant,close}:Grant & {id:string;close:()=>void}
         {tab!==tabs[2]?<>
           <div className="user-date"><input aria-label="筛选日期" type="date" value={when} onChange={e=>{setWhen(e.target.value);more(30)}}/>
             {when&&<button onClick={()=>setWhen('')}>全部日期</button>}<span>{rows.length} 条</span></div>
-          {!u.geoEnabled&&<p className="hint">未配置公网 IP 属地查询。</p>}
+          {!u.geoEnabled&&<p className="hint">属地库暂不可用。</p>}
           {!rows.length&&<p className="hint">该时段暂无记录。</p>}
           <ol className="user-timeline">{rows.slice(0,limit).map((r,i)=>
             <li key={i} className={r.kind==='login'||r.kind==='activate'?'signed':''}>

@@ -1,7 +1,8 @@
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
-import {initialize,commit,restore,backup,backups,logActivity,finishActivityRegion,activityFor,activitySummary} from './database.mjs';
+import {initialize,commit,restore,backup,backups,logActivity,fillActivityRegions,finishActivityRegion,activityFor,activitySummary} from './database.mjs';
 import { FEEDBACK_REWARD, COSTS, FEATURE_LABEL, REWARDS, TEMPLE_GOODS, WELCOME_GOODS, todayKey } from './economy.mjs';
-import { geoEnabled, lookupRegion, privateRegion } from './visits.mjs';
+import {offlineRegion,offlineReady} from './offlineGeo.mjs';
+import { geoEnabled, lookupRegion, privateRegion, normalizeIp, remoteGeoEnabled } from './visits.mjs';
 
 const VISIT_KEEP_DAYS = 90;
 
@@ -483,10 +484,34 @@ export async function addTraffic({bytesIn=0,bytesOut=0}={}){
 const pendingRegions = new Set();
 const missingRegion = new Set(['查询中','未知区域','未启用属地查询']);
 
+// Run before serving requests. Never send historical addresses to a remote API.
+export function backfillRegions() {
+  if (!offlineReady()) return 0;
+  const results = new Map();
+  function resolve({ip,region}) {
+    if (!ip || (region && !missingRegion.has(region))) return;
+    const address = normalizeIp(ip);
+    if (address === '0.0.0.0') return '未知区域';
+    if (!results.has(address)) results.set(address,privateRegion(address) || offlineRegion(address));
+    return results.get(address);
+  }
+  const activityCount = fillActivityRegions(resolve);
+  let count = 0;
+  for (const visit of db.visits) {
+    const region = resolve(visit);
+    if (region && visit.region !== region) {
+      visit.region = region;
+      count++;
+    }
+  }
+  if (count) commit(db,['visits']);
+  return count + activityCount;
+}
+
 function visitRegion(ip) {
   const local = privateRegion(ip);
   if (local) return local;
-  if (!geoEnabled()) return '未启用属地查询';
+  if (!remoteGeoEnabled()) return offlineRegion(normalizeIp(ip));
   const cached = db.geoCache[ip];
   if (cached?.region && !missingRegion.has(cached.region) &&
       Date.now() - Date.parse(cached.at) < 7 * 86400000) return cached.region;

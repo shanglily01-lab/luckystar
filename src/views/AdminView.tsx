@@ -272,6 +272,9 @@ export function AdminView() {
           </button>
         ))}
       </div>
+      {['overview','users','visits'].includes(tab) && <p className="hint">
+        IP 属地仅供参考 · 离线数据来自 <a href="https://db-ip.com/" target="_blank" rel="noreferrer" style={{color:'inherit'}}>DB-IP</a>（CC BY 4.0）
+      </p>}
       {error ? <p className="error">{error}</p> : null}
 
       {tab==='visits' && visitAccount && <UserDetail id={visitAccount} close={()=>showAccount('')}
@@ -329,7 +332,7 @@ export function AdminView() {
         <>
           <h2>按账号与 IP 汇总</h2>
           <p className="hint">同一 IP 下的不同账号分开统计。游客按 IP 合并，次数为页面到访次数。区域按 IP 估算。</p>
-          {visits.geoEnabled === false && <p className="hint">服务器尚未配置公网 IP 属地服务。内网地址不查询属地。</p>}
+          {visits.geoEnabled === false && <p className="hint">属地库暂不可用，内网地址不查询属地。</p>}
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
