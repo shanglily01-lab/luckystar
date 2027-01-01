@@ -5,7 +5,7 @@ import { HallGuide } from './HallGuide';
 import { NightLights } from './NightLights';
 import { MapThumbnail, panoramaSrc } from './images';
 import { MAP_PINS, type Place } from './roads';
-import { hallOf, type HallId } from './catalog';
+import { ROUTES,hallOf, type HallId, type RouteMode } from './catalog';
 
 const FireworkShow=lazy(()=>import('./FireworkShow').then(m=>({default:m.FireworkShow})));
 
@@ -14,15 +14,17 @@ export function Panorama({
   loggedIn,
   onPick,
   onBack,
-  onGate,
+  mode,
+  washed,
+  bowed,
   entranceCount,
   home = false,
 }: {
   current: Place;
   loggedIn: boolean;
-  onPick: (id: HallId) => void;
+  onPick: (id: HallId,route:RouteMode) => void;
   onBack: () => void;
-  onGate: () => void;
+  mode:RouteMode;washed:boolean;bowed:string[];
   entranceCount:number;
   home?: boolean;
 }) {
@@ -32,7 +34,13 @@ export function Panorama({
   const here = current === 'map' ? '' : current === 'path' ? 'gate' : current.startsWith('road:') ? current.split(':')[2] : current;
 
   const currentHall = MAP_PINS.find(pin=>pin.id===here)?.id ?? 'gate';
-  const gateLabel = loggedIn ? '去山门' : '游客入寺';
+  const [route,choose]=useState(mode);
+  const stops=ROUTES[route];
+  const pins=MAP_PINS.filter(pin=>stops.includes(pin.id)).map((pin,i)=>({...pin,step:i+1}));
+  const start=washed?stops[1]:'gate';
+  const gateLabel=washed?'往'+pins[1].label:route==='礼佛'?'净手礼佛':loggedIn?'去山门':'游客入寺';
+  const onGate=()=>onPick(start,route);
+  const backLabel='返回'+(current.startsWith('road:')?'山路':MAP_PINS.find(p=>p.id===here)?.label??'原处');
 
   const announcement=useAuth().session?.announcement;
   return (
@@ -52,7 +60,7 @@ export function Panorama({
           </svg>
           今日入寺 <strong>{entranceCount.toLocaleString('zh-CN')}</strong> 人
         </div>}
-        {MAP_PINS.map((pin) => (
+        {pins.map((pin) => (
           <button
             key={pin.id}
             className={[
@@ -64,13 +72,13 @@ export function Panorama({
             ].filter(Boolean).join(' ')}
             style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
             type="button"
-            onClick={() => onPick(pin.id)}
+            onClick={() => onPick(pin.id,route)}
             aria-label={`${pin.step} ${pin.label}`}
           >
             <i>{pin.step}</i>
             <span className="map-pin-card">
               <MapThumbnail src={pin.thumb} />
-              <b>{pin.label}<small>{hallOf(pin.id).focus.split(' · ')[0]}</small></b>
+              <b>{pin.label}<small>{pin.id===here?'当前位置':bowed.includes(pin.id)?'已礼拜':hallOf(pin.id).focus.split(' · ')[0]}</small></b>
             </span>
           </button>
         ))}
@@ -79,21 +87,26 @@ export function Panorama({
             {gateLabel}
           </button>
         ) : (
-          <button className="walk-hit walk-back" type="button" data-next onClick={onBack} aria-label="返回">
+          <button className="walk-hit walk-back" type="button" data-next onClick={onBack} aria-label={backLabel}>
             <span className="way-sign">
               <i aria-hidden="true">←</i>
-              <b>返回</b>
+              <b>{backLabel}</b>
             </span>
           </button>
         )}
       </figure>
-      <p className="map-caption">{announcement || (home && !loggedIn ? '无需登录，先到山门净手，即可入寺参礼。' : home ? '初入山门，净手摄心。轻触殿堂图参礼。' : '轻触殿堂图，循山径前往参礼。')}</p>
+      <div className="route-picker" role="group" aria-label="选择路线">
+        {(['游园','礼佛'] as const).map(r=><button type="button" key={r} aria-pressed={route===r} onClick={()=>choose(r)}>
+          {r==='游园'?'游园 · 全寺十三站':'礼佛 · 八处殿阁'}
+        </button>)}
+      </div>
+      <p className="map-caption">{announcement || (route==='游园'?'沿山路逐站游览，点地图可直达。':'净手后直达各殿阁，可直接礼拜，上香随愿。')}</p>
       <ol className="map-legend">
-        {MAP_PINS.map((pin) => (
+        {pins.map((pin) => (
           <li key={pin.id}>
-            <button type="button" onClick={() => onPick(pin.id)}>
+            <button type="button" aria-current={pin.id===here?"location":undefined} onClick={() => onPick(pin.id,route)}>
               <MapThumbnail src={pin.thumb} />
-              <span>{pin.step} {pin.label}<small>{hallOf(pin.id).focus.split(' · ')[0]}</small></span>
+              <span>{pin.step} {pin.label}<small>{pin.id===here?'当前位置':bowed.includes(pin.id)?'已礼拜':hallOf(pin.id).focus.split(' · ')[0]}</small></span>
             </button>
           </li>
         ))}
@@ -101,7 +114,7 @@ export function Panorama({
       <div className="scene-dock">
         {home && <button type="button" onClick={()=>setShow(true)}>烟花秀</button>}
         <button type="button" onClick={()=>setGuide(currentHall)}>参礼导览</button>
-        {home ? <button type="button" data-next onClick={onGate}>{gateLabel}</button> : <button type="button" data-next onClick={onBack}>返回</button>}
+        {home ? <button type="button" data-next onClick={onGate}>{gateLabel}</button> : <button type="button" data-next onClick={onBack}>{backLabel}</button>}
       </div>
     </section>
   );

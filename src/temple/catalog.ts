@@ -275,17 +275,11 @@ export const PATH: HallId[] = ['gate', 'office', 'maitreya', 'mahavira', 'guanyi
 
 export const TEMPLE_NAME = '栖云寺';
 
-export function nextHall(id: HallId): HallId | null {
-  const index = PATH.indexOf(id);
-  if (index < 0 || index >= PATH.length - 1) return null;
-  return PATH[index + 1];
-}
-
-export function prevHall(id: HallId): HallId | null {
-  const index = PATH.indexOf(id);
-  if (index <= 0) return null;
-  return PATH[index - 1];
-}
+export type RouteMode = '游园' | '礼佛';
+export const ROUTES:Record<RouteMode,HallId[]> = {
+  游园:PATH,
+  礼佛:PATH.filter(id=>id==='gate'||hallOf(id).incense),
+};
 
 export function hallOf(id: HallId) {
   return HALLS.find((item) => item.id === id)!;

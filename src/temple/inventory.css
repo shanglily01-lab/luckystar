@@ -123,7 +123,7 @@ dialog.offering-rite {
 .scene-office .goods-row button { padding:8px 5px; min-width:62px; font-size:13px; }
 @media(min-width:821px) and (min-height:501px) {
   .temple.is-stage:has(.scene-office.is-inside .inventory) {
-    --room-width:calc((100dvh - 71px) * 16 / 9);
+    --room-width:calc((100dvh - 142px) * 16 / 9);
     --counter-width:calc(var(--room-width) * .76 + clamp(324px,29vw,430px) + 20px);
     width:min(100%,max(var(--room-width),var(--counter-width)));
     overflow:hidden;
@@ -137,7 +137,17 @@ dialog.offering-rite {
   .scene-office.is-inside:has(.inventory) .walk-back { left:calc(18px + var(--shift)); }
 }
 @media(max-width:820px), (max-height:500px) {
-  .scene-hall:has(.scene-office .inventory) .scene-dock { display:none; }
+  .scene-hall:has(.scene-office .inventory) {
+    --office-nav-height:calc(56px + env(safe-area-inset-bottom));
+    padding-bottom:var(--office-nav-height);
+  }
+  .scene-hall:has(.scene-office .inventory) .route-bar[data-inside=true] {
+    position:fixed; inset:auto 0 0; height:var(--office-nav-height);
+    padding-bottom:calc(6px + env(safe-area-inset-bottom));
+    grid-template-columns:1fr 1.4fr 1fr;
+  }
+  .scene-hall:has(.scene-office .inventory) .route-bar .route-actions { grid-area:auto; }
+  .scene-hall:has(.scene-office .inventory) .route-map { display:grid; gap:1px; }
   .temple.is-stage .scene-pan:has(.scene-office .inventory) { overflow:hidden; }
   .temple.is-stage .scene-pan > .scene-office.is-inside:has(.inventory) {
     width:calc(100% - min(390px,56vw) - 12px); height:auto; margin:0;
@@ -146,7 +156,7 @@ dialog.offering-rite {
   .scene-office.is-inside:has(.inventory) img.inside { width:100%; height:auto; }
   .scene-office.is-inside .scene-panel:has(.inventory) {
     right:max(6px,env(safe-area-inset-right)); top:calc(62px + env(safe-area-inset-top));
-    bottom:max(5px,env(safe-area-inset-bottom)); width:min(390px,56vw);
+    bottom:calc(var(--office-nav-height) + 4px); width:min(390px,56vw);
     padding:4px 6px 6px; display:flex;
   }
   .scene-office.is-inside .scene-panel .inventory { padding:4px 6px; display:block; }

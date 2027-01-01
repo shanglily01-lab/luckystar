@@ -1,4 +1,4 @@
-import { prevHall, type HallId } from './catalog';
+import { type HallId } from './catalog';
 
 export type Place = HallId | 'path' | 'map' | `road:${HallId}:${HallId}`;
 
@@ -54,12 +54,6 @@ export function roadScene(from: HallId, to: HallId) {
   return ROADS.find((item) => item.from === from && item.to === to)
     ?? ROADS.find((item) => item.from === to && item.to === from)
     ?? ROADS[0];
-}
-
-export function approachRoad(id: HallId) {
-  if (id === 'gate') return null;
-  const prev = prevHall(id);
-  return prev ? { from: prev, to: id } : null;
 }
 
 export function hallLabel(id: HallId) {

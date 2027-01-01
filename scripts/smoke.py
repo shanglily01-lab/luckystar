@@ -35,6 +35,38 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
             p.goto(url)
             p.locator('.map-legend button').first.wait_for()
             return p
+        # A direct choice survives purification. A map preview restores the actual interior.
+        p=browser.new_page(viewport=dict(width=320,height=568),is_mobile=True,has_touch=True)
+        p.set_default_timeout(6000)
+        p.goto(url)
+        p.locator('.route-picker button').last.click()
+        assert p.locator('.map-legend button').count()==9
+        p.locator('.map-legend button').filter(has_text='观音阁').click()
+        p.locator('.entry-sign').click()
+        p.get_by_role('button',name='入寺 · 往观音阁',exact=True).click()
+        p.locator('.scene-guanyin').wait_for()
+        p.locator('.entry-sign').click()
+        p.locator('.route-map').click()
+        p.get_by_role('button',name='返回观音阁',exact=True).click()
+        p.locator('.scene-guanyin.is-inside').wait_for()
+        p.get_by_role('button',name='出阁',exact=True).click()
+        p.locator('.route-next').click()
+        p.locator('.scene-wenshu').wait_for()
+        p.locator('.route-back').click()
+        p.locator('.scene-guanyin').wait_for()
+        p.locator('.route-map').click()
+        p.locator('.route-picker button').first.click()
+        p.locator('.map-legend button').filter(has_text='药师殿').click()
+        p.locator('.route-next').click()
+        p.locator('.scene-road').wait_for()
+        p.locator('.route-next').click()
+        p.locator('.scene-tower').wait_for()
+        p.locator('.route-more').click()
+        p.once('dialog',lambda d:d.dismiss())
+        p.locator('.scene-more').get_by_text('出寺').click()
+        p.locator('.scene-tower').wait_for()
+        p.close()
+        print('Route selection, map return, direct and scenic navigation passed')
         # A guest can enter and pray without a profile or an account.
         p=browser.new_page(viewport=dict(width=390,height=844),is_mobile=True,has_touch=True)
         p.set_default_timeout(6000)
@@ -50,7 +82,6 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         p.get_by_role('button',name='登录兑换').wait_for()
         p.goto(url)
         p.locator('.map-legend button').nth(3).click()
-        p.get_by_role('button',name='往').last.click()
         p.locator('.entry-sign').first.click()
         p.get_by_role('button',name='合掌礼拜',exact=True).first.click()
         p.get_by_role('button',name='开始礼拜').click()
@@ -98,7 +129,6 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         def hall(p,i):
             p.get_by_label('打开香客簿').wait_for()
             p.locator('.map-legend button').nth(i).click()
-            if i:p.get_by_role('button',name='往').last.click()
             if not i and p.viewport_size['width']>1000:
                 couplet=p.locator('.scene-gate .couplet.right')
                 rect=couplet.bounding_box()
@@ -143,17 +173,25 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
                 print('Checking',width,i)
                 hall(p,i)
                 if i in (2,3,4,5,6,7,9,10):
-                    assert p.locator('.hall-actions button').count()==2
-                    for el in p.locator('.hall-actions button').all():
+                    assert p.locator('.hall-actions .entry-sign').count()==2
+                    for el in p.locator('.hall-actions .entry-sign').all():
                         box=el.bounding_box()
                         assert box['y']>=0 and box['y']+box['height']<=height+1, box
                         el.click(trial=True)
                         assert box['x']>=0 and box['x']+box['width']<=width+1
                 if i==1:
                     panel=p.locator('.scene-office .scene-panel')
+                    exit_office=p.get_by_role('button',name='出客堂',exact=True)
+                    def check_office_exit():
+                        bounds=exit_office.bounding_box()
+                        assert bounds['y']+bounds['height']<=height+1
+                        assert panel.bounding_box()['y']+panel.bounding_box()['height']<=bounds['y']
+                        exit_office.click(trial=True)
+                    check_office_exit()
                     if width==320:
                         panel.get_by_text('展开',exact=True).click()
                         assert panel.get_attribute('data-expanded')=='true'
+                        check_office_exit()
                         panel.get_by_text('还原',exact=True).click()
                     if width<1000:
                         for category in panel.locator('.goods-filter button').all()[1:]:
@@ -168,6 +206,8 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
                     p.get_by_label('增加数量').click()
                     p.locator('.goods-confirm button').last.click()
                     p.locator('.goods-confirm').wait_for(state='detached')
+                    exit_office.click()
+                    p.locator('.scene-office:not(.is-inside)').wait_for()
                 if i==8:
                     p.locator('.tower-cell').first.wait_for(state='attached')
                     assert 0<p.locator('.tower-cell').count()<336
@@ -217,7 +257,6 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         print('Bows and exit passed')
         p.reload()
         p.locator('.map-legend button').nth(4).click()
-        p.get_by_role('button',name='往').last.click()
         p.locator('.yard-censer-wrap').click()
         p.evaluate("""()=>{
           const rite=document.querySelector('.incense-rite');
@@ -242,7 +281,6 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         print('Incense passed',rests)
         p.reload()
         p.locator('.map-legend button').nth(9).click()
-        p.get_by_role('button',name='往').last.click()
         p.locator('.burner-left').click()
         p.get_by_text('核对愿文',exact=True).click()
         p.get_by_text('确认焚化 · 纸钱一把',exact=True).click()

@@ -12,34 +12,6 @@ export function Plaque({ text }: { text: string }) {
   );
 }
 
-export function WalkHit({
-  dir,
-  label,
-  onClick,
-}: {
-  dir: 'back' | 'ahead' | 'leave';
-  label: string;
-  onClick: () => void;
-}) {
-  return (
-    <button className={`walk-hit walk-${dir}`} type="button" onClick={onClick} aria-label={label}>
-      <span className="way-sign">
-        {dir === 'ahead' ? null : <i aria-hidden="true">←</i>}
-        <b>{label}</b>
-        {dir === 'ahead' ? <i aria-hidden="true">→</i> : null}
-      </span>
-    </button>
-  );
-}
-
-export function WaysHit({ onClick }: { onClick: () => void }) {
-  return (
-    <button className="ways-hit" type="button" onClick={onClick} aria-label="快速到达">
-      快速到达
-    </button>
-  );
-}
-
 export function ScenePan({ watch, title, focus, note, etiquette, entrances, children }: { watch: string; title: string; focus?: string; note?: string; etiquette?: string; entrances?: ReactNode; children: ReactNode }) {
   const [detail, setDetail] = useState<string | null>(null);
   const zoomed = detail === watch;
@@ -117,29 +89,31 @@ export function ScenePan({ watch, title, focus, note, etiquette, entrances, chil
   </>;
 }
 
-export function SceneDock({
-  actions,
-}: {
-  actions: { label: string; onClick: () => void; disabled?: boolean; primary?: boolean }[];
+type Action = {label:string;onClick:()=>void;primary?:boolean};
+export function RouteBar({route,step,total,onMap,back,next,actions=[],extra=[],inside=false}:{
+  route:string;step:number;total:number;onMap:()=>void;
+  back?:Action;next?:Action;actions?:Action[];extra?:Action[];inside?:boolean;
 }) {
-  const menu = useRef<HTMLDialogElement>(null);
-  const visible = actions.length > 3 ? 2 : actions.length;
-  const button = (action: typeof actions[number]) => (
-    <button key={action.label} type="button" className={action.primary ? 'is-primary' : undefined}
-      disabled={action.disabled} onClick={() => { menu.current?.close(); action.onClick(); }}>
-      {action.label}
+  const menu=useRef<HTMLDialogElement>(null);
+  const button=(a:Action,cls:string)=><button type="button" key={a.label} className={cls}
+    data-primary={!!a.primary} onClick={()=>{menu.current?.close();a.onClick()}}>{a.label}</button>;
+  return <nav className="entrances route-bar" data-inside={inside} data-road={!actions.length} aria-label={route+'路线'}>
+    {back&&button(back,'route-back')}
+    <button type="button" className="route-map" onClick={onMap}>
+      <span>{route}地图</span><small>第 {step} / {total} 站</small>
     </button>
-  );
-  return <div className="scene-dock">
-    {actions.slice(0,visible).map(button)}
-    {visible < actions.length && <>
-      <button type="button" aria-haspopup="dialog" onClick={()=>menu.current?.showModal()}>更多</button>
-      <dialog ref={menu} className="scene-more" aria-label="更多操作">
-        {actions.slice(visible).map(button)}
+    {actions.length>0&&<div className={inside?'route-actions hall-actions':'route-actions'}>
+      {actions.map((a,i)=>button(a,i===0||inside&&i===actions.length-1?'entry-sign':'local-action'))}
+    </div>}
+    {extra.length>0&&<>
+      <button type="button" className="route-more" aria-haspopup="dialog" onClick={()=>menu.current?.showModal()}>更多</button>
+      <dialog className="scene-more" aria-label="更多操作" ref={menu}>
+        {extra.map(a=>button(a,'menu-option'))}
         <button type="button" onClick={()=>menu.current?.close()}>收起</button>
       </dialog>
     </>}
-  </div>;
+    {next&&button(next,'route-next')}
+  </nav>;
 }
 
 export function DoorHit({ side, label, onClick }: {
@@ -148,15 +122,6 @@ export function DoorHit({ side, label, onClick }: {
   onClick: () => void;
 }) {
   return <button className={`door-hit door-${side}`} type="button" onClick={onClick} aria-label={label} />;
-}
-
-// Keep the actual doorways tappable, with a separate, unobstructed row of signs.
-export function MainAction({ label, onClick }: { label: string; onClick: () => void }) {
-  return <nav className="entrances" aria-label="参礼">
-    <button type="button" className="entry-sign" onClick={onClick}>
-      {label}
-    </button>
-  </nav>;
 }
 
 export function ScenePanel({

@@ -309,7 +309,7 @@ export function YardRite({
             <RitePlaque text={plaque} />
           </div>
           {onWays && (step === 'take' || viewingBurn) &&
-            <button className="ways-hit" type="button" onClick={onWays}>快速到达</button>}
+            <button className="ways-hit" type="button" onClick={onWays}>寺院地图</button>}
           <IncenseStage step={step} visitor={visitor} sandal={kind === 'sandal'}
             spent={burn === 'spent'} onComplete={advance} onCountdown={setSeconds} />
         </div>
