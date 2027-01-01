@@ -1,3 +1,4 @@
+import { AdminTower } from './AdminTower';
 import { AdminUsers, UserDetail } from './AdminUsers';
 import { FeedbackReview } from './Feedback';
 import { HALLS } from '../temple/catalog';
@@ -74,7 +75,7 @@ type ExchangeReport = {
   }[];
 };
 
-type Tab = 'users' | 'overview' | 'visits' | 'checkins' | 'exchanges' | 'grants' | 'feedback' | 'operations';
+type Tab = 'tower' | 'users' | 'overview' | 'visits' | 'checkins' | 'exchanges' | 'grants' | 'feedback' | 'operations';
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
@@ -234,15 +235,15 @@ export function AdminView() {
       <div className="view-head">
         <div>
           <p className="eyebrow">栖云寺后台</p>
-          <h1>{tab==='users'?'用户管理':'到访与香客'}</h1>
-          {tab!=='users' && <p className="lead">查看当天的到访、流量、签到、兑换和金币发放。</p>}
+          <h1>{tab==='users'?'用户管理':tab==='tower'?'延寿塔供奉':'到访与香客'}</h1>
+          {tab!=='users' && tab!=='tower' && <p className="lead">查看当天的到访、流量、签到、兑换和金币发放。</p>}
         </div>
         <div className="admin-tools">
-          {tab!=='users' && <label>
+          {tab!=='users' && tab!=='tower' && <label>
             日期
             <input type="date" value={day} onChange={(event) => changeDay(event.target.value)} />
           </label>}
-          <button className="ghost" type="button" onClick={() => tab==='users'?refreshReports(v=>v+1):changeDay(day)} disabled={busy}>
+          <button className="ghost" type="button" onClick={() => (tab==='users'||tab==='tower')?refreshReports(v=>v+1):changeDay(day)} disabled={busy}>
             刷新
           </button>
           <button className="ghost" type="button" onClick={logout}>
@@ -256,6 +257,7 @@ export function AdminView() {
           [
             ['overview', '总览'],
             ['users', '用户管理'],
+            ['tower','延寿塔供奉'],
             ['visits', '到访'],
             ['checkins', '签到'],
             ['exchanges', '兑换'],
@@ -272,10 +274,11 @@ export function AdminView() {
       {error ? <p className="error">{error}</p> : null}
 
       {tab==='visits' && visitAccount && <UserDetail id={visitAccount} close={()=>showAccount('')}
-        onGrant={id=>{showAccount('');setRecipientId(id);setTab('grants')}}/>}
+        onGrant={(id,target)=>{showAccount('');setRecipientId(id);setTab(target??'grants')}}/>}
       {tab==='feedback'&&<FeedbackReview version={reportVersion}/>}
       {tab==='operations'&&<Operations day={day} version={reportVersion}/>}
-      {tab==='users' && <AdminUsers version={reportVersion} onGrant={id=>{setRecipientId(id);setTab('grants')}}/>}
+      {tab==='users' && <AdminUsers version={reportVersion} onGrant={(id,target)=>{setRecipientId(id);setTab(target??'grants')}}/>}
+      {tab==='tower' && <AdminTower initialId={recipientId} version={reportVersion}/>}
       {tab === 'grants' && <CoinGrants key={recipientId} initialId={recipientId} day={day} version={reportVersion} />}
       {tab === 'overview' && overview ? (
         <>

@@ -282,6 +282,54 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         assert p.request.get(url+'/api/admin/operations').json()['halls']['mahavira']['bow']==1
         assert not errors,errors
         print('Purchases, journal and operations passed')
+        a=browser.new_page(viewport=dict(width=390,height=844))
+        a.set_default_timeout(5500)
+        a.goto(url+'/admin')
+        a.get_by_label('管理员账号').fill('manager')
+        a.get_by_label('密码').fill('test-local-only')
+        a.get_by_role('button',name='登录后台').click()
+        a.get_by_role('button',name='用户管理',exact=True).click()
+        a.locator('.user-line').filter(has_text='tester').get_by_text('查看详情').click()
+        a.get_by_text('赠生祠牌').click()
+        a.get_by_text('赠送生祠牌',exact=True).last.wait_for()
+        assert a.locator('.tower-admin select').first.input_value()==uid
+        for m in ['1','3','0']:
+            a.locator('.tower-admin select').last.select_option(m)
+            a.get_by_role('button',name='赠送生祠牌',exact=True).click()
+            a.get_by_role('button',name='确认赠送').click()
+            a.locator('.tower-admin [role=status]').wait_for()
+        print('grants ok')
+        p=page(320,568)
+        p.evaluate("sessionStorage.setItem('luckystar.washed."+uid+"','1')")
+        p.goto(url)
+        hall(p,8)
+        p.locator('.tower-cell').first.wait_for(state='attached')
+        p.locator('.tower-view').wait_for()
+        d=p.locator('.shrine-dialog')
+        for i in range(2):
+            if i: p.get_by_role('button',name='全景',exact=True).click()
+            p.locator('.tower-cell.vacant[tabindex="0"]').first.click()
+            d.locator('.deity-choice button').last.click()
+            if not i:
+                d.locator('input[name=name]').fill('供奉测试姓名')
+                d.locator('input[name=birth]').fill('1999-01')
+            else:
+                d.get_by_label('供奉者',exact=True).select_option(index=1)
+                assert not d.locator('input[name=name]').count()
+
+            assert d.evaluate('el=>el.scrollWidth<=el.clientWidth+1')
+            d.locator('.tower-submit').click()
+            d.get_by_text('返回塔内').click()
+            p.get_by_text('我的供奉',exact=False).first.click()
+            assert '供奉测试姓名' not in d.inner_text()
+            d.locator('.tower-record').last.click()
+            if not i:
+                d.get_by_text('确认续供',exact=False).click()
+                d.get_by_text('返回塔内').click()
+            else:
+                d.get_by_text('永久供奉').wait_for()
+        assert not errors,errors
+        print('Tower grants, renewal and anonymous reuse passed')
     finally:
         browser.close()
         proc.terminate()

@@ -4,6 +4,7 @@ import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadEnv, saveAdminPassword, publicOrigin, sendActivation } from './mail.mjs';
 import {
+  towerView, towerAction, towerReport, manageTower,
   archive,coinLog,hallEvent,operations,changeSetting,
   activate,
   addTraffic,
@@ -229,6 +230,12 @@ const server = createServer(async (req, res) => {
     const user = adminRoute ? null : sessionUser(token);
     const admin = adminRoute ? adminUser(readCookie(req, 'ls_admin_v2')) : null;
 
+    if (url.pathname === '/api/tower') {
+      if (req.method === 'GET') return send(res,200,towerView(user));
+      if (!user) throw httpError(401,'请先登录');
+      if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json')) throw httpError(400,'请求无效');
+      return send(res,200,await towerAction(user,await readBody(req)));
+    }
     if(['/api/archive','/api/ledger','/api/hall','/api/feedback'].includes(url.pathname)){
       if(!user) throw httpError(401,'请先登录');
       if(req.method==='GET' && url.pathname==='/api/feedback') return send(res,200,myFeedback(user));
@@ -284,6 +291,12 @@ const server = createServer(async (req, res) => {
         return;
       }
       const day = url.searchParams.get('day') || '';
+      if (url.pathname === '/api/admin/tower') {
+        if (req.method === 'GET') return send(res,200,towerReport());
+        if (req.method !== 'POST' || !req.headers['content-type']?.startsWith('application/json')) throw httpError(400,'请求无效');
+        const body=await readBody(req);
+        return send(res,200,await manageTower(readCookie(req,'ls_admin_v2'),body));
+      }
       if (req.method === 'GET' && url.pathname === '/api/admin/users') {
         const params=Object.fromEntries(url.searchParams);
         return send(res,200,params.id ? adminAccount(params.id) : adminAccounts(params));

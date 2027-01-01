@@ -7,6 +7,7 @@ const VISIT_KEEP_DAYS = 90;
 
 function empty() {
   return {
+    towerPeople: [], towerTickets: [], towerShrines: [], towerLog: [], towerPrices: {},
     users: [], archives: [], events: [], audit: [], settings:{prices:{},rewards:{},announcement:''},
     sessions: [],
     ledger: [],
@@ -411,7 +412,7 @@ export function exchangeTemple(user, goodsId, quantity=1, requestId, expectedPri
   return mutate(() => {
     const goods = catalog().find((item) => item.id === goodsId);
     if (!goods) throw httpError(400, '没有这件供品');
-    if (goods.kind === 'premium') throw httpError(403, '延寿塔供奉暂未开放，不能用金币兑换');
+    if (goods.kind === 'premium') throw httpError(403, '生祠牌不能用金币兑换');
     if(!Number.isSafeInteger(quantity)||quantity<1||quantity>99||(goods.kind==='figure'&&quantity!==1)) throw httpError(400,'数量不正确');
     if(repeated(db.ledger,user,requestId,goodsId,quantity)) return snapshot(user);
     if(expectedPrice!==undefined && expectedPrice!==goods.coins) throw httpError(409,'价目已更新，请刷新后重新确认');
@@ -436,7 +437,7 @@ export function consumeTemple(user, goodsId, hall, requestId) {
   return mutate(() => {
     const goods = catalog().find(item => item.id === goodsId);
     if (!goods) throw httpError(400, '没有这件供品');
-    if (goods.kind === 'premium') throw httpError(403, '延寿塔供奉与续供暂未开放');
+    if (goods.kind === 'premium') throw httpError(403, '请在延寿塔内选择龛位使用生祠牌');
     if(repeated(db.itemUses,user,requestId,goodsId,1,hall)) return snapshot(user);
     if (!goods.places.includes(hall)) throw httpError(400, '这件道具不能在此处使用');
     const row = db.bags.find(item => item.userId === user.id && item.goodsId === goodsId);
@@ -987,4 +988,119 @@ export function changeSetting(admin,{field,key,value}){
     db.audit.push({at:new Date().toISOString(),operator:admin.username,field,key,value});
     return {ok:true};
   },['audit','settings']);
+}
+
+
+// Dedicated tower entitlements. Prices are in fen and never debit the coin ledger.
+const terms = [[1,'一个月',990],[3,'三个月',2900],[12,'一年',9900],[36,'三年',26800],[0,'永久',99900]];
+const towerKeys = ['towerPeople','towerShrines','towerTickets','towerLog','towerPrices'];
+const plans = () => terms.map(([months,label,price])=>({months,label,price:db.towerPrices[months]??price}));
+const lit = (row,at) => !row.withdrawn && (!row.until || row.until>at);
+function extendTerm(start,months) {
+  if (!months) return null;
+  const date=new Date(start);
+  const day=date.getUTCDate();
+  date.setUTCMonth(date.getUTCMonth()+months,1);
+  const last=new Date(date);
+  last.setUTCMonth(last.getUTCMonth()+1,0);
+  date.setUTCDate(Math.min(day,last.getUTCDate()));
+  return date.toISOString();
+}
+
+export function towerView(user) {
+  const at=new Date().toISOString();
+  return {
+    plans:plans(),
+    tickets:db.towerTickets.filter(t=>t.userId===user?.id&&!t.used).map(({id,months})=>({id,months})),
+    people:db.towerPeople.filter(p=>p.userId===user?.id).map(({id,relation,number})=>({id,relation,number})),
+    mine:db.towerShrines.filter(s=>s.userId===user?.id)
+      .map(({id,slot,deity,personId,hope,until,withdrawn})=>({id,slot,deity,personId,hope,until,withdrawn})),
+    others:db.towerShrines.filter(s=>s.userId!==user?.id&&lit(s,at)).map(({slot,deity})=>({slot,deity})),
+  };
+}
+
+export function towerReport() {
+  const users=db.users.filter(isActive).map(({id,username})=>({id,username}));
+  return {
+    users,plans:plans(),orders:db.towerLog.slice().reverse(),
+    shrines:db.towerShrines.map(({id,userId,slot,deity,from,until,withdrawn})=>({id,userId,slot,deity,from,until,withdrawn})).reverse(),
+    tickets:db.towerTickets.filter(t=>!t.used),
+  };
+}
+
+export function manageTower(token,body) {
+  return mutate(()=>{
+    const admin=adminUser(token);
+    if (!admin) throw httpError(401,'请先登录后台');
+    const {action,months,price,userId,requestId}=body??{};
+    const plan=plans().find(p=>p.months===months);
+    if (!plan) throw httpError(400,'供奉期限无效');
+    const entry={id:id('order'),action,months,operator:admin.username,at:new Date().toISOString()};
+    if (action==='price') {
+      if (!Number.isSafeInteger(price)||price<1||price>99999999) throw httpError(400,'价格须在 0.01 至 999999.99 元之间');
+      db.towerPrices[months]=price;
+      db.towerLog.push({...entry,price});
+    } else if (action==='grant') {
+      if (!db.users.some(u=>u.id===userId&&isActive(u))) throw httpError(404,'请选择已激活的账号');
+      if (typeof requestId!=='string'||!/^[a-f0-9]{32}$/.test(requestId)) throw httpError(400,'发放编号无效');
+      const prev=db.towerTickets.find(t=>t.requestId===requestId);
+      if (prev) {
+        if (prev.userId!==userId||prev.months!==months) throw httpError(409,'发放编号已使用');
+        return towerReport();
+      }
+      const ticket={id:id('ticket'),requestId,months,userId,at:entry.at};
+      db.towerTickets.push(ticket);
+      db.towerLog.push({...entry,userId,ticketId:ticket.id,price:0});
+    } else throw httpError(400,'操作无效');
+    return towerReport();
+  },towerKeys);
+}
+
+export function towerAction(user,body) {
+  return mutate(()=>{
+    const {action,userId,shrineId,ticketId,slot,deity,relation,hope}=body??{};
+    if (!user||user.id!==userId) throw httpError(403,'请重新登录当前账号');
+    const at=new Date().toISOString();
+    const entry={id:id('order'),action,at,userId};
+    let row=db.towerShrines.find(s=>s.id===shrineId&&s.userId===userId&&lit(s,at));
+    if (action==='withdraw') {
+      if (!row) throw httpError(409,'此供奉已失效');
+      row.withdrawn=true;
+      db.towerLog.push({...entry,slot:row.slot,shrineId});
+      return towerView(user);
+    }
+    const ticket=db.towerTickets.find(t=>t.id===ticketId&&t.userId===userId&&!t.used);
+    if (!ticket) throw httpError(409,'生祠牌已使用或不存在，请刷新核对');
+    if (action==='renew') {
+      if (!row||!row.until) throw httpError(409,'仅可续供未到期的定期龛位');
+      row.until=extendTerm(row.until,ticket.months);
+    } else if (action==='offer') {
+      if (!Number.isInteger(slot)||slot<0||slot>=7*7*48||!['guanyin','maitreya'].includes(deity)) throw httpError(400,'请选择龛位和佛像');
+      if (db.towerShrines.some(s=>s.slot===slot&&lit(s,at))) throw httpError(409,'此龛已有供奉，请另择空龛');
+      if (db.towerShrines.filter(s=>s.userId===userId&&lit(s,at)).length>=20) throw httpError(409,'同时供奉最多 20 位');
+      const prayer=typeof body.prayer==='string'?body.prayer.trim():'';
+      if (!prayer||prayer.length>80||!['平安','病愈','延寿'].includes(hope)) throw httpError(400,'请核对所求与祈愿词');
+      const people=db.towerPeople.filter(p=>p.userId===userId);
+      let person;
+      if (body.personId) {
+        person=people.find(p=>p.id===body.personId);
+        if (!person) throw httpError(400,'请选择本账号的供奉者');
+      } else {
+        const name=typeof body.name==='string'?body.name.trim():'';
+        const birth=body.birth??'';
+        if (!name||name.length>20||!['父亲','母亲','本人','配偶','子女','其他'].includes(relation)) throw httpError(400,'请核对供奉者姓名和称谓');
+        if (typeof birth!=='string'||(birth&&(!/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/.test(birth)||birth>todayKey().slice(0,7)))) throw httpError(400,'请核对出生年月');
+        person=people.find(p=>p.name===name&&p.birth===birth&&p.relation===relation);
+        if (!person) {
+          person={id:id('person'),userId,name,birth,relation,number:people.length+1};
+          db.towerPeople.push(person);
+        }
+      }
+      row={id:id('shrine'),slot,userId,deity,personId:person.id,hope,prayer,from:at,until:extendTerm(at,ticket.months),withdrawn:false};
+      db.towerShrines.push(row);
+    } else throw httpError(400,'操作无效');
+    ticket.used=entry.id;
+    db.towerLog.push({...entry,ticketId,slot:row.slot,shrineId:row.id,months:ticket.months,price:0,until:row.until});
+    return towerView(user);
+  },towerKeys);
 }

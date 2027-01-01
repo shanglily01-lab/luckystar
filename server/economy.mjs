@@ -30,7 +30,7 @@ export const TEMPLE_GOODS = [
   ...Object.entries({ sakyamuni:'释迦牟尼', maitreya:'弥勒', guanyin:'观音', wenshu:'文殊', yaoshi:'药师', dizang:'地藏' })
     .map(([key,name]) => goods('figure-'+key, name+'小佛像', 80, 'figure', '在背包点「请入」，将'+name+'像供奉在「我的佛龛」，每种限一尊。', ['personal'])),
   // Preserve existing inventory. Paid entitlements will have their own settlement path.
-  goods('shrine', '生祠牌', null, 'premium', '延寿塔 · 充值专享，暂未开放', ['tower']),
+  goods('shrine', '生祠牌', null, 'premium', '延寿塔 · 专用凭证，不可用金币兑换', ['tower']),
 ];
 
 export const FEATURE_LABEL = {

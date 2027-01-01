@@ -632,14 +632,10 @@ export function TempleView({
 
   if (panel === 'shrine' && hall.id === 'tower') {
     return <ShrineTower
-      book={book}
-      now={now}
-      loggedIn={Boolean(session?.user)}
-      hasTicket={false}
+      key={uid}
+      userId={session?.user?.id}
       onClose={() => setPanel(null)}
       onLogin={onLogin}
-      onUse={useGoods}
-      onSave={write}
     />;
   }
 

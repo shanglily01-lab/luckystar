@@ -1,0 +1,16 @@
+.tower-admin {font-size:14px;overflow-wrap:anywhere}
+.ta-panes {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr));gap:14px}
+.ta-panes section {padding:16px;border:1px solid var(--line);border-radius:14px;background:#fff9ee8c;min-width:0}
+.ta-panes h2 {font-size:19px;margin:0}
+.tower-admin p,.tower-admin small {color:#795c41;line-height:1.65}
+.tower-admin label,.ta-panes form,.ta-filter,.tower-admin article {display:flex;align-items:center;gap:10px;min-width:0}
+.tower-admin label {flex:1}
+.ta-panes section>label {margin-bottom:14px}
+.ta-panes form {margin:6px 0}
+.tower-admin :is(input,select,button) {font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:#fffaf1;color:inherit}
+.tower-admin :is(select,input) {flex:1;min-width:0}
+.tower-admin button:is(.primary,[aria-pressed=true]) {background:var(--seal);color:#fff}
+.ta-filter {flex-wrap:wrap;margin:20px 0 10px}
+.ta-filter input {flex-basis:185px}
+.tower-admin article {flex-wrap:wrap;justify-content:space-between;padding:13px 0;border-bottom:1px solid var(--line)}
+.tower-admin [role=status] {padding:10px;background:#f8e8c8}
