@@ -49,12 +49,27 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         p=browser.new_page(viewport=dict(width=320,height=568),is_mobile=True,has_touch=True)
         p.set_default_timeout(6000)
         p.goto(url)
+        language=p.locator('.language-switch')
+        language.click()
+        p.get_by_role('button',name='Enter as guest',exact=True).first.wait_for()
+        p.reload()
+        p.locator('.map-legend button').filter(has_text='Guanyin').wait_for()
+        assert p.locator('html').get_attribute('lang')=='en'
+        assert p.locator('.bar-row').evaluate('e=>e.scrollWidth<=e.clientWidth+1')
+        language.click()
         p.locator('.route-picker button').last.click()
         assert p.locator('.map-legend button').count()==9
         p.locator('.map-legend button').filter(has_text='观音阁').click()
         p.locator('.entry-sign').click()
         p.get_by_role('button',name='入寺 · 往观音阁',exact=True).click()
         p.locator('.scene-guanyin').wait_for()
+        art=p.locator('.plaque,[data-verse]')
+        original=art.all_text_contents()
+        assert len(original)>=3
+        language.click()
+        assert art.all_text_contents()==original
+        assert p.locator('.entry-sign').inner_text()=='Side entrance'
+        language.click()
         p.locator('.entry-sign').click()
         p.locator('.route-map').click()
         p.get_by_role('button',name='返回观音阁',exact=True).click()

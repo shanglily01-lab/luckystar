@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import { ask } from '../components/Decision';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type { Deity } from './records';
@@ -82,6 +83,7 @@ type Props = {
 };
 
 export function ShrineTower({userId,onClose,onLogin}: Props) {
+  const tr = useTranslate();
   const {refresh:refreshSession}=useAuth();
   const [tower,setTower]=useState<Tower>();
   const [loadError,fail]=useState('');
@@ -187,8 +189,8 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
         return (
           <button key={slot} type="button" tabIndex={col === front && (zoomRow === null || row === zoomRow) ? 0 : -1}
             className={`tower-cell ${zoomRow === row ? 'close-row' : ''} ${item ? 'lit '+deity : 'vacant'}`}
-            aria-label={address(slot) + (votive ? ' 供奉示例 '+statues[deity] : item ? ' 已供奉'+statues[deity] : ' 空龛')}
-            title={address(slot) + (votive ? ' · 佛龛供奉示例' : item ? ' · 已供奉' : ' · 选择供奉')}
+            aria-label={tr(address(slot)) + ' ' + (votive ? tr('供奉示例')+' '+tr(statues[deity]) : item ? tr('已供奉')+' '+tr(statues[deity]) : tr('空龛'))}
+            title={tr(address(slot)) + ' · ' + tr(votive ? '佛龛供奉示例' : item ? '已供奉' : '选择供奉')}
             onClick={() => open(slot)} />
         );
       });
@@ -238,14 +240,14 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
     <section className="tower-interior" aria-label="延寿塔内"
       style={{'--niche-atlas': 'url("'+nicheAtlas()+'")'} as CSSProperties}>
       <header className="tower-head">
-        <h1>延寿塔</h1>
-        <button onClick={() => open('list')}>我的供奉 · {active.length}</button>
+        <h1>{tr('延寿塔')}</h1>
+        <button onClick={() => open('list')}>{tr('我的供奉 ·')} {active.length}</button>
       </header>
-      <nav className="storeys" aria-label="楼层">
+      <nav className="storeys" aria-label={tr('楼层')}>
         {floors.map((label, i) => (
           <button key={label} aria-pressed={floor === i} className={count(i) ? 'has-light' : ''}
             onClick={() => { setFloor(i); setZoomRow(null); setTurn(t => Math.round(t/columns)*columns); }}>
-            {label}层
+            {tr(label+'层')}
           </button>
         ))}
       </nav>
@@ -291,13 +293,13 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
       </div>
       <footer className="tower-controls">
         {zoomRow !== null && <div className="tower-levels">
-          {floors.map((v,i) => <button key={v} aria-pressed={i===zoomRow} onClick={() => setZoomRow(i)}>{v}排</button>)}
+          {floors.map((v,i) => <button key={v} aria-pressed={i===zoomRow} onClick={() => setZoomRow(i)}>{tr(v+'排')}</button>)}
         </div>}
         <div className="tower-row">
-          <button className="tower-submit find-niche" disabled={nearest===undefined} onClick={()=>{if(nearest!==undefined)open(nearest)}}>{nearest===undefined?'本层已满':'选空龛'}</button>
-          <button aria-label="向左转" onClick={() => setTurn(t => t-1)}>‹</button>
+          <button className="tower-submit find-niche" disabled={nearest===undefined} onClick={()=>{if(nearest!==undefined)open(nearest)}}>{tr(nearest===undefined?'本层已满':'选空龛')}</button>
+          <button aria-label={tr('向左转')} onClick={() => setTurn(t => t-1)}>‹</button>
           <div className="tower-bearing">
-            <span>{floors[floor]}层 · {zoomRow === null ? '七排环龛' : '第'+floors[zoomRow]+'排'} · {number(front)} 号</span>
+            <span>{tr(floors[floor]+'层')} · {tr(zoomRow === null ? '七排环龛' : '第'+floors[zoomRow]+'排')} · {number(front)} {tr('号')}</span>
             <div aria-hidden="true">{Array.from({length: columns}, (_, i) =>
               <i key={i} className={front === i ? 'current' : floors.some((_, r) => {
                 const slot = floor*perFloor + r*columns + i;
@@ -305,34 +307,34 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
               }) ? 'glowing' : ''} />
             )}</div>
           </div>
-          <button aria-label="向右转" onClick={() => setTurn(t => t+1)}>›</button>
-          <button onClick={() => setZoomRow(zoomRow === null ? 3 : null)}>{zoomRow === null ? '近观' : '全景'}</button>
-          <button type="button" className="tower-exit" onClick={onClose}>出塔</button>
+          <button aria-label={tr('向右转')} onClick={() => setTurn(t => t+1)}>›</button>
+          <button onClick={() => setZoomRow(zoomRow === null ? 3 : null)}>{tr(zoomRow === null ? '近观' : '全景')}</button>
+          <button type="button" className="tower-exit" onClick={onClose}>{tr('出塔')}</button>
         </div>
-        <p>本层点亮 {count(floor)} / {perFloor} · 含 {[...votives.keys()].filter(slot=>Math.floor(slot/perFloor)===floor).length} 处供奉示例</p>
+        <p>{tr('本层点亮')} {count(floor)} / {perFloor} · {tr('含')} {[...votives.keys()].filter(slot=>Math.floor(slot/perFloor)===floor).length} {tr('处供奉示例')}</p>
       </footer>
-      <dialog ref={dialog} className="shrine-dialog" aria-label="佛龛供奉" onCancel={e => { e.preventDefault(); if (!pending) open(null); }}>
-        <button className="tower-close" aria-label="关闭" disabled={pending} onClick={() => open(null)}>×</button>
-        {loadError ? <p role="alert">{loadError} <button onClick={()=>reload(x=>x+1)}>重试</button></p> : !tower ? <p>正在查阅龛位…</p> : !purpose ? <p>请更新延寿塔服务并刷新页面。</p> : picked === 'list' ? <>
-          <h2>我的供奉</h2>
-          {!userId ? <button className="tower-submit" onClick={onLogin}>登录查看供奉</button> : <>
-            <p>余额 {tower.balance} 金币 · 供奉牌 {tower.tickets.length} 张</p>
+      <dialog ref={dialog} className="shrine-dialog" aria-label={tr('佛龛供奉')} onCancel={e => { e.preventDefault(); if (!pending) open(null); }}>
+        <button className="tower-close" aria-label={tr('关闭')} disabled={pending} onClick={() => open(null)}>×</button>
+        {loadError ? <p role="alert">{loadError} <button onClick={()=>reload(x=>x+1)}>{tr('重试')}</button></p> : !tower ? <p>正在查阅龛位…</p> : !purpose ? <p>请更新延寿塔服务并刷新页面。</p> : picked === 'list' ? <>
+          <h2>{tr('我的供奉')}</h2>
+          {!userId ? <button className="tower-submit" onClick={onLogin}>{tr('登录查看供奉')}</button> : <>
+            <p>余额 {tower.balance} 金币 · 供奉牌 {tower.tickets.length} {tr('张')}</p>
             {tower.plans.map(p=>{
               const n=tower.tickets.filter(t=>t.months===p.months).length;
               return n?<span className="ticket-count" key={p.months}>{p.label} × {n}</span>:null
             })}
-            <button onClick={()=>reload(x=>x+1)}>刷新</button>
+            <button onClick={()=>reload(x=>x+1)}>{tr('刷新')}</button>
             {!active.length && <p>尚无在供龛位，点选空龛即可奉请佛像。</p>}
           </>}
           {active.map(item => (
             <button className="tower-record" key={item.id} onClick={() => open(locationOf(item))}>
               <i className={'tower-icon '+(item.deity ?? 'guanyin')} />
-              <span>{typeLabel(item)} · {personLabel(item.personId)}<small>{address(item.slot)}<br/>{expiry(item.until)}</small></span> ›
+              <span>{tr(typeLabel(item))} · {personLabel(item.personId)}<small>{tr(address(item.slot))}<br/>{expiry(item.until)}</small></span> ›
             </button>
           ))}
           {tower.mine.filter(s=>!active.includes(s)).map(s=><p key={s.id}>{typeLabel(s)} · {personLabel(s.personId)} · {address(s.slot)} · {s.withdrawn?'已撤下':'已到期'}</p>)}
         </> : typeof picked === 'number' && <>
-          <h2>{address(picked)}</h2>
+          <h2>{tr(address(picked))}</h2>
           {other ? <div className="enshrined"><i className={'tower-icon '+other.deity}/><h3>{statues[other.deity]}</h3>此龛已有供奉，请另择空龛。</div> : sample ? <div className="enshrined">
             <i className={'tower-icon '+sample.deity} />
             <h3>{statues[sample.deity]}</h3>
@@ -345,68 +347,68 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
               <p>{typeLabel(selected)} · {personLabel(selected.personId)} · {selected.hope}</p>
               <small>{expiry(selected.until)}</small>
             </div> : <>
-              <div className="tower-purpose" role="group" aria-label="供奉类型">
+              <div className="tower-purpose" role="group" aria-label={tr('供奉类型')}>
                 {tower.purposes.map(p=><button type="button" key={p.kind} aria-pressed={kind===p.kind} onClick={()=>{
                   if(kind===p.kind)return;
                   setKind(p.kind);setHope('');setPerson('');setMessage('');
-                }}>{p.label}<small>{p.kind==='memorial'?'追思已故亲人':'为在世亲友祝愿'}</small></button>)}
+                }}>{tr(p.label)}<small>{tr(p.kind==='memorial'?'追思已故亲人':'为在世亲友祝愿')}</small></button>)}
               </div>
-              <div className="deity-choice" role="group" aria-label="选择供奉佛像">
+              <div className="deity-choice" role="group" aria-label={tr('选择供奉佛像')}>
                 {(Object.keys(statues) as Deity[]).map(key => (
                   <button key={key} type="button" aria-pressed={figure === key} onClick={() => setFigure(key)}>
-                    <i className={'tower-icon '+key} />{statues[key]}
+                    <i className={'tower-icon '+key} />{tr(statues[key])}
                   </button>
                 ))}
               </div>
               {userId && <>
-                {people.length>0&&<label>{memorial?'已故亲人':'在世亲友'}<select aria-label="供奉者" value={personId} onChange={e=>setPerson(e.target.value)}>
-                  <option value="">{memorial?'新增已故亲人':'新增在世亲友'}</option>
+                {people.length>0&&<label>{tr(memorial?'已故亲人':'在世亲友')}<select aria-label={tr('供奉者')} value={personId} onChange={e=>setPerson(e.target.value)}>
+                  <option value="">{tr(memorial?'新增已故亲人':'新增在世亲友')}</option>
                   {people.map(p=>{
                     const last=tower.mine.slice().reverse().find(s=>s.personId===p.id);
-                    return <option key={p.id} value={p.id}>{personLabel(p.id)}{last?' · 上次 '+address(last.slot):''}</option>
+                    return <option key={p.id} value={p.id}>{personLabel(p.id)}{last?' · '+tr('上次')+' '+tr(address(last.slot)):''}</option>
                   })}
                 </select></label>}
                 {!personId&&<>
                   <div className="tower-fields">
-                    <label>称谓<select name="relation" key={kind} defaultValue={purpose.relations[0]}>{purpose.relations.map(x => <option key={x}>{x}</option>)}</select></label>
-                    <label>{memorial?'逝者姓名':'祈福人姓名'}（必填）<input name="name" autoComplete="off" required pattern=".*\S.*" maxLength={20} /></label>
+                    <label>{tr('称谓')}<select name="relation" key={kind} defaultValue={purpose.relations[0]}>{purpose.relations.map(x => <option key={x} value={x}>{tr(x)}</option>)}</select></label>
+                    <label>{tr(memorial?'逝者姓名':'祈福人姓名')}{tr('（必填）')}<input name="name" autoComplete="off" required pattern=".*\S.*" maxLength={20} /></label>
                   </div>
-                  <small>姓名仅用于登记，塔内以称谓和编号显示。</small>
+                  <small>{tr('姓名仅用于登记，塔内以称谓和编号显示。')}</small>
                 </>}
                 <div className="tower-fields">
-                  <label>{memorial?'回向心愿':'祈福心愿'}<select name="hope" value={hope} onChange={e=>setHope(e.target.value)}>{Object.keys(purpose.prayers).map(x=><option key={x}>{x}</option>)}</select></label>
-                  {!personId&&<label>出生年月（选填）<input type="month" name="birth" placeholder="YYYY-MM" max={new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,7)}/></label>}
+                  <label>{tr(memorial?'回向心愿':'祈福心愿')}<select name="hope" value={hope} onChange={e=>setHope(e.target.value)}>{Object.keys(purpose.prayers).map(x=><option key={x} value={x}>{tr(x)}</option>)}</select></label>
+                  {!personId&&<label>{tr('出生年月（选填）')}<input type="month" name="birth" placeholder="YYYY-MM" max={new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Shanghai'}).slice(0,7)}/></label>}
                 </div>
                 <label>{memorial?'回向文':'祈愿词'}<textarea key={hope} name="prayer" rows={2} required maxLength={80} defaultValue={purpose.prayers[hope]}/></label>
               </>}
             </>}
             {message && <p role="status">{message}</p>}
             {completed ?
-              <button className="tower-submit" type="button" onClick={() => open(null)}>返回塔内</button>
+              <button className="tower-submit" type="button" onClick={() => open(null)}>{tr('返回塔内')}</button>
             : confirm && selected ? <>
               <p>撤下后龛位立即开放，已用金币或供奉牌不退回。确认撤下？</p>
-              <button type="button" disabled={pending} onClick={() => setConfirm(false)}>取消</button>
-              <button type="button" disabled={pending} onClick={()=>void offer(new FormData(),true)}>确认撤下</button>
+              <button type="button" disabled={pending} onClick={() => setConfirm(false)}>{tr('取消')}</button>
+              <button type="button" disabled={pending} onClick={()=>void offer(new FormData(),true)}>{tr('确认撤下')}</button>
             </> : <>
               {(!selected||selected.until) && <>
-                <strong>{selected?'续供期限':'供奉期限'}</strong>
-                <div className="tower-terms" role="group" aria-label="供奉期限">
+                <strong>{tr(selected?'续供期限':'供奉期限')}</strong>
+                <div className="tower-terms" role="group" aria-label={tr('供奉期限')}>
                   {tower.plans.map(p=>{
                     const n=tower.tickets.filter(t=>t.months===p.months).length;
                     return <button type="button" key={p.months} aria-pressed={term===p.months} onClick={()=>choose(p.months)}>
-                      {p.label}<small>{p.coins} 金币</small>{n>0&&<strong>持有 {n} 张</strong>}
+                      {tr(p.label)}<small>{p.coins} {tr('金币')}</small>{n>0&&<strong>{tr('持有')} {n} {tr('张')}</strong>}
                     </button>
                   })}
                 </div>
-                {!userId ? <button type="button" className="tower-submit" onClick={onLogin}>登录后供奉</button> :
+                {!userId ? <button type="button" className="tower-submit" onClick={onLogin}>{tr('登录后供奉')}</button> :
                   plan && <div className="tower-payment">
-                    <div className="tower-help">余额 {tower.balance} 金币{ticket?' · 使用赠牌，不扣金币':tower.balance<plan.coins?' · 还差 '+(plan.coins-tower.balance)+' 金币':' · 供奉后余 '+(tower.balance-plan.coins)+' 金币'}</div>
+                    <div className="tower-help">余额 {tower.balance} {tr('金币')}{ticket?' · 使用赠牌，不扣金币':tower.balance<plan.coins?' · 还差 '+(plan.coins-tower.balance)+' 金币':' · 供奉后余 '+(tower.balance-plan.coins)+' 金币'}</div>
                     <button className="tower-submit" type="submit" disabled={pending||(!ticket&&tower.balance<plan.coins)}>
-                      {pending?'正在办理…':!ticket&&tower.balance<plan.coins?'金币不足':(selected?'确认续供':'点亮佛龛')+' · '+(ticket?plan.label+'赠牌':plan.label+' '+plan.coins+' 金币')}
+                      {tr(pending?'正在办理…':!ticket&&tower.balance<plan.coins?'金币不足':(selected?'确认续供':'点亮佛龛')+' · '+(ticket?plan.label+'赠牌':plan.label+' '+plan.coins+' 金币'))}
                     </button>
                   </div>}
               </>}
-              {selected && <button type="button" disabled={pending} onClick={() => setConfirm(true)}>撤下供奉</button>}
+              {selected && <button type="button" disabled={pending} onClick={() => setConfirm(true)}>{tr('撤下供奉')}</button>}
             </>}
           </form>}
         </>}

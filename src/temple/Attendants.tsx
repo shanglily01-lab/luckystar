@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import { sceneImage } from './images';
 import {useRef,useState,type CSSProperties} from 'react';
 import type {HallId} from './catalog';
@@ -27,6 +28,7 @@ function tile(i:number){
   return {backgroundPosition:(i%4)*100/3+'% '+Math.floor(i/4)*100/3+'%'};
 }
 export function Attendants({hall,photo,interactive=false}:{hall:HallId;photo:string;interactive?:boolean}){
+  const tr = useTranslate();
   const dialog=useRef<HTMLDialogElement>(null);
   const [index,select]=useState(0);
   const cells=portraits.map((_,i)=>i).filter(i=>portraits[i][0]===hall);
@@ -40,18 +42,18 @@ export function Attendants({hall,photo,interactive=false}:{hall:HallId;photo:str
       const style:CSSProperties={left:cx/6.4+'%',top:cy/3.6+'%',width:w/6.4+'%'};
       return <span key={i} className="attendant" style={style}>
         <i className="face-tile" style={tile(i)} aria-hidden="true"/>
-        {interactive&&<button type="button" aria-label={'细看'+name(i)} onClick={()=>{select(i);dialog.current?.showModal()}}/>}
+        {interactive&&<button type="button" aria-label={tr('细看')+tr(name(i))} onClick={()=>{select(i);dialog.current?.showModal()}}/>}
       </span>
     })}
-    {interactive&&<dialog className="statue-detail" ref={dialog} aria-label="造像细赏" onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
+    {interactive&&<dialog className="statue-detail" ref={dialog} aria-label={tr('造像细赏')} onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
       {id===hall&&<div className="statue-crop" style={{
         backgroundImage:'url("'+sceneImage(photo,true).src+'")',backgroundSize:64000/width+'% auto',
         backgroundPosition:(x-width/2)*100/(640-width)+'% '+(y-width/2)*100/(360-width)+'%'
       }}>
         <i className="face-tile" style={{...tile(index),width:100/1.72+'%'}} aria-hidden="true"/>
       </div>}
-      <footer>{cells.map(i=><button key={i} aria-pressed={index===i} onClick={()=>select(i)}>{name(i)}</button>)}
-        <button onClick={()=>dialog.current?.close()}>关闭</button>
+      <footer>{cells.map(i=><button key={i} aria-pressed={index===i} onClick={()=>select(i)}>{tr(name(i))}</button>)}
+        <button onClick={()=>dialog.current?.close()}>{tr('关闭')}</button>
       </footer>
     </dialog>}
   </>;

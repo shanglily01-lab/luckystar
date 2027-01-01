@@ -1,0 +1,45 @@
+.bar-row .language-switch {
+  flex:none; border:1px solid #dfc48c85; border-radius:24px; padding:6px 13px;
+  min-height:36px; background:#d5ad6412; color:#ffe4a9; font:600 14px/1.2 system-ui,sans-serif;
+}
+.language-switch:hover,.language-switch:focus-visible {background:#d5ad6433;border-color:#ffe4a9}
+.app:not(.is-temple) .language-switch {margin-left:auto}
+html[lang=en] .bar-row .brand :is(strong,small) {letter-spacing:0}
+html[lang=en] :is(.map-legend button span,.route-bar button,.route-picker button,.scene-dock button,.rite-act,.tower-controls button,.meter-heading strong) {
+  white-space:normal;letter-spacing:0;line-height:1.18;overflow-wrap:anywhere
+}
+html[lang=en] .map-legend button span {font-size:12px}
+html[lang=en] .map-legend button small {font-size:11px}
+html[lang=en] .route-actions button {min-width:0}
+html[lang=en] .meter-heading strong {font-size:clamp(19px,7cqi,28px)}
+html[lang=en] .rite-meter ol {font-size:clamp(12px,4.6cqi,15px)}
+html[lang=en] .rite-meter li {white-space:nowrap}
+@media(max-width:680px){
+  .app .bar-row {gap:5px}
+  .app .bar-row .light-switch {padding:0;width:36px;height:38px;min-width:36px;flex:none}
+  .app .bar-row .light-switch span {display:none}
+  .app .bar-row .language-switch {padding:5px 9px;font-size:13px}
+  .app .bar-row .account-chip {padding-inline:8px;white-space:nowrap;font-size:13px}
+  .app .bar-row .auth-entry {gap:4px}
+  html[lang=en] .route-picker button {padding-inline:9px}
+  html[lang=en] .route-bar button {font-size:13px}
+}
+@media(max-width:480px){
+  .is-temple .bar-row .brand .seal {display:none}
+  html[lang=en] .is-temple .bar-row .brand strong {font-size:14px;line-height:1.12;white-space:normal}
+  html[lang=en] .is-temple .bar-row .brand small {display:none}
+}
+@media(max-width:380px){
+  .is-temple .bar-row .brand .seal {display:grid}
+  .is-temple .bar-row .brand span+span {display:none}
+  .app .bar-row .account-chip {padding-inline:5px}
+  .app .bar-row .language-switch {padding-inline:6px}
+  html[lang=en] .route-picker button {font-size:12px}
+}
+
+html[lang=en] .auth-agreement {gap:4px}
+html[lang=en] .inventory :is(.goods-filter,.inventory-tabs) button {
+  letter-spacing:0;white-space:normal;line-height:1.25;min-width:0;overflow-wrap:anywhere
+}
+html[lang=en] .inventory .goods-filter {grid-template-columns:.65fr 1.2fr .95fr 1.1fr 1.1fr}
+html[lang=en] .tower-interior h1 {letter-spacing:.04em}

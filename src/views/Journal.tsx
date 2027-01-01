@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import { ask } from '../components/Decision';
 import {Volume} from '../temple/HallSound';
 import {useState} from 'react';
@@ -23,6 +24,7 @@ function dates(){
   }).filter(Boolean);
 }
 export default function Journal({account,profile}:{account:Session;profile:Profile|null}){
+  const tr = useTranslate();
   const uid=account.user!.id;
   const pk='luckystar.profile.v1.'+uid;
   const [book,setBook]=useState(()=>loadBook(uid));
@@ -61,20 +63,20 @@ export default function Journal({account,profile}:{account:Session;profile:Profi
     a.download='礼佛簿.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
   }
   return <div className="journal">
-    <details><summary>声音与画质</summary><Volume/><p><label>场景画质 <select defaultValue={localStorage.getItem("quality")||"auto"} onChange={e=>{localStorage.setItem("quality",e.target.value);document.documentElement.dataset.quality=e.target.value}}><option value="auto">自动</option><option value="high">精细</option><option value="medium">均衡</option><option value="low">省电</option></select></label></p></details>
+    <details><summary>{tr('声音与画质')}</summary><Volume/><p><label>{tr('场景画质')} <select defaultValue={localStorage.getItem("quality")||"auto"} onChange={e=>{localStorage.setItem("quality",e.target.value);document.documentElement.dataset.quality=e.target.value}}><option value="auto">{tr('自动')}</option><option value="high">{tr('精细')}</option><option value="medium">{tr('均衡')}</option><option value="low">{tr('省电')}</option></select></label></p></details>
     {profile&&<>
-      <details><summary>礼佛日历 · 每日一偈</summary>
+      <details><summary>{tr('礼佛日历 · 每日一偈')}</summary>
         <blockquote>{sayings[Math.floor((Date.now()+28800000)/86400000)%sayings.length]}</blockquote>
         {calendar.map(d=><p key={d}>{d}</p>)}
       </details>
-      <details><summary>我的礼佛簿 · {book.rites.length} 次</summary>
+      <details><summary>{tr('我的礼佛簿 ·')} {book.rites.length} {tr('次')}</summary>
         <h3>祈愿与还愿</h3>
         {!book.wishes.length&&<p>尚无所愿，可前往许愿池系红绸。</p>}
         {book.wishes.map(w=><p key={w.id}>{day(w.at)} · {w.body} {w.done?'已还愿':<button onClick={async()=>{
           if(!await ask({title:'此愿已圆满？',message:'确认后，礼佛簿会将这条心愿标记为已还愿。',action:'确认还愿'}))return;
           const next={...book,wishes:book.wishes.map(x=>x.id===w.id?{...x,done:true}:x)};
           saveBook(next,uid);setBook(next);
-        }}>还愿</button>}</p>)}
+        }}>{tr('还愿')}</button>}</p>)}
         <h3>供灯与佛龛</h3>
         {account.lights.map(l=><p key={l.id}>{hall(l.hall)} · {day(l.until!)} 到期 · 余 {Math.max(0,Math.ceil((Date.parse(l.until!)-Date.now())/86400000))} 天</p>)}
         {account.figures.map(id=><p key={id}>{account.bag.find(g=>g.id===id)?.name}</p>)}
@@ -85,12 +87,12 @@ export default function Journal({account,profile}:{account:Session;profile:Profi
         {book.rites.map(r=><p key={r.id}>{day(r.at)} · {hall(r.hall)} · {r.incense} {r.wish}</p>)}
         {account.itemUses.map(u=><p key={u.id}>{day(u.at)} · {hall(u.hall)} · {account.bag.find(g=>g.id===u.goodsId)?.name}</p>)}
       </details>
-      <details><summary>金币流水 · 余额 {account.balance}</summary>
-        <button disabled={busy} onClick={()=>run(async()=>setLedger(await request('/api/ledger')))}>查看全部流水</button>
+      <details><summary>{tr('金币流水 · 余额')} {account.balance}</summary>
+        <button disabled={busy} onClick={()=>run(async()=>setLedger(await request('/api/ledger')))}>{tr('查看全部流水')}</button>
         {ledger.map((e,i)=><p key={i}>{day(e.at)} · {e.reason}　{e.delta>0?'+':''}{e.delta}</p>)}
       </details>
     </>}
-    <details open={!profile&&!!legacy}><summary>资料管理 · 备份与恢复</summary>
+    <details open={!profile&&!!legacy}><summary>{tr('资料管理 · 备份与恢复')}</summary>
       <p>仅保存在本机，主动备份才会上传。请妥善保管导出的私人资料。</p>
       <fieldset disabled={busy}>
         {legacy&&!profile&&<button onClick={()=>run(async()=>{
@@ -99,16 +101,16 @@ export default function Journal({account,profile}:{account:Session;profile:Profi
             restore(data);
             localStorage.removeItem('luckystar.profile.v1');localStorage.removeItem('luckystar.temple.v1');location.reload();
           }
-        })}>认领本机旧版资料</button>}
-        {profile&&<><button onClick={exportFile}>导出本机资料</button><button onClick={()=>run(()=>cloud('save'))}>备份到云端</button></>}
-        <button onClick={()=>run(()=>cloud('load'))}>从云端恢复</button>
-        <button onClick={()=>run(()=>cloud('delete'))}>删除云端存档</button>
+        })}>{tr('认领本机旧版资料')}</button>}
+        {profile&&<><button onClick={exportFile}>{tr('导出本机资料')}</button><button onClick={()=>run(()=>cloud('save'))}>{tr('备份到云端')}</button></>}
+        <button onClick={()=>run(()=>cloud('load'))}>{tr('从云端恢复')}</button>
+        <button onClick={()=>run(()=>cloud('delete'))}>{tr('删除云端存档')}</button>
         {profile&&<button onClick={async()=>{
           if(!await ask({title:'清除本机资料？',message:'将删除当前账号在本机的生辰和全部礼佛记录。此操作无法撤销。',style:'danger',action:'确认清除'}))return;
           localStorage.removeItem(pk);localStorage.removeItem('luckystar.temple.v1.'+uid);
           for(const k of Object.keys(sessionStorage))if(k.startsWith('luckystar.')&&k.endsWith('.'+uid))sessionStorage.removeItem(k);
           location.reload();
-        }}>清除本机资料</button>}
+        }}>{tr('清除本机资料')}</button>}
       </fieldset>
     </details>
     <p role="status">{message}</p>

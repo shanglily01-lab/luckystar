@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import {useLayoutEffect, useState} from 'react';
 import './riteProgress.css';
 
@@ -16,6 +17,7 @@ type Props = {
 
 // Only the small readout refreshes. The actual ritual controls phase changes.
 export function RiteProgress({label,title,hint,stages,current,start,duration,total,pauseWhenHidden=true}:Props) {
+  const tr = useTranslate();
   const [elapsed,setElapsed]=useState(0);
   useLayoutEffect(()=>{
     setElapsed(0);
@@ -49,16 +51,16 @@ export function RiteProgress({label,title,hint,stages,current,start,duration,tot
   const detail=typeof hint==='function'?hint(elapsed):hint;
   return <div className="rite-meter">
     <div className="meter-heading">
-      <strong role="status">{text}</strong>
+      <strong role="status">{tr(text)}</strong>
       <b aria-hidden="true">{percent}<small>%</small></b>
     </div>
-    <div className="meter-track" role="progressbar" aria-label={label} aria-valuenow={percent}
-      aria-valuetext={text+'，'+percent+'%'}>
+    <div className="meter-track" role="progressbar" aria-label={tr(label)} aria-valuenow={percent}
+      aria-valuetext={tr(text)+'，'+percent+'%'}>
       <i style={{transform:'scaleX('+percent/100+')'}}/>
     </div>
     <ol>{stages.map((name,i)=><li key={name} aria-current={i===stage?'step':undefined}
-      data-past={i<stage}>{name}</li>)}</ol>
-    <div className="meter-hint">{detail}</div>
+      data-past={i<stage}>{tr(name)}</li>)}</ol>
+    <div className="meter-hint">{tr(detail)}</div>
   </div>;
 }
 

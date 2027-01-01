@@ -1,3 +1,4 @@
+import {useTranslate, useEnglish, toggleLanguage} from './language';
 import { panoramaSrc } from './temple/images';
 import { SoundSwitch } from './temple/HallSound';
 import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
@@ -50,6 +51,8 @@ export function AdminApp() {
 }
 
 export function App() {
+  const tr = useTranslate();
+  const english = useEnglish();
   const { session, ready, activate } = useAuth();
   const [history, setHistory] = useState<ViewId[]>(initialViews);
   const view = history[history.length - 1] ?? 'temple';
@@ -175,16 +178,16 @@ export function App() {
       <header className="topbar">
         <div className="frame bar">
           <div className="bar-row">
-            <button className="brand" onClick={() => show('temple')}>
+            <button className="brand" aria-label={tr('栖云寺')} onClick={() => show('temple')}>
               <span className="seal">栖</span>
               <span>
-                <strong>栖云寺</strong>
-                <small>入寺礼佛</small>
+                <strong>{tr('栖云寺')}</strong>
+                <small>{tr('入寺礼佛')}</small>
               </span>
             </button>
             {view === 'temple' && (
               <button className="light-switch" type="button" onClick={toggleNight}
-                aria-label="夜间模式" aria-pressed={night} title={night ? '切换到日间模式' : '切换到夜间模式'}>
+                aria-label={tr('夜间模式')} aria-pressed={night} title={tr(night ? '切换到日间模式' : '切换到夜间模式')}>
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                   strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   {night ? <>
@@ -192,15 +195,19 @@ export function App() {
                     <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
                   </> : <path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z" />}
                 </svg>
-                <span>{night ? '日间' : '夜间'}</span>
+                <span>{tr(night ? '日间' : '夜间')}</span>
               </button>
             )}
             {view === 'temple' && <SoundSwitch />}
+            <button type="button" className="language-switch" onClick={toggleLanguage}
+              lang={english ? 'zh-CN' : 'en'} title={english ? '切换到中文' : 'Switch to English'}>
+              {english ? '中文' : 'English'}
+            </button>
             {view === 'temple' && loggedIn && (
-              <button className="account-chip pack-link" onClick={() => open('bag')} aria-label="打开背包">背包</button>
+              <button className="account-chip pack-link" onClick={() => open('bag')} aria-label={tr('打开背包')}>{tr('背包')}</button>
             )}
             {view === 'auth' ? (
-              <button className="auth-back" type="button" onClick={back}>← 返回</button>
+              <button className="auth-back" type="button" onClick={back}>{tr('← 返回')}</button>
             ) : !ready ? (
               <span className="account-chip">…</span>
             ) : loggedIn ? (
@@ -208,17 +215,17 @@ export function App() {
                 className="avatar-btn"
                 type="button"
                 onClick={() => open('account')}
-                aria-label="打开香客簿"
+                aria-label={tr('打开香客簿')}
               >
                 {look ? <img src={look.portrait} alt="" /> : <span>{session?.user?.username.slice(0, 1)}</span>}
               </button>
             ) : (
               <div className="auth-entry">
                 <button className="account-chip" type="button" onClick={() => openAuth('login')}>
-                  登录
+                  {tr('登录')}
                 </button>
                 <button className="account-chip is-register" type="button" onClick={() => openAuth('register')}>
-                  注册
+                  {tr('注册')}
                 </button>
               </div>
             )}
@@ -226,7 +233,7 @@ export function App() {
           {view === 'temple' || view === 'auth' ? null : (
             <nav>
               <button type="button" onClick={() => show('temple')}>
-                栖云寺
+                {tr('栖云寺')}
               </button>
             </nav>
           )}
@@ -237,10 +244,10 @@ export function App() {
         {flash && <p role="status" className={flash.temporary ? 'save-notice' : 'flash'}>{flash.text}</p>}
         {previous && view !== 'temple' && view !== 'auth' ? (
           <button className="back" type="button" onClick={back}>
-            {previous === 'temple' ? '返回栖云寺' : '返回'}
+            {tr(previous === 'temple' ? '返回栖云寺' : '返回')}
           </button>
         ) : null}
-        <ViewBoundary resetKey={view}>
+        <ViewBoundary resetKey={view} reloadLabel={tr('重新加载')}>
         <NightContext.Provider value={night}>
         <Suspense fallback={<p role="status">正在加载…</p>}>
         {view==='temple'&&!ready?<section className="temple is-stage"><img className="facade" src={panoramaSrc} alt="栖云寺全景" style={{width:'100%',aspectRatio:'16/9'}}/><p role="status" className="map-caption">正在开启山门…</p></section>:view === 'temple' ? (
@@ -290,7 +297,7 @@ export function App() {
   );
 }
 
-class ViewBoundary extends Component<{ resetKey: ViewId; children: ReactNode }, { error: string }> {
+class ViewBoundary extends Component<{ resetKey: ViewId; reloadLabel: string; children: ReactNode }, { error: string }> {
   state = { error: '' };
 
   static getDerivedStateFromError(error: unknown) {
@@ -310,7 +317,7 @@ class ViewBoundary extends Component<{ resetKey: ViewId; children: ReactNode }, 
           <button className="primary" type="button" onClick={()=>{
             window.history.replaceState({...window.history.state, retryView:this.props.resetKey}, '');
             window.location.reload();
-          }}>重新加载</button>
+          }}>{this.props.reloadLabel}</button>
         </section>;
       }
       return (

@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import './wash.css';
 import { useEffect, useRef, useState } from 'react';
 import { HandImage } from './images';
@@ -6,6 +7,7 @@ import type { VisitorLook } from './visitor';
 const washPoster = '/temple/wash/rinse.webp?v=5';
 
 export function VisitorWash({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
+  const tr = useTranslate();
   const dialog = useRef<HTMLDialogElement>(null);
   const [still, setStill] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches);
 
@@ -21,7 +23,7 @@ export function VisitorWash({ onDone, onCancel }: { onDone: () => void; onCancel
   }, [onDone, still]);
 
   return (
-    <dialog className="wash-play" ref={dialog} aria-label="净手" onCancel={onCancel}>
+    <dialog className="wash-play" ref={dialog} aria-label={tr('净手')} onCancel={onCancel}>
       {still ? <img className="wash-still" src={washPoster} alt="" />
         : <video src="/temple/wash/rinse.mp4?v=5" poster={washPoster} muted playsInline autoPlay
             onEnded={onDone} onError={() => setStill(true)} />}

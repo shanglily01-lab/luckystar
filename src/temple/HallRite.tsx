@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import {Attendants} from './Attendants';
 import { SoundSwitch, useHallSound } from './HallSound';
 import { type CSSProperties, useEffect, useRef, useState } from 'react';
@@ -36,6 +37,7 @@ export function HallRite({ hall, visitor, seat, onSeat, photo, onCancel, onDone 
   onCancel: () => void;
   onDone: (wish:string) => void;
 }) {
+  const tr = useTranslate();
   const dialog = useRef<HTMLDialogElement>(null);
   const avatar = useRef<HTMLDivElement>(null);
   const settle=useRef<HTMLDivElement>(null);
@@ -134,18 +136,18 @@ export function HallRite({ hall, visitor, seat, onSeat, photo, onCancel, onDone 
           <Pilgrim ref={avatar} visitor={visitor} pose="kneel" seat={seat} onReady={()=>setReady(true)} />
         </div>
       </div>
-      <header><span>{hall.name}</span>
-        {phase==='prepare' && <select aria-label="选择拜垫" value={seat} onChange={e=>onSeat(e.target.value==='left'?'left':'right')}>
-          <option value="left">左侧拜垫</option><option value="right">右侧拜垫</option>
+      <header><span>{tr(hall.name)}</span>
+        {phase==='prepare' && <select aria-label={tr('选择拜垫')} value={seat} onChange={e=>onSeat(e.target.value==='left'?'left':'right')}>
+          <option value="left">{tr('左侧拜垫')}</option><option value="right">{tr('右侧拜垫')}</option>
         </select>}
         <SoundSwitch compact />
-        {phase==='prepare' && <button type="button" onClick={onCancel} aria-label="退出礼拜">×</button>}
+        {phase==='prepare' && <button type="button" onClick={onCancel} aria-label={tr('退出礼拜')}>×</button>}
       </header>
     </div>
     {phase==='prepare' ? <section className="bow-prepare">
-      <h2>{hall.focus}</h2>
+      <h2>{tr(hall.focus)}</h2>
       <PrayerField hallId={hall.id} label="礼拜词" hint="双手合十，至心三礼，每拜间隔两秒，开始后不可中断，礼毕自动返回。" prayer={prayer} onChange={setPrayer}/>
-      <button type="button" className="rite-act" disabled={!ready||(!skip&&!settleReady)} onClick={()=>setPhase(skip?'bow':'settle')}>{ready&&(skip||settleReady)?'开始礼拜':'正在准备拜垫…'}</button>
+      <button type="button" className="rite-act" disabled={!ready||(!skip&&!settleReady)} onClick={()=>setPhase(skip?'bow':'settle')}>{tr(ready&&(skip||settleReady)?'开始礼拜':'正在准备拜垫…')}</button>
     </section> : <section className="bow-caption">
       <RiteProgress label="礼拜进度" stages={['合掌',...bows,'礼成']}
         current={phase==='settle'?0:phase==='rise'?4:round}

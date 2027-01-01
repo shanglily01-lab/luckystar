@@ -7,6 +7,7 @@ import { AuthProvider } from './auth';
 import './styles.css';
 import './temple/night.css';
 import './temple/routes.css';
+import './language.css';
 
 try{document.documentElement.dataset.quality=localStorage.getItem('quality')||'auto'}catch{}
 declare const __BUILD__:string;

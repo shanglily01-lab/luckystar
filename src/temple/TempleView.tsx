@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import { ask } from '../components/Decision';
 import {Attendants} from './Attendants';
 import {Library, Inquiry, MemorialDesk, WishPool} from './DevotionPanels';
@@ -92,10 +93,11 @@ const SCENES: Partial<Record<HallId, { cover: string; inside?: string }>> = {
 };
 
 function YardCenser({ burn, count, onOpen }: { count:number;burn: 'none' | 'lit' | 'spent'; onOpen: () => void }) {
+  const tr = useTranslate();
   return (
-    <button className="yard-censer-wrap" type="button" onClick={onOpen} aria-label="焚香祈福">
+    <button className="yard-censer-wrap" type="button" onClick={onOpen} aria-label={tr('焚香祈福')}>
       <Censer burn={burn} count={count} />
-      <span className="tip">焚香祈福</span>
+      <span className="tip">{tr('焚香祈福')}</span>
     </button>
   );
 }
@@ -116,6 +118,7 @@ export function TempleView({
   entranceCount: number;
   homeKey?: number;
 }) {
+  const tr = useTranslate();
   const { session, consumeTemple } = useAuth();
   const [place, setPlace] = useState<Place>('map');
   const [mode,setMode]=useState<RouteMode>('游园');
@@ -392,22 +395,22 @@ export function TempleView({
           <ScenePhoto className="facade" src={'/temple/gate.jpg?v=12'} alt="棲雲寺" />
           <NightLights src={'/temple/gate.jpg?v=12'} />
           <Plaque text="棲雲寺" />
-          <span className="couplet right tone-red" data-verse={COUPLETS.gate!.upper}>{[...COUPLETS.gate!.upper].map((ch,index)=><i key={index}>{ch}</i>)}</span>
-          <span className="couplet left tone-red" data-verse={COUPLETS.gate!.lower}>{[...COUPLETS.gate!.lower].map((ch,index)=><i key={index}>{ch}</i>)}</span>
-          <button className={washing ? 'wash-hit is-washing' : 'wash-hit'} type="button" onClick={wash} disabled={washing} aria-label="净手">
-            <span className="tip">{washing ? '净手中' : washed ? '手已洗净' : '石盆净手'}</span>
+          <span className="couplet right tone-red" lang="zh-CN" translate="no" data-verse={COUPLETS.gate!.upper}>{[...COUPLETS.gate!.upper].map((ch,index)=><i key={index}>{ch}</i>)}</span>
+          <span className="couplet left tone-red" lang="zh-CN" translate="no" data-verse={COUPLETS.gate!.lower}>{[...COUPLETS.gate!.lower].map((ch,index)=><i key={index}>{ch}</i>)}</span>
+          <button className={washing ? 'wash-hit is-washing' : 'wash-hit'} type="button" onClick={wash} disabled={washing} aria-label={tr('净手')}>
+            <span className="tip">{tr(washing ? '净手中' : washed ? '手已洗净' : '石盆净手')}</span>
           </button>
           <DoorHit side="left" label={washed?'入寺，前往'+hallLabel(gateTarget):'先净手再入寺'} onClick={enterFromGate} />
           <DoorHit side="center" label={washed?'入寺，前往'+hallLabel(gateTarget):'先净手再入寺'} onClick={enterFromGate} />
           <DoorHit side="right" label={washed?'入寺，前往'+hallLabel(gateTarget):'先净手再入寺'} onClick={enterFromGate} />
-          <button className="notice-board" type="button" onClick={() => setPanel('guide')} aria-label="入寺须知">
-            <span>入寺须知</span>
+          <button className="notice-board" type="button" onClick={() => setPanel('guide')} aria-label={tr('入寺须知')}>
+            <span translate="no" lang="zh-CN">入寺须知</span>
           </button>
           <p className="scene-caption">
-            {doorNote || (afterWash?'净手'+(washed?'已毕':'后')+'，可直达'+hallLabel(afterWash)+'。':'') || (
+            {tr(doorNote || (afterWash?'净手'+(washed?'已毕':'后')+'，可直达'+hallLabel(afterWash)+'。':'')) || (
               <>
                 {mark ? `今日农历${mark}。` : ''}
-                {washing ? '正在净手。' : washed ? '净手已毕，请入山门。' : '左侧净手，右侧可阅入寺须知。'}
+                {tr(washing ? '正在净手。' : washed ? '净手已毕，请入山门。' : '左侧净手，右侧可阅入寺须知。')}
               </>
             )}
           </p>
@@ -452,8 +455,8 @@ export function TempleView({
           <NightLights src={scene.src} /><Breeze/>
           {scene.src.includes('road-gate-office') ? (
             <>
-              <span className="couplet right tone-red" data-verse={'一径松风迎客履'}>{[...'一径松风迎客履'].map((ch,index)=><i key={index}>{ch}</i>)}</span>
-              <span className="couplet left tone-red" data-verse={'三门云影入堂心'}>{[...'三门云影入堂心'].map((ch,index)=><i key={index}>{ch}</i>)}</span>
+              <span className="couplet right tone-red" lang="zh-CN" translate="no" data-verse={'一径松风迎客履'}>{[...'一径松风迎客履'].map((ch,index)=><i key={index}>{ch}</i>)}</span>
+              <span className="couplet left tone-red" lang="zh-CN" translate="no" data-verse={'三门云影入堂心'}>{[...'三门云影入堂心'].map((ch,index)=><i key={index}>{ch}</i>)}</span>
             </>
           ) : null}
           <p className="scene-caption">山路两侧有小佛像、佛龛和花木。前面是{ahead}，后面是{behind}。</p>
@@ -666,25 +669,25 @@ export function TempleView({
             ) : null}
             {!showInside && COUPLETS[hall.id] ? (
               <>
-                <span className={`couplet right ${COUPLET_TONE[hall.id] || ''}`} data-verse={COUPLETS[hall.id]!.upper}>{[...COUPLETS[hall.id]!.upper].map((ch,index)=><i key={index}>{ch}</i>)}</span>
-                <span className={`couplet left ${COUPLET_TONE[hall.id] || ''}`} data-verse={COUPLETS[hall.id]!.lower}>{[...COUPLETS[hall.id]!.lower].map((ch,index)=><i key={index}>{ch}</i>)}</span>
+                <span className={`couplet right ${COUPLET_TONE[hall.id] || ''}`} lang="zh-CN" translate="no" data-verse={COUPLETS[hall.id]!.upper}>{[...COUPLETS[hall.id]!.upper].map((ch,index)=><i key={index}>{ch}</i>)}</span>
+                <span className={`couplet left ${COUPLET_TONE[hall.id] || ''}`} lang="zh-CN" translate="no" data-verse={COUPLETS[hall.id]!.lower}>{[...COUPLETS[hall.id]!.lower].map((ch,index)=><i key={index}>{ch}</i>)}</span>
               </>
             ) : null}
             {!showInside && SIDE_COUPLETS[hall.id] ? (
               <>
-                <span className={`couplet flank right ${COUPLET_TONE[hall.id] || ''}`} data-verse={SIDE_COUPLETS[hall.id]!.upper}>{[...SIDE_COUPLETS[hall.id]!.upper].map((ch,index)=><i key={index}>{ch}</i>)}</span>
-                <span className={`couplet flank left ${COUPLET_TONE[hall.id] || ''}`} data-verse={SIDE_COUPLETS[hall.id]!.lower}>{[...SIDE_COUPLETS[hall.id]!.lower].map((ch,index)=><i key={index}>{ch}</i>)}</span>
+                <span className={`couplet flank right ${COUPLET_TONE[hall.id] || ''}`} lang="zh-CN" translate="no" data-verse={SIDE_COUPLETS[hall.id]!.upper}>{[...SIDE_COUPLETS[hall.id]!.upper].map((ch,index)=><i key={index}>{ch}</i>)}</span>
+                <span className={`couplet flank left ${COUPLET_TONE[hall.id] || ''}`} lang="zh-CN" translate="no" data-verse={SIDE_COUPLETS[hall.id]!.lower}>{[...SIDE_COUPLETS[hall.id]!.lower].map((ch,index)=><i key={index}>{ch}</i>)}</span>
               </>
             ) : null}
             {!showInside && hall.paper ? (
               <>
-                <button className="burner burner-left" type="button" onClick={() => openFurnace()} aria-label="化宝炉焚化纸钱">
+                <button className="burner burner-left" type="button" onClick={() => openFurnace()} aria-label={tr('化宝炉焚化纸钱')}>
                   <PaperFurnace />
-                  <span className="tip">化宝炉</span>
+                  <span className="tip">{tr('化宝炉')}</span>
                 </button>
-                <button className="burner burner-right" type="button" onClick={() => openFurnace()} aria-label="化宝炉焚化纸钱">
+                <button className="burner burner-right" type="button" onClick={() => openFurnace()} aria-label={tr('化宝炉焚化纸钱')}>
                   <PaperFurnace />
-                  <span className="tip">化宝炉</span>
+                  <span className="tip">{tr('化宝炉')}</span>
                 </button>
               </>
             ) : null}
@@ -692,8 +695,8 @@ export function TempleView({
             {hall.id === 'tower' ? (
               <>
                 <DoorHit side="tower" label="入塔参观" onClick={() => setPanel('shrine')} />
-                <button className="pray-hit" type="button" onClick={() => setYardRite('pray')} aria-label="双手合十祈福">
-                  <span className="tip">合十祈福</span>
+                <button className="pray-hit" type="button" onClick={() => setYardRite('pray')} aria-label={tr('双手合十祈福')}>
+                  <span className="tip">{tr('合十祈福')}</span>
                 </button>
               </>
             ) : scene.inside && !showInside ? (
@@ -709,36 +712,36 @@ export function TempleView({
             ) : null}
             {hall.id === 'office' && showInside ? (
               <>
-                <button className="counter-hit" type="button" onClick={() => setPanel('shop')} aria-label="到柜前兑换">
-                  <span className="tip">道具价目表</span>
+                <button className="counter-hit" type="button" onClick={() => setPanel('shop')} aria-label={tr('到柜前兑换')}>
+                  <span className="tip">{tr('道具价目表')}</span>
                 </button>
               </>
             ) : null}
             {hall.id === 'pool' ? (
-              <button className="pool-hit" type="button" onClick={() => setPanel('wish')} aria-label="系红绸许愿">
-                <span className="tip">系红绸</span>
+              <button className="pool-hit" type="button" onClick={() => setPanel('wish')} aria-label={tr('系红绸许愿')}>
+                <span className="tip">{tr('系红绸')}</span>
               </button>
             ) : null}
             {hall.id === 'library' && showInside ? (
-              <button className="table-hit" type="button" onClick={openBook} aria-label="恭阅经文">
-                <span className="tip">恭阅心经</span>
+              <button className="table-hit" type="button" onClick={openBook} aria-label={tr('恭阅经文')}>
+                <span className="tip">{tr('恭阅心经')}</span>
               </button>
             ) : null}
             {hall.id === 'dizang' && showInside ? (
-              <button className="desk-hit" type="button" onClick={() => setPanel('memorial')} aria-label="往生牌">
-                <span className="tip">往生牌</span>
+              <button className="desk-hit" type="button" onClick={() => setPanel('memorial')} aria-label={tr('往生牌')}>
+                <span className="tip">{tr('往生牌')}</span>
               </button>
             ) : null}
             {prayerHall ? (
               <>
-                <button className="cushion-hit cushion-left" type="button" aria-label="左垫" onClick={() => chooseSeat('left')}><span className="tip">左垫</span></button>
-                <button className="cushion-hit cushion-center" type="button" aria-label="住持垫" onClick={() => setDoorNote('正中是住持的位子')}><span className="tip">住持</span></button>
-                <button className="cushion-hit cushion-right" type="button" aria-label="右垫" onClick={() => chooseSeat('right')}><span className="tip">右垫</span></button>
+                <button className="cushion-hit cushion-left" type="button" aria-label={tr('左垫')} onClick={() => chooseSeat('left')}><span className="tip">{tr('左垫')}</span></button>
+                <button className="cushion-hit cushion-center" type="button" aria-label={tr('住持垫')} onClick={() => setDoorNote('正中是住持的位子')}><span className="tip">{tr('住持')}</span></button>
+                <button className="cushion-hit cushion-right" type="button" aria-label={tr('右垫')} onClick={() => chooseSeat('right')}><span className="tip">{tr('右垫')}</span></button>
               </>
             ) : null}
             {hall.back && showInside ? (
               <button className="inquiry-hit" type="button" onClick={inquire} aria-label={`问讯${hall.back.name}`}>
-                <span className="tip">背面 · {hall.back.name}</span>
+                <span className="tip">{tr('背面 ·')} {hall.back.name}</span>
               </button>
             ) : null}
             {hall.id === 'tower' && yardRite === 'pray' ? (
@@ -791,7 +794,7 @@ export function TempleView({
                 <Inquiry back={hall.back} />
               </ScenePanel>
             ) : null}
-            <p className="scene-caption"><strong className="scene-focus">{hall.focus}</strong>{doorNote || yardCaption}</p>
+            <p className="scene-caption"><strong className="scene-focus">{tr(hall.focus)}</strong>{tr(doorNote || yardCaption)}</p>
           </figure>
           </ScenePan>
         ) : null}

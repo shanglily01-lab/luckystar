@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import { useState, type ReactNode } from 'react';
 import { useAuth, useDailyCheckin } from '../auth';
 
@@ -14,6 +15,7 @@ export function PayGate({
   onAccount: () => void;
   children: ReactNode;
 }) {
+  const tr = useTranslate();
   const { session, ready, offline, unlock } = useAuth();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -43,7 +45,7 @@ export function PayGate({
           {title}今日解锁 {session.costs[feature] ?? 0} 金币。注册送 {session.rewards.register} 金币。
         </p>
         <button className="primary" type="button" onClick={onLogin}>
-          去登录或注册
+          {tr('去登录或注册')}
         </button>
       </section>
     );
@@ -75,10 +77,10 @@ export function PayGate({
       {error ? <p className="error">{error}</p> : null}
       <div className="actions">
         <button className="primary" type="button" disabled={busy || daily.pending || short} onClick={pay}>
-          {short ? '金币不足' : busy ? '正在扣金币…' : `花费 ${cost} 金币解锁`}
+          {tr(short ? '金币不足' : busy ? '正在扣金币…' : `花费 ${cost} 金币解锁`)}
         </button>
-        <button className="ghost" type="button" disabled={busy||daily.disabled} onClick={daily.sign}>{daily.label}</button>
-        <button className="ghost" type="button" onClick={onAccount}>香客簿</button>
+        <button className="ghost" type="button" disabled={busy||daily.disabled} onClick={daily.sign}>{tr(daily.label)}</button>
+        <button className="ghost" type="button" onClick={onAccount}>{tr('香客簿')}</button>
         {notice && <p role="status">{notice}</p>}
       </div>
     </section>

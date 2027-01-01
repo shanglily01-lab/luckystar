@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import { PrayerPicker } from './PrayerPicker';
 import { hallOf, entryLabel, type HallId } from './catalog';
 import { PaperWind, PAPER_MS, paperArrivals } from './PaperWind';
@@ -80,7 +81,7 @@ function RitePlaque({ text }: { text?: string }) {
   if (!text) return null;
   const chars = [...text];
   return (
-    <span className={chars.length > 3 ? 'plaque long' : 'plaque'} data-count={chars.length}>
+    <span translate="no" lang="zh-CN" className={chars.length > 3 ? 'plaque long' : 'plaque'} data-count={chars.length}>
       <span>
         {chars.map((ch, index) => <i key={index}>{ch}</i>)}
       </span>
@@ -150,23 +151,24 @@ export function PrayerField({
   onChange: (value: string) => void;
   hint: string;
 }) {
+  const tr = useTranslate();
   const voice = useVoicePrayer(onChange);
   return (
     <div className="rite-prayer">
-      <p className="rite-prayer-label">{hint}</p>
+      <p className="rite-prayer-label">{tr(hint)}</p>
       <p className="rite-prayer-text">{prayer || '静心默祷。'}</p>
       <div className="rite-prayer-acts">
         {hallId && <PrayerPicker id={hallId} value={prayer} onPick={onChange} disabled={voice.listening} />}
         {voice.supported && (
           <button className={voice.listening ? 'rite-act is-listen' : 'rite-act'} type="button" onClick={voice.toggle}>
-            {voice.listening ? '结束录音' : '语音录入'}
+            {tr(voice.listening ? '结束录音' : '语音录入')}
           </button>
         )}
       </div>
       {!voice.supported && <p className="hint">可手动修改，或用输入法麦克风语音录入。</p>}
       {voice.voiceError && <p role="status" className="hint">{voice.voiceError}</p>}
       <label className="field">
-        <span>{label}</span>
+        <span>{tr(label)}</span>
         <textarea rows={2} maxLength={80} value={prayer} onChange={(event) => onChange(event.target.value)} />
       </label>
     </div>
@@ -180,6 +182,7 @@ export function TowerPrayer({
   visitor: VisitorLook | null;
   onLeave: () => void;
 }) {
+  const tr = useTranslate();
   const modal = useRef<HTMLDialogElement>(null);
   useEffect(()=>{
     const el=modal.current!;
@@ -190,19 +193,19 @@ export function TowerPrayer({
   const [done, setDone] = useState(false);
   const [prayer, setPrayer] = useState(hallOf('tower').prayer);
   return (
-    <dialog className="tower-prayer" ref={modal} onCancel={onLeave} aria-label="塔外祈福">
-      <button type="button" className="tower-close" aria-label="退出祈福" onClick={onLeave}>×</button>
+    <dialog className="tower-prayer" ref={modal} onCancel={onLeave} aria-label={tr('塔外祈福')}>
+      <button type="button" className="tower-close" aria-label={tr('退出祈福')} onClick={onLeave}>×</button>
       <p className="rite-step">塔外祈福</p>
       {poses ? <VisitorPose src={poses.bow} caption="双手合十，向延寿塔祈福" /> : null}
       {done ? (
         <div>
           <p>双手合十，祈福已毕。塔外不持香。</p>
-          <button className="rite-act" type="button" onClick={onLeave}>礼毕，回到塔前</button>
+          <button className="rite-act" type="button" onClick={onLeave}>{tr('礼毕，回到塔前')}</button>
         </div>
       ) : (
         <>
           <PrayerField hallId="tower" prayer={prayer} onChange={setPrayer} hint="塔前合掌，追思故亲，亦可为在世亲友祈福。"/>
-          <button className="rite-act" type="button" onClick={() => setDone(true)}>合十祈福</button>
+          <button className="rite-act" type="button" onClick={() => setDone(true)}>{tr('合十祈福')}</button>
         </>
       )}
     </dialog>
@@ -267,6 +270,7 @@ export function YardRite({
   onLeave: () => void;
   onWays?: () => void;
 }) {
+  const tr = useTranslate();
   const [viewingBurn] = useState(already);
   const [step, setStep] = useState<IncenseStep>(already ? 'done' : 'take');
   const [kind, setKind] = useState<'incense'|'sandal'>('incense');
@@ -326,22 +330,22 @@ export function YardRite({
             <RitePlaque text={plaque} />
           </div>
           {onWays && (step === 'take' || viewingBurn) &&
-            <button className="ways-hit" type="button" onClick={onWays}>寺院地图</button>}
+            <button className="ways-hit" type="button" onClick={onWays}>{tr('寺院地图')}</button>}
           <IncenseStage step={step} visitor={visitor} sandal={kind === 'sandal'}
             spent={burn === 'spent'} onComplete={advance} onCountdown={setSeconds} />
         </div>
       </div>
       <div className="rite-hud" key={step === 'take' ? 'prepare' : 'ceremony'}>
         <div className="incense-title">
-          <p className="rite-step">{hallName} · {step==='take'?'请香':viewingBurn?'上香礼毕':'上香'}</p>
+          <p className="rite-step">{tr(hallName)} · {tr(step==='take'?'请香':viewingBurn?'上香礼毕':'上香')}</p>
           {(step === 'take' || localError) &&
-            <button className="rite-leave" type="button" onClick={onLeave}>返回</button>}
+            <button className="rite-leave" type="button" onClick={onLeave}>{tr('返回')}</button>}
         </div>
         {step!=='take'&&!viewingBurn&&!localError&&<IncenseProgress step={step} bow={bow} seconds={seconds}/>}
         {step === 'take' && (blocked ? <>
           <p>{!washed ? '请先往山门净手，再行拈香。' : '背包暂无香品，可在此请香。'}</p>
           <button className="rite-act" type="button" onClick={!washed ? onNeedWash : onNeedShop}>
-            {!washed ? '往山门净手' : '请取香品'}
+            {tr(!washed ? '往山门净手' : '请取香品')}
           </button>
         </> : <>
           <PrayerField hallId={hallId} label="祈福词" prayer={prayer} onChange={setPrayer}
@@ -352,7 +356,7 @@ export function YardRite({
               return count > 0 && <button key={id} className={'incense-bundle' + (id==='sandal'?' is-sandal':'')}
                 data-preferred={suggested===id} type="button" onClick={()=>begin(id)}>
                 <img src={imageUrl('/temple/incense-sticks.png?v=3')} alt="" />
-                <span>请{id === 'incense' ? '清香' : '檀香'} · 余{count}炉</span>
+                <span>{tr(id === 'incense' ? '请清香' : '请檀香')} · {tr('余'+count+'炉')}</span>
               </button>;
             })}
           </div>
@@ -362,7 +366,7 @@ export function YardRite({
         {localError && <p role="alert">{localError}</p>}
         {step === 'done' && <>
           <p>{burn === 'spent' ? '炉中香已焚净。' : '三支香已安放炉中。'}可由侧门{entryLabel(hallId)}礼敬。</p>
-          {viewingBurn && <button className="rite-act" type="button" onClick={onLeave}>返回殿院</button>}
+          {viewingBurn && <button className="rite-act" type="button" onClick={onLeave}>{tr('返回殿院')}</button>}
         </>}
       </div>
     </div>
@@ -400,6 +404,7 @@ export function PaperRite({
   onDone: (wish: string, recipient: string) => void;
   onLeave: (recipient: string) => void;
 }) {
+  const tr = useTranslate();
   const [phase, setPhase] = useState<'write'|'pending'|'burning'|'done'>('write');
   const [recipient, setRecipient] = useState(initialId);
   const selected = memorials.find(item => item.id === recipient);
@@ -461,21 +466,21 @@ export function PaperRite({
       </div>
     </div>
     <div className="rite-hud" key={phase==='write'?'prepare':'ceremony'}>
-      <p className="rite-step">{hallName} · 化宝炉</p>
+      <p className="rite-step">{tr(hallName)} · {tr('化宝炉')}</p>
       {(burning||phase==='done')&&<PaperProgress done={phase==='done'}/>}
       {error && <p className="error" role="alert">{error}</p>}
       {phase==='write' && <>
         <p className="hint">焚化为民间习俗，随愿参与。</p>
         {blocked ? <>
           <p>{!washed ? '请先往山门净手。' : '背包暂无纸钱，可在此请取。'}</p>
-          <button className="rite-act" onClick={!washed ? onNeedWash : onNeedShop}>{!washed?'往山门净手':'请取纸钱'}</button>
+          <button className="rite-act" onClick={!washed ? onNeedWash : onNeedShop}>{tr(!washed?'往山门净手':'请取纸钱')}</button>
         </> : <>
           {memorials.length > 0 && <label className="paper-recipient">追思对象
             <select value={recipient} onChange={e=>{
               const id = e.target.value;
               setRecipient(id);
             }}>
-              <option value="">历代先亡</option>
+              <option value="">{tr('历代先亡')}</option>
               {memorials.map(m=><option key={m.id} value={m.id}>{m.relation} · {m.name}</option>)}
             </select>
           </label>}
@@ -483,8 +488,8 @@ export function PaperRite({
           <p className="hint">余 {paperCount} 把纸钱 · 本次用一把，不扣金币。</p>
         </>}
         <div className="paper-actions">
-          <button className="rite-leave" onClick={()=>onLeave(recipient)}>{leave}</button>
-          {!blocked&&<button className="rite-act" onClick={burn}>确认焚化 · 纸钱一把</button>}
+          <button className="rite-leave" onClick={()=>onLeave(recipient)}>{tr(leave)}</button>
+          {!blocked&&<button className="rite-act" onClick={burn}>{tr('确认焚化 · 纸钱一把')}</button>}
         </div>
       </>}
       {phase==='pending' && <p role="status">正在核验纸钱，请稍候…</p>}

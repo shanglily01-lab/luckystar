@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import './decision.css';
@@ -43,6 +44,7 @@ export function editValue(options:Options,field:Field) {
 function Decision({options:o,field,finish}:{
   options:Options;field?:Field;finish:(value:string|null)=>void;
 }) {
+  const tr = useTranslate();
   const dialog=useRef<HTMLDialogElement>(null);
   const input=useRef<HTMLInputElement>(null);
   const [error,setError]=useState('');
@@ -72,8 +74,8 @@ function Decision({options:o,field,finish}:{
             <path d="M21 23Q8 15 21 2Q34 15 21 23ZM21 23Q9 23 6 7Q12 8 16 12M21 23Q33 23 36 7Q30 8 26 12M21 23Q9 27 1 15L9 16M21 23Q33 27 41 15L33 16"/>
           </svg>
         </div>
-        <h2 id="decision-title">{o.title}</h2>
-        <div id="decision-body"><p>{o.message}</p>{o.detail&&<strong>{o.detail}</strong>}</div>
+        <h2 id="decision-title">{tr(o.title)}</h2>
+        <div id="decision-body"><p>{tr(o.message)}</p>{o.detail&&<strong>{o.detail}</strong>}</div>
         {field&&<label>{field.label}
           <input ref={input} inputMode={field.integer?'numeric':'text'} defaultValue={field.initial}
             maxLength={100} autoComplete="off" aria-invalid={!!error} aria-describedby={error?'decision-error':undefined}
@@ -81,8 +83,8 @@ function Decision({options:o,field,finish}:{
           {error&&<span role="alert" id="decision-error">{error}</span>}
         </label>}
         <div className="decision-actions">
-          <button type="button" onClick={()=>finish(null)}>{o.cancel??'取消'}</button>
-          <button type="submit">{o.action}</button>
+          <button type="button" onClick={()=>finish(null)}>{tr(o.cancel??'取消')}</button>
+          <button type="submit">{tr(o.action)}</button>
         </div>
       </div>
     </form>

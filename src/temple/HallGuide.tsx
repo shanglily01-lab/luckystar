@@ -1,8 +1,10 @@
+import {useTranslate} from '../language';
 import { useEffect, useRef, useState } from 'react';
 import { ARTICLES, PATH, entryLabel, hallOf, type HallId } from './catalog';
 import './guide.css';
 
 export function HallGuide({ initial, onClose }: { initial: HallId; onClose: () => void }) {
+  const tr = useTranslate();
   const [id, select] = useState(initial);
   const hall = hallOf(id);
   const dialog = useRef<HTMLDialogElement>(null);
@@ -12,12 +14,12 @@ export function HallGuide({ initial, onClose }: { initial: HallId; onClose: () =
     el.showModal();
     return () => el.close();
   }, []);
-  return <dialog ref={dialog} className="hall-guide" aria-label="参礼导览" onCancel={onClose}
+  return <dialog ref={dialog} className="hall-guide" aria-label={tr('参礼导览')} onCancel={onClose}
     onClick={e=>{if(e.target===dialog.current) onClose()}}>
     <header>
       <span>参礼导览</span>
       <select aria-label="选择殿堂" value={id} onChange={e => select(e.target.value as HallId)}>
-        {PATH.map(key=><option key={key} value={key}>{hallOf(key).name}</option>)}
+        {PATH.map(key=><option key={key} value={key}>{tr(hallOf(key).name)}</option>)}
       </select>
       <button aria-label="收起导览" onClick={onClose}>×</button>
     </header>

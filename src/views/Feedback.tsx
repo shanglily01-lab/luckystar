@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import { ask } from '../components/Decision';
 import { useEffect, useState } from 'react';
 import { request, useAuth } from '../auth';
@@ -24,6 +25,7 @@ function RecordCard({row}:{row:Entry}){
 }
 
 export function FeedbackBox({userId}:{userId:string}){
+  const tr = useTranslate();
   const {refresh}=useAuth();
   const [rows,setRows]=useState<Entry[]>([]);
   const [text,setText]=useState('');
@@ -45,7 +47,7 @@ export function FeedbackBox({userId}:{userId:string}){
     finally{setBusy(false)}
   }
   return <details className="feedback-box" onToggle={e=>{if(e.currentTarget.open)void load()}}>
-    <summary><strong>意见箱</strong> · 每条意见获采纳后奖励 {FEEDBACK_REWARD} 金币</summary>
+    <summary><strong>{tr('意见箱')}</strong> · {tr('每条意见获采纳后奖励')} {FEEDBACK_REWARD} {tr('金币')}</summary>
     <form onSubmit={e=>{e.preventDefault();void load(true)}}>
       <label>您的意见
         <textarea value={text} maxLength={500} rows={4} required disabled={busy}
@@ -53,12 +55,12 @@ export function FeedbackBox({userId}:{userId:string}){
           onChange={e=>setText(e.target.value)}/>
       </label>
       <footer><small>{text.length} / 500</small>
-        <button className="primary" disabled={busy||!text.trim()}>提交意见</button>
+        <button className="primary" disabled={busy||!text.trim()}>{tr('提交意见')}</button>
       </footer>
     </form>
     <div role="status">{busy?'正在处理…':note}</div>
     <footer><strong>我的意见</strong>
-      <button className="ghost" disabled={busy} onClick={()=>void load()}>刷新记录</button>
+      <button className="ghost" disabled={busy} onClick={()=>void load()}>{tr('刷新记录')}</button>
     </footer>
     {!busy&&!rows.length&&!note&&<p>暂无提交记录</p>}
     {rows.map(row=><article key={row.id}><RecordCard row={row}/></article>)}

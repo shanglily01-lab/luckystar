@@ -1,3 +1,4 @@
+import {useTranslate, useItemHelp} from '../language';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { goodsPlaces, useAuth } from '../auth';
 import { hallOf, type HallId } from './catalog';
@@ -11,6 +12,8 @@ export function Altar({hall,now,focus,onShop,onLogin,onDone,panel}:{
   panel:(content:ReactNode)=>ReactNode;
   hall:HallId; now:number; focus:string; onShop:(id:string)=>void; onLogin:()=>void;
 }) {
+  const tr = useTranslate();
+  const help = useItemHelp();
   const {session,consumeTemple}=useAuth();
   const user=session?.user?.id ?? '';
   const [visit,setVisit]=useState<Record<string,string[]>>(()=>{try{return JSON.parse(sessionStorage.getItem(key(user))||'{}')||{}}catch{return {}}});
@@ -61,7 +64,7 @@ export function Altar({hall,now,focus,onShop,onLogin,onDone,panel}:{
     }
   }
   return <>
-    {shown.length>0 && <div className={'offering-shelf'+(hall==='pool'?' floating-lotus':'')} aria-label="已供奉">
+    {shown.length>0 && <div className={'offering-shelf'+(hall==='pool'?' floating-lotus':'')} aria-label={tr('已供奉')}>
       {shown.map(g=><span key={g.id} data-offer={g.id} title={g.name}><GoodsIcon id={g.id}/></span>)}
     </div>}
     {pending && <dialog className="offering-rite" ref={dialog} aria-label="敬献供养" onCancel={e=>e.preventDefault()}>
@@ -79,9 +82,9 @@ export function Altar({hall,now,focus,onShop,onLogin,onDone,panel}:{
           if(!g.count) return onShop(g.id);
           void offer(g.id);
         }}>
-          <GoodsIcon id={g.id}/><span>{g.name} × {g.count}<small>{g.usage}</small></span>
+          <GoodsIcon id={g.id}/><span>{tr(g.name)} × {g.count}<small>{help(g)}</small></span>
           <span className="supply-choice" data-next={(!placed && g.count>0 && focus===g.id) || undefined}>
-            {placed?'已敬献':!g.count?'请取':g.id==='oil'&&light?'添油':'敬献'}
+            {tr(placed?'已敬献':!g.count?'请取':g.id==='oil'&&light?'添油':'敬献')}
           </span>
         </button>
       })}

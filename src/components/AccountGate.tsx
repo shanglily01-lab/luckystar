@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import type { ReactNode } from 'react';
 import { useAuth, type AccountUser, type Session } from '../auth';
 
@@ -8,6 +9,7 @@ export function AccountGate({
   onLogin: () => void;
   children: (session: Session & { user: AccountUser }) => ReactNode;
 }) {
+  const tr = useTranslate();
   const { session, ready, offline } = useAuth();
 
   if (!ready) {
@@ -29,7 +31,7 @@ export function AccountGate({
       <section className="sheet narrow">
         <h1>尚未登录</h1>
         <button className="primary" type="button" onClick={onLogin}>
-          登录或注册
+          {tr('登录或注册')}
         </button>
       </section>
     );

@@ -1,8 +1,10 @@
+import {useTranslate} from '../language';
 import { useState } from 'react';
 import { useDailyCheckin } from '../auth';
 import { AccountGate } from '../components/AccountGate';
 
 export function CheckinView({ onLogin }: { onLogin: () => void }) {
+  const tr = useTranslate();
   const [message, setMessage] = useState('');
   const daily=useDailyCheckin(setMessage);
 
@@ -25,18 +27,18 @@ export function CheckinView({ onLogin }: { onLogin: () => void }) {
           <section className="sheet">
             <div className="view-head">
               <div>
-                <p className="eyebrow">香客簿</p>
-                <h1>邀请与金币记录</h1>
+                <p className="eyebrow">{tr('香客簿')}</p>
+                <h1>{tr('邀请与金币记录')}</h1>
                 <p className="lead">每日签到可领 {account.rewards.checkin} 金币，北京时间零点更新。</p>
               </div>
               <div className="score-orb">
                 <b>{account.balance}</b>
-                <small>金币</small>
+                <small>{tr('金币')}</small>
               </div>
             </div>
             <div className="actions">
               <button className="primary" type="button" disabled={daily.disabled} onClick={daily.sign}>
-                {daily.label}
+                {tr(daily.label)}
               </button>
             </div>
             {message ? <p className="hint">{message}</p> : null}
@@ -48,10 +50,10 @@ export function CheckinView({ onLogin }: { onLogin: () => void }) {
             <div className="invite-box">
               <strong>{account.user.inviteCode}</strong>
               <button className="ghost" type="button" onClick={() => copy(account.user.inviteCode, setMessage)}>
-                复制邀请码
+                {tr('复制邀请码')}
               </button>
               <button className="ghost" type="button" onClick={() => copy(link, setMessage)}>
-                复制邀请链接
+                {tr('复制邀请链接')}
               </button>
             </div>
             {account.invited.length ? (
@@ -67,7 +69,7 @@ export function CheckinView({ onLogin }: { onLogin: () => void }) {
               <p className="hint">暂无邀约记录。</p>
             )}
 
-            <h2>金币记录</h2>
+            <h2>{tr('金币记录')}</h2>
             <ul className="ledger">
               {account.ledger.map((entry) => (
                 <li key={entry.at + entry.reason}>

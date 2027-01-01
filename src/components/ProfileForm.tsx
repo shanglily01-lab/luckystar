@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import { useMemo, useState, type FormEvent } from 'react';
 import { COUNTRIES, PROVINCES, locate } from '../data/cities';
 import { lunarText, lunarToSolar, solarText, solarToLunar, type CalendarKind } from '../lib/calendar';
@@ -68,6 +69,7 @@ export function ProfileForm({
   submitLabel: string;
   onSubmit: (profile: Profile) => void;
 }) {
+  const tr = useTranslate();
   const [draft, setDraft] = useState<Draft>(() => draftFrom(initial));
   const [error, setError] = useState('');
   const [cityQuery, setCityQuery] = useState('');
@@ -176,10 +178,10 @@ export function ProfileForm({
       </label>
       <div className="tabs">
         <button type="button" className={draft.calendar === 'solar' ? 'on' : ''} onClick={() => switchCalendar('solar')}>
-          阳历
+          {tr('阳历')}
         </button>
         <button type="button" className={draft.calendar === 'lunar' ? 'on' : ''} onClick={() => switchCalendar('lunar')}>
-          农历
+          {tr('农历')}
         </button>
       </div>
       <div className="form-row">
@@ -221,8 +223,8 @@ export function ProfileForm({
         <label>
           性别
           <select value={draft.gender} onChange={(event) => set('gender', event.target.value as Gender)}>
-            <option value="male">男</option>
-            <option value="female">女</option>
+            <option value="male">{tr('男')}</option>
+            <option value="female">{tr('女')}</option>
           </select>
         </label>
       </div>
@@ -248,8 +250,8 @@ export function ProfileForm({
               set('cityId', next);
             }}
           >
-            <option value="cn">中国</option>
-            <option value="world">国外</option>
+            <option value="cn">{tr('中国')}</option>
+            <option value="world">{tr('国外')}</option>
           </select>
         </label>
         {place.scope === 'cn' ? (
@@ -308,7 +310,7 @@ export function ProfileForm({
             value={place.countyId}
             onChange={(event) => set('cityId', event.target.value || city.id)}
           >
-            <option value="">全市</option>
+            <option value="">{tr('全市')}</option>
             {city.counties.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name}
@@ -333,7 +335,7 @@ export function ProfileForm({
       <p className="hint">姓名、出生年月日和性别要填写。时辰可不改，默认午时。保存后生成八字，头像按周岁分儿童、少年、青年、中年、老年。</p>
       {error ? <p className="error">{error}</p> : null}
       <button className="primary" type="submit">
-        {submitLabel}
+        {tr(submitLabel)}
       </button>
     </form>
   );

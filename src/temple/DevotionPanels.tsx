@@ -1,3 +1,4 @@
+import {useTranslate} from '../language';
 import { imageUrl, mobileAssets } from './images';
 import {useState} from 'react';
 import {ARTICLES,DEAD_RELATIONS,WISH_KINDS} from './catalog';
@@ -13,13 +14,14 @@ export function Library() {
 }
 
 export function Inquiry({ back }: { back: { id: string; name: string; mantra: string; seek: string } }) {
+  const tr = useTranslate();
   const [bowed, setBowed] = useState(false);
   return (
     <div className="inquiry">
       <img src={imageUrl(BACK_SCENES[back.id] || '',mobileAssets()?640:0)} decoding="async" alt={back.name} />
       <p className="mantra">{back.mantra}</p>
       <p>{back.seek}</p>
-      {bowed ? <p className="hint">问讯礼毕。</p> : <button className="rite-act" type="button" onClick={() => setBowed(true)}>合掌问讯</button>}
+      {bowed ? <p className="hint">问讯礼毕。</p> : <button className="rite-act" type="button" onClick={() => setBowed(true)}>{tr('合掌问讯')}</button>}
     </div>
   );
 }
@@ -45,6 +47,7 @@ export function MemorialDesk({
   onUse: (id: string) => Promise<void>;
   onSave: (book: Book) => void;
 }) {
+  const tr = useTranslate();
   const [form, setForm] = useState({ relation: '母亲', name: '', prayer: '愿仰仗地藏菩萨慈悲愿力，离苦得乐。' });
   const [letter, setLetter] = useState('');
   const [picked, setPicked] = useState(initialId || book.memorials[0]?.id || '');
@@ -86,7 +89,7 @@ export function MemorialDesk({
         <label className="field"><span>回向愿文</span>
           <textarea rows={2} maxLength={40} value={form.prayer} onChange={(event) => setForm({ ...form, prayer: event.target.value })} />
         </label>
-        <button className="primary" type="submit" disabled={submitting}>{hasTablet ? '立往生牌' : '请取往生牌'}</button>
+        <button className="primary" type="submit" disabled={submitting}>{tr(hasTablet ? '立往生牌' : '请取往生牌')}</button>
       </form>
       <ul>
         {book.memorials.map((item) => <li key={item.id}><button type="button" className="ghost" aria-pressed={picked===item.id} onClick={() => setPicked(item.id)}>{item.relation} {item.name}</button></li>)}
@@ -101,8 +104,8 @@ export function MemorialDesk({
           <label className="field"><span>寄语，最多 200 字</span>
             <textarea maxLength={200} value={letter} onChange={(event) => setLetter(event.target.value)} />
           </label>
-          <button className="primary" type="submit">敬存寄语</button>
-          <button className="ghost" type="button" onClick={()=>onPaper(picked)}>往化宝炉追思 · {book.memorials.find(m=>m.id===picked)?.name}</button>
+          <button className="primary" type="submit">{tr('敬存寄语')}</button>
+          <button className="ghost" type="button" onClick={()=>onPaper(picked)}>{tr('往化宝炉追思 ·')} {book.memorials.find(m=>m.id===picked)?.name}</button>
           {book.rites.filter(rite=>rite.memorialId===picked).map(rite=><p key={rite.id} className="hint">
             焚化追思 · {new Date(rite.at).toLocaleDateString('zh-CN')} · {rite.wish}
           </p>)}
@@ -134,6 +137,7 @@ export function WishPool({
   onUse: (id: string) => Promise<void>;
   onSave: (book: Book) => void;
 }) {
+  const tr = useTranslate();
   const [kind, setKind] = useState<string>(WISH_KINDS[0]);
   const [body, setBody] = useState('');
   const [open, setOpen] = useState(false);
@@ -172,14 +176,14 @@ export function WishPool({
         </label>
         <label className="check"><input type="checkbox" checked={open} onChange={(event) => setOpen(event.target.checked)} /> 标记愿意分享（目前仅自己可见）</label>
         {localError ? <p className="error">{localError}</p> : null}
-        <button className="primary" type="submit" disabled={submitting}>{hasRibbon ? '系绸寄愿' : '请取红绸'}</button>
+        <button className="primary" type="submit" disabled={submitting}>{tr(hasRibbon ? '系绸寄愿' : '请取红绸')}</button>
       </form>
       <h2>心愿簿</h2>
       <ul className="ribbons">
         {book.wishes.map((item) => (
           <li key={item.id}>
             <span>{item.kind} · {item.body}{item.done ? ' · 已还愿' : ''}</span>
-            {!item.done ? <button className="ghost" type="button" onClick={() => onSave({ ...book, wishes: book.wishes.map((wish) => wish.id === item.id ? { ...wish, done: true } : wish) })}>还愿</button> : null}
+            {!item.done ? <button className="ghost" type="button" onClick={() => onSave({ ...book, wishes: book.wishes.map((wish) => wish.id === item.id ? { ...wish, done: true } : wish) })}>{tr('还愿')}</button> : null}
           </li>
         ))}
       </ul>
