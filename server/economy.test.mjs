@@ -215,8 +215,8 @@ test('temple rewards, inventory and usage', async t => {
     await adminTest.test('tower tickets are private, single-use and independent of coins',async()=>{
       const grant={action:'grant',months:1,userId:user.id,requestId:'12'.repeat(16)};
       await assert.rejects(store.manageTower('invalid',grant),{status:401});
-      await store.manageTower(token,{action:'price',months:1,price:1990});
-      assert.equal(store.towerView(null).plans[0].price,1990);
+      assert.deepEqual(store.towerView(null).plans.map(p=>p.coins),[100,290,990,2680,9990]);
+      for (const coins of [0,-1,1.5,undefined]) await assert.rejects(store.manageTower(token,{action:'price',months:1,coins}),{status:400});
       await Promise.all([store.manageTower(token,grant),store.manageTower(token,grant)]);
       const view=store.towerView(user);
       assert.equal(view.tickets.length,1);
@@ -284,6 +284,28 @@ test('temple rewards, inventory and usage', async t => {
       const [other]=await store.submitFeedback(user,{text:'另一条'});
       await store.reviewFeedback(token,{id:other.id,status:'declined'});
       assert.equal(current().balance,100);
+    });
+    await adminTest.test('金币供奉、续供按后台定价单次结算，失败不扣款',async()=>{
+      const offer={userId:user.id,action:'offer',payment:'coins',months:1,coins:100,requestId:'bc'.repeat(16),
+        slot:1,deity:'maitreya',relation:'本人',name:'供奉',prayer:'安康',hope:'平安'};
+      await assert.rejects(store.towerAction(user,{...offer,coins:1}),{status:409});
+      await assert.rejects(store.towerAction(user,{...offer,slot:0}),{status:409});
+      await assert.rejects(store.towerAction(user,{...offer,months:3,coins:290}),{status:402});
+      assert.equal(current().balance,100);
+      const [first,retry]=await Promise.all([store.towerAction(user,offer),store.towerAction(user,offer)]);
+      assert.deepEqual(first,retry);
+      assert.equal(first.balance,0);
+      assert.equal(store.coinLog(user)[0].delta,-100);
+      assert.equal(store.towerReport().orders[0].coins,100);
+      const row=first.mine.at(-1);
+      await store.manageTower(token,{action:'price',months:1,coins:10});
+      await store.grantCoins(token,{...grant,requestId:'ba'.repeat(16)});
+      const renew={...offer,action:'renew',shrineId:row.id,expectedUntil:row.until,requestId:'ab'.repeat(16)};
+      await assert.rejects(store.towerAction(user,renew),{status:409});
+      const result=await store.towerAction(user,{...renew,coins:10});
+      assert.ok(result.mine.at(-1).until>row.until);
+      await assert.rejects(store.towerAction(user,{...renew,coins:10,requestId:'cd'.repeat(16)}),{status:409});
+      assert.equal(current().balance,15);
     });
     await store.adminLogout(token);
     await assert.rejects(store.grantCoins(token,grant),{status:401});

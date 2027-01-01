@@ -1,1 +1,1 @@
-export type TowerPlan = {months:number; label:string; price:number};
+export type TowerPlan = {months:number; label:string; coins:number};

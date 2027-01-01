@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { HOPES, RELATIONS } from './catalog';
 import type { Deity } from './records';
-import { request } from '../auth';
+import { request, useAuth } from '../auth';
 import type { TowerPlan } from './towerTypes';
 import { nicheAtlas } from './images';
 import './tower.css';
@@ -19,6 +19,7 @@ const address = (slot: number) =>
 type Place = {slot:number;deity:Deity};
 type Offering = Place & {id:string; personId:string; hope:string; until:string|null; withdrawn:boolean};
 type Tower = {
+  balance:number;
   plans:TowerPlan[];
   tickets:{id:string;months:number}[];
   people:{id:string;number:number;relation:string}[];
@@ -79,6 +80,7 @@ type Props = {
 };
 
 export function ShrineTower({userId,onClose,onLogin}: Props) {
+  const {refresh:refreshSession}=useAuth();
   const [tower,setTower]=useState<Tower>();
   const [loadError,fail]=useState('');
   const [personId,setPerson]=useState('');
@@ -100,7 +102,8 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
     window.addEventListener('focus',refresh);
     return ()=>{live=false;clearInterval(timer);window.removeEventListener('focus',refresh)};
   },[revision,pending]);
-  const term=months??tower?.tickets[0]?.months??12;
+  const term=months??tower?.tickets[0]?.months??1;
+  const plan=tower?.plans.find(p=>p.months===term);
   const ticket=tower?.tickets.find(t=>t.months===term);
   const active=useMemo(()=>tower?.mine.filter(s=>!s.withdrawn&&(!s.until||Date.parse(s.until)>Date.now()))??[],[tower]);
   const others=useMemo(()=>new Map(tower?.others.map(s=>[s.slot,s])),[tower]);
@@ -171,19 +174,29 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
 
   async function offer(data: FormData,withdraw=false) {
     if (!userId) return onLogin();
-    if (sample || other || pending || completed || typeof picked !== 'number' || (!ticket&&!withdraw)) return;
+    if (sample || other || pending || completed || typeof picked !== 'number' || !plan || !tower) return;
+    const payCoins=!withdraw&&!ticket;
+    if (payCoins) {
+      if (tower.balance<plan.coins) return setMessage('金币不足');
+      if (!window.confirm(address(picked)+' · '+(selected?'续供':'供奉')+plan.label+'，确认使用 '+plan.coins+' 金币？扣除后余额 '+(tower.balance-plan.coins)+' 金币。')) return;
+    }
     setPending(true);
     setMessage('');
     try {
       const next=await request<Tower>('/api/tower',{
         action:withdraw?'withdraw':selected?'renew':'offer',userId,
-        ticketId:ticket?.id,shrineId:selected?.id,slot:picked,deity:figure,
+        ...(payCoins?{
+          payment:'coins',months:term,coins:plan.coins,expectedUntil:selected?.until,
+          requestId:Array.from(crypto.getRandomValues(new Uint8Array(16)),v=>v.toString(16).padStart(2,'0')).join(''),
+        }:{ticketId:ticket?.id}),
+        shrineId:selected?.id,slot:picked,deity:figure,
         personId,name:data.get('name'),birth:data.get('birth'),relation:data.get('relation'),hope,prayer:data.get('prayer')
       });
       setTower(next);
       if(withdraw) return open(null);
       setCompleted(true);
-      setMessage(selected?'续供圆满，供奉期限已更新。':'供奉圆满，佛龛已点亮。');
+      if(payCoins) void refreshSession();
+      setMessage((selected?'续供圆满。':'供奉圆满，佛龛已点亮。')+(payCoins?'已使用 '+plan.coins+' 金币，余额 '+next.balance+' 金币。':'已使用生祠牌一张，未扣金币。'));
       if(dialog.current) dialog.current.scrollTop=0;
     } catch(error) {
       setMessage(error instanceof Error?error.message:'供奉未完成，请重试。');
@@ -279,7 +292,7 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
         {loadError ? <p role="alert">{loadError} <button onClick={()=>reload(x=>x+1)}>重试</button></p> : !tower ? <p>正在查阅龛位…</p> : picked === 'list' ? <>
           <h2>我的供奉</h2>
           {!userId ? <button className="tower-submit" onClick={onLogin}>登录查看供奉</button> : <>
-            <p>可用生祠牌 · {tower.tickets.length} 张</p>
+            <p>余额 {tower.balance} 金币 · 生祠牌 {tower.tickets.length} 张</p>
             {tower.plans.map(p=>{
               const n=tower.tickets.filter(t=>t.months===p.months).length;
               return n?<span className="ticket-count" key={p.months}>{p.label} × {n}</span>:null
@@ -315,7 +328,7 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
                   </button>
                 ))}
               </div>
-              {userId && tower.tickets.length>0 && <>
+              {userId && <>
                 {tower.people.length>0&&<label>供奉者<select aria-label="供奉者" value={personId} onChange={e=>setPerson(e.target.value)}>
                   <option value="">新增供奉者</option>
                   {tower.people.map(p=>{
@@ -341,7 +354,7 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
             {completed ?
               <button className="tower-submit" type="button" onClick={() => open(null)}>返回塔内</button>
             : confirm && selected ? <>
-              <p>撤下后龛位立即开放，生祠牌不退回。确认撤下？</p>
+              <p>撤下后龛位立即开放，已用金币或生祠牌不退回。确认撤下？</p>
               <button type="button" disabled={pending} onClick={() => setConfirm(false)}>取消</button>
               <button type="button" disabled={pending} onClick={()=>void offer(new FormData(),true)}>确认撤下</button>
             </> : <>
@@ -350,15 +363,17 @@ export function ShrineTower({userId,onClose,onLogin}: Props) {
                   {tower.plans.map(p=>{
                     const n=tower.tickets.filter(t=>t.months===p.months).length;
                     return <button type="button" key={p.months} aria-pressed={term===p.months} onClick={()=>choose(p.months)}>
-                      {p.label}<small>¥{p.price/100}</small>{n>0&&<strong>持有 {n} 张</strong>}
+                      {p.label}<small>{p.coins} 金币</small>{n>0&&<strong>持有 {n} 张</strong>}
                     </button>
                   })}
                 </div>
                 {!userId ? <button type="button" className="tower-submit" onClick={onLogin}>登录后供奉</button> :
-                  ticket ? <button className="tower-submit" type="submit" disabled={pending}>
-                    {pending?'正在办理…':(selected?'确认续供':'点亮佛龛')+' · 使用'+tower.plans.find(p=>p.months===term)?.label+'生祠牌 × 1'}
-                  </button> : <div className="tower-help">暂无所选期限的生祠牌。请联系管理员赠牌后刷新，或选择已持有的期限。<button type="button" onClick={()=>{choose(undefined);reload(x=>x+1)}}>刷新</button></div>}
-                <small>价格仅供参考，在线支付未开放。生祠牌不可用金币兑换。</small>
+                  plan && <>
+                    <div className="tower-help">余额 {tower.balance} 金币{ticket?' · 使用赠牌，不扣金币':tower.balance<plan.coins?' · 还差 '+(plan.coins-tower.balance)+' 金币':' · 供奉后余 '+(tower.balance-plan.coins)+' 金币'}</div>
+                    <button className="tower-submit" type="submit" disabled={pending||(!ticket&&tower.balance<plan.coins)}>
+                      {pending?'正在办理…':!ticket&&tower.balance<plan.coins?'金币不足':(selected?'确认续供':'点亮佛龛')+' · '+(ticket?'使用'+plan.label+'生祠牌 × 1':plan.coins+' 金币')}
+                    </button>
+                  </>}
               </>}
               {selected && <button type="button" disabled={pending} onClick={() => setConfirm(true)}>撤下供奉</button>}
             </>}

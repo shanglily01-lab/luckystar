@@ -330,6 +330,33 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
                 d.get_by_text('永久供奉').wait_for()
         assert not errors,errors
         print('Tower grants, renewal and anonymous reuse passed')
+        d.locator('.tower-close').click()
+        p.get_by_role('button',name='全景',exact=True).click()
+        before=p.request.get(url+'/api/me').json()['balance']
+        a.get_by_label('一个月金币数').fill('10')
+        a.locator('.ta-panes form').first.get_by_role('button',name='保存').click()
+        a.get_by_text('一个月供奉已调整为 10 金币').wait_for()
+        p.get_by_text('我的供奉',exact=False).first.click()
+        with p.expect_response(lambda r:r.url.endswith('/api/tower')):
+            d.get_by_text('刷新',exact=True).click()
+        d.locator('.tower-close').click()
+        p.locator('.tower-cell.vacant[tabindex="0"]').first.click()
+        assert '¥' not in d.inner_text()
+        d.get_by_label('供奉者',exact=True).select_option(index=1)
+        d.get_by_text('10 金币',exact=True).click()
+        p.once('dialog',lambda x:x.dismiss())
+        d.locator('.tower-submit').click()
+        assert p.request.get(url+'/api/me').json()['balance']==before
+        p.on('dialog',lambda x:x.accept())
+        d.locator('.tower-submit').click()
+        d.get_by_text('返回塔内').click()
+        p.get_by_text('我的供奉',exact=False).first.click()
+        d.locator('.tower-record').last.click()
+        d.get_by_text('确认续供',exact=False).click()
+        d.get_by_text('返回塔内').click()
+        assert p.request.get(url+'/api/me').json()['balance']==before-20
+        assert not errors,errors
+        print('Tower coin payment, cancellation and renewal passed')
     finally:
         browser.close()
         proc.terminate()

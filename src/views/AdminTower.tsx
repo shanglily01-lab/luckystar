@@ -4,7 +4,7 @@ import type {TowerPlan} from '../temple/towerTypes';
 import './adminTower.css';
 
 const actions={grant:'赠牌',price:'调价',offer:'供奉',renew:'续供',withdraw:'撤下'};
-type Order={id:string;userId?:string;action:keyof typeof actions;operator?:string;at:string;months?:number;price?:number;slot?:number;ticketId?:string};
+type Order={id:string;userId?:string;action:keyof typeof actions;operator?:string;at:string;months?:number;coins?:number;slot?:number;ticketId?:string};
 type Report={
   plans:TowerPlan[];
   users:{id:string;username:string}[];
@@ -72,13 +72,13 @@ export function AdminTower({initialId,version}:{initialId:string;version:number}
           }}>赠送生祠牌</button>}
       </section>
       <section>
-        <h2>参考价格（元）</h2><p>仅用于塔内展示，在线支付尚未开放。</p>
-        {data.plans.map(p=><form key={p.months+'-'+p.price} onSubmit={e=>{
+        <h2>供奉定价（金币）</h2><p>供奉和续供使用相同的金币定价，赠牌可抵用对应期限。</p>
+        {data.plans.map(p=><form key={p.months+'-'+p.coins} onSubmit={e=>{
           e.preventDefault();
-          const price=Math.round(Number(new FormData(e.currentTarget).get('price'))*100);
-          if(price!==p.price)void save({action:'price',months:p.months,price},p.label+'参考价格已更新');
+          const coins=Number(new FormData(e.currentTarget).get('coins'));
+          if(coins!==p.coins)void save({action:'price',months:p.months,coins},p.label+'供奉已调整为 '+coins+' 金币');
         }}>
-          <label>{p.label}<input aria-label={p.label+'价格'} type="number" min="0.01" max="999999.99" step="0.01" name="price" required defaultValue={p.price/100}/></label>
+          <label>{p.label}<input aria-label={p.label+'金币数'} type="number" min="1" max="99999999" step="1" name="coins" required defaultValue={p.coins}/></label>
           <button disabled={busy||!!draft}>保存</button>
         </form>)}
       </section>
@@ -91,7 +91,7 @@ export function AdminTower({initialId,version}:{initialId:string;version:number}
     </div>
     {history?orders.slice(0,limit).map(o=><article key={o.id}>
       <b>{actions[o.action]} · {names.get(o.userId??'')??o.operator}</b>
-      <span>{labels.get(o.months??-1)} {o.slot!==undefined&&address(o.slot)} {o.action==='price'?'¥'+Number(o.price)/100:o.action==='grant'?(unused.has(o.ticketId!)?'待使用':'已使用'):''}</span>
+      <span>{labels.get(o.months??-1)} {o.slot!==undefined&&address(o.slot)} {o.action==='grant'?(unused.has(o.ticketId!)?'待使用':'已使用'):o.coins?o.coins+' 金币':o.ticketId?'使用赠牌':o.action==='price'?'旧版参考价':''}</span>
       <small>{new Date(o.at).toLocaleString('zh-CN')} · {o.id}</small>
     </article>):shrines.slice(0,limit).map(s=><article key={s.id}>
       <b>{names.get(s.userId)} · {s.deity==='guanyin'?'观音菩萨':'弥勒佛'}</b>
