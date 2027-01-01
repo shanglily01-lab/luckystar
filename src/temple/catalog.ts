@@ -203,15 +203,15 @@ export const HALLS: Hall[] = [
   {
     id: 'tower',
     name: '延壽塔',
-    kicker: '生祠',
-    focus: '祈福延寿 · 亲眷康泰',
+    kicker: '供奉',
+    focus: '追思故亲 · 祈福延寿',
     statue: 'tower',
     mantra: '',
-    seek: '祈愿亲眷身心康泰，福慧增长。',
-    prayer: '愿亲眷身心安泰，善缘具足。愿我知恩报恩，常行孝养。',
-    note: '延寿塔共七层，层层环列佛龛。入塔可瞻礼，塔外可为在世亲眷合掌祝愿。',
+    seek: '为已故亲人回向，为在世亲友祈福。',
+    prayer: '愿以此功德回向故亲，离苦得乐，往生净土。',
+    note: '延寿塔共七层，层层环列佛龛。可为已故亲人供奉往生牌位，亦可为在世亲友祈福延寿。',
     imageMeaning: '每层内壁环列七重佛龛。观音表慈悲，弥勒表欢喜。明灯标示已供奉之龛位，选择空龛可奉请佛像。',
-    etiquette: '塔外合掌发愿，无须持香。入塔可切换楼层、环视佛龛。登录后选择空龛，使用金币或生祠牌点灯供奉，亦可在「我的供奉」续供。',
+    etiquette: '塔外合掌发愿，无须持香。入塔可切换楼层、环视佛龛。登录后选择空龛，使用金币或供奉牌点灯供奉，亦可在「我的供奉」续供。',
     incense: false,
     circle: '',
     paper: false,
@@ -292,8 +292,6 @@ export function hallOf(id: HallId) {
 }
 
 
-export const RELATIONS = ['父亲', '母亲', '本人', '配偶', '子女', '其他'] as const;
-export const HOPES = ['平安', '病愈', '延寿'] as const;
 export const DEAD_RELATIONS = ['祖父', '祖母', '外祖父', '外祖母', '父亲', '母亲', '其他'] as const;
 export const WISH_KINDS = ['平安', '前程', '婚姻', '财运', '健康', '先人', '其他'] as const;
 export const WEALTH_ASKS = ['稳定收入', '生意', '周转'] as const;

@@ -10,7 +10,7 @@ type Report={
   users:{id:string;username:string}[];
   orders:Order[];
   tickets:{id:string;userId:string;months:number}[];
-  shrines:{id:string;userId:string;slot:number;deity:string;until:string|null;withdrawn:boolean}[];
+  shrines:{id:string;userId:string;slot:number;kind:string|null;deity:string;until:string|null;withdrawn:boolean}[];
 };
 const endpoint='/api/admin/tower';
 function address(n:number){
@@ -53,7 +53,7 @@ export function AdminTower({initialId,version}:{initialId:string;version:number}
   return <section className="tower-admin">
     <div className="ta-panes">
       <section>
-        <h2>赠送生祠牌</h2>
+        <h2>赠送供奉牌</h2>
         <p>每次赠送一张，使用时起算期限。赠牌不扣金币，不产生收入。</p>
         <label>香客账号<select disabled={busy||!!draft} value={userId} onChange={e=>{pick(e.target.value);note('')}}>
           <option value="">选择已激活账号</option>
@@ -62,14 +62,14 @@ export function AdminTower({initialId,version}:{initialId:string;version:number}
         <label>供奉期限<select disabled={busy||!!draft} value={months} onChange={e=>choose(Number(e.target.value))}>
           {data.plans.map(p=><option key={p.months} value={p.months}>{p.label} · 持有 {data.tickets.filter(t=>t.userId===userId&&t.months===p.months).length} 张</option>)}
         </select></label>
-        {draft?<div><p>确认赠予「{user}」{labels.get(months)}生祠牌一张？</p>
+        {draft?<div><p>确认赠予「{user}」{labels.get(months)}供奉牌一张？</p>
           <button disabled={busy} onClick={()=>setDraft(undefined)}>取消</button>{' '}
-          <button className="primary" disabled={busy} onClick={()=>save({action:'grant',...draft},'已赠予 '+user+' '+labels.get(months)+'生祠牌一张')}>确认赠送</button></div>:
+          <button className="primary" disabled={busy} onClick={()=>save({action:'grant',...draft},'已赠予 '+user+' '+labels.get(months)+'供奉牌一张')}>确认赠送</button></div>:
           <button className="primary" disabled={busy||!user} onClick={()=>{
             note('');
             const requestId=Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
             setDraft({userId,months,requestId});
-          }}>赠送生祠牌</button>}
+          }}>赠送供奉牌</button>}
       </section>
       <section>
         <h2>供奉定价（金币）</h2><p>供奉和续供使用相同的金币定价，赠牌可抵用对应期限。</p>
@@ -94,7 +94,7 @@ export function AdminTower({initialId,version}:{initialId:string;version:number}
       <span>{labels.get(o.months??-1)} {o.slot!==undefined&&address(o.slot)} {o.action==='grant'?(unused.has(o.ticketId!)?'待使用':'已使用'):o.coins?o.coins+' 金币':o.ticketId?'使用赠牌':o.action==='price'?'旧版参考价':''}</span>
       <small>{new Date(o.at).toLocaleString('zh-CN')} · {o.id}</small>
     </article>):shrines.slice(0,limit).map(s=><article key={s.id}>
-      <b>{names.get(s.userId)} · {s.deity==='guanyin'?'观音菩萨':'弥勒佛'}</b>
+      <b>{names.get(s.userId)} · {s.kind==='memorial'?'往生荐亡':s.kind==='living'?'在世祈福':'既有供奉'} · {s.deity==='guanyin'?'观音菩萨':'弥勒佛'}</b>
       <span>{address(s.slot)}</span>
       <small>{s.withdrawn?'已撤下':!s.until?'永久供奉':(Date.parse(s.until)<=Date.now()?'已到期 · ':'供奉至 ')+new Date(s.until).toLocaleString('zh-CN')}</small>
     </article>)}

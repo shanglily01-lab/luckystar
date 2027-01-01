@@ -290,12 +290,12 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         a.get_by_role('button',name='登录后台').click()
         a.get_by_role('button',name='用户管理',exact=True).click()
         a.locator('.user-line').filter(has_text='tester').get_by_text('查看详情').click()
-        a.get_by_text('赠生祠牌').click()
-        a.get_by_text('赠送生祠牌',exact=True).last.wait_for()
+        a.get_by_text('赠供奉牌').click()
+        a.get_by_text('赠送供奉牌',exact=True).last.wait_for()
         assert a.locator('.tower-admin select').first.input_value()==uid
         for m in ['1','3','0']:
             a.locator('.tower-admin select').last.select_option(m)
-            a.get_by_role('button',name='赠送生祠牌',exact=True).click()
+            a.get_by_role('button',name='赠送供奉牌',exact=True).click()
             a.get_by_role('button',name='确认赠送').click()
             a.locator('.tower-admin [role=status]').wait_for()
         print('grants ok')
@@ -308,7 +308,16 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         d=p.locator('.shrine-dialog')
         for i in range(2):
             if i: p.get_by_role('button',name='全景',exact=True).click()
-            p.locator('.tower-cell.vacant[tabindex="0"]').first.click()
+            p.get_by_role('button',name='选空龛',exact=True).click()
+            assert d.locator('.tower-purpose button').first.get_attribute('aria-pressed')=='true'
+            assert '往生' in d.locator('textarea').input_value()
+            if not i:
+                assert '本人' not in d.locator('select[name=relation]').inner_text()
+                d.locator('.tower-purpose button').last.click()
+                assert d.locator('select[name=relation]').input_value()=='本人'
+                assert d.locator('select[name=hope]').input_value()=='平安'
+                d.locator('.tower-purpose button').first.click()
+                d.locator('select[name=relation]').select_option('祖母')
             d.locator('.deity-choice button').last.click()
             if not i:
                 d.locator('input[name=name]').fill('供奉测试姓名')
@@ -321,7 +330,7 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
             d.locator('.tower-submit').click()
             d.get_by_text('返回塔内').click()
             p.get_by_text('我的供奉',exact=False).first.click()
-            assert '供奉测试姓名' not in d.inner_text()
+            assert '供奉测试姓名' not in d.inner_text() and '往生荐亡' in d.inner_text()
             d.locator('.tower-record').last.click()
             if not i:
                 d.get_by_text('确认续供',exact=False).click()

@@ -437,7 +437,7 @@ export function consumeTemple(user, goodsId, hall, requestId) {
   return mutate(() => {
     const goods = catalog().find(item => item.id === goodsId);
     if (!goods) throw httpError(400, '没有这件供品');
-    if (goods.kind === 'premium') throw httpError(403, '请在延寿塔内选择龛位使用生祠牌');
+    if (goods.kind === 'premium') throw httpError(403, '请在延寿塔内选择龛位使用供奉牌');
     if(repeated(db.itemUses,user,requestId,goodsId,1,hall)) return snapshot(user);
     if (!goods.places.includes(hall)) throw httpError(400, '这件道具不能在此处使用');
     const row = db.bags.find(item => item.userId === user.id && item.goodsId === goodsId);
@@ -993,6 +993,17 @@ export function changeSetting(admin,{field,key,value}){
 
 // Keep legacy monetary reference values out of the coin ledger.
 const terms = [[1,'一个月',100],[3,'三个月',290],[12,'一年',990],[36,'三年',2680],[0,'永久',9990]];
+const kin=['父亲','母亲','祖父','祖母','外祖父','外祖母','配偶','子女','兄弟','姐妹','亲属','恩师','朋友','其他'];
+const towerPurposes=[
+  {kind:'memorial',label:'往生荐亡',relations:kin,prayers:{
+    往生净土:'愿以此功德回向故亲，离苦得乐，往生净土。',
+    追思报恩:'感念往昔慈恩，愿以此功德回向故亲，蒙佛慈悲接引，得大安乐。',
+    荐拔先祖:'愿以此功德回向历代先祖，愿诸先灵离苦得乐，同生净土。',
+  }},
+  {kind:'living',label:'在世祈福',relations:['本人',...kin],prayers:{
+    平安:'愿身心安泰，六时吉祥。',病愈:'愿病苦消除，早得康宁。',延寿:'愿福慧增长，寿命绵长。',
+  }},
+];
 const towerKeys = ['towerPeople','towerShrines','towerTickets','towerLog','towerCoins'];
 const plans = () => terms.map(([months,label,coins])=>({months,label,coins:db.towerCoins[months]??coins}));
 const lit = (row,at) => !row.withdrawn && (!row.until || row.until>at);
@@ -1010,11 +1021,11 @@ function extendTerm(start,months) {
 export function towerView(user) {
   const at=new Date().toISOString();
   return {
-    plans:plans(),balance:user?balanceOf(user.id):0,
+    purposes:towerPurposes,plans:plans(),balance:user?balanceOf(user.id):0,
     tickets:db.towerTickets.filter(t=>t.userId===user?.id&&!t.used).map(({id,months})=>({id,months})),
     people:db.towerPeople.filter(p=>p.userId===user?.id).map(({id,relation,number})=>({id,relation,number})),
     mine:db.towerShrines.filter(s=>s.userId===user?.id)
-      .map(({id,slot,deity,personId,hope,until,withdrawn})=>({id,slot,deity,personId,hope,until,withdrawn})),
+      .map(({id,slot,deity,personId,hope,until,withdrawn,kind=null})=>({id,slot,deity,personId,hope,until,withdrawn,kind})),
     others:db.towerShrines.filter(s=>s.userId!==user?.id&&lit(s,at)).map(({slot,deity})=>({slot,deity})),
   };
 }
@@ -1023,7 +1034,7 @@ export function towerReport() {
   const users=db.users.filter(isActive).map(({id,username})=>({id,username}));
   return {
     users,plans:plans(),orders:db.towerLog.slice().reverse(),
-    shrines:db.towerShrines.map(({id,userId,slot,deity,from,until,withdrawn})=>({id,userId,slot,deity,from,until,withdrawn})).reverse(),
+    shrines:db.towerShrines.map(({id,userId,slot,deity,from,until,withdrawn,kind=null})=>({id,userId,slot,deity,from,until,withdrawn,kind})).reverse(),
     tickets:db.towerTickets.filter(t=>!t.used),
   };
 }
@@ -1074,7 +1085,7 @@ export function towerAction(user,body) {
     const plan=plans().find(p=>p.months===months);
     let coins=0;
     if (!ticket) {
-      if (ticketId||body.payment!=='coins') throw httpError(409,'生祠牌已使用或不存在，请刷新核对');
+      if (ticketId||body.payment!=='coins') throw httpError(409,'供奉牌已使用或不存在，请刷新核对');
       const {requestId}=body;
       if (typeof requestId!=='string'||!/^[a-f0-9]{32}$/.test(requestId)) throw httpError(400,'供奉编号无效');
       const prior=db.towerLog.find(o=>o.userId===userId&&o.requestId===requestId);
@@ -1084,7 +1095,7 @@ export function towerAction(user,body) {
         return towerView(user);
       }
       if (!plan||plan.coins!==body.coins) throw httpError(409,'供奉所需金币已调整，请重新确认');
-      if (db.towerTickets.some(t=>t.userId===userId&&!t.used&&t.months===months)) throw httpError(409,'已有同期限生祠牌，请使用赠牌');
+      if (db.towerTickets.some(t=>t.userId===userId&&!t.used&&t.months===months)) throw httpError(409,'已有同期限供奉牌，请使用赠牌');
       if (action==='renew'&&row?.until!==body.expectedUntil) throw httpError(409,'供奉期限已变更，请重新确认');
       coins=plan.coins;
       if (balanceOf(userId)<coins) throw httpError(402,'金币不足，未扣款');
@@ -1098,16 +1109,17 @@ export function towerAction(user,body) {
       if (db.towerShrines.some(s=>s.slot===slot&&lit(s,at))) throw httpError(409,'此龛已有供奉，请另择空龛');
       if (db.towerShrines.filter(s=>s.userId===userId&&lit(s,at)).length>=20) throw httpError(409,'同时供奉最多 20 位');
       const prayer=typeof body.prayer==='string'?body.prayer.trim():'';
-      if (!prayer||prayer.length>80||!['平安','病愈','延寿'].includes(hope)) throw httpError(400,'请核对所求与祈愿词');
+      const purpose=towerPurposes.find(p=>p.kind===(body.kind===undefined?'living':body.kind));
+      if (!purpose||typeof hope!=='string'||!Object.hasOwn(purpose.prayers,hope)||!prayer||prayer.length>80) throw httpError(400,'请核对所求与祈愿词');
       const people=db.towerPeople.filter(p=>p.userId===userId);
       let person;
       if (body.personId) {
         person=people.find(p=>p.id===body.personId);
-        if (!person) throw httpError(400,'请选择本账号的供奉者');
+        if (!person||!purpose.relations.includes(person.relation)) throw httpError(400,'请选择与供奉类型相符的亲友');
       } else {
         const name=typeof body.name==='string'?body.name.trim():'';
         const birth=body.birth??'';
-        if (!name||name.length>20||!['父亲','母亲','本人','配偶','子女','其他'].includes(relation)) throw httpError(400,'请核对供奉者姓名和称谓');
+        if (!name||name.length>20||!purpose.relations.includes(relation)) throw httpError(400,'请核对供奉者姓名和称谓');
         if (typeof birth!=='string'||(birth&&(!/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/.test(birth)||birth>todayKey().slice(0,7)))) throw httpError(400,'请核对出生年月');
         person=people.find(p=>p.name===name&&p.birth===birth&&p.relation===relation);
         if (!person) {
@@ -1115,7 +1127,7 @@ export function towerAction(user,body) {
           db.towerPeople.push(person);
         }
       }
-      row={id:id('shrine'),slot,userId,deity,personId:person.id,hope,prayer,from:at,until:extendTerm(at,months),withdrawn:false};
+      row={id:id('shrine'),kind:purpose.kind,slot,userId,deity,personId:person.id,hope,prayer,from:at,until:extendTerm(at,months),withdrawn:false};
       db.towerShrines.push(row);
     } else throw httpError(400,'操作无效');
     if (ticket) ticket.used=entry.id;

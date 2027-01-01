@@ -166,7 +166,30 @@
 .tower-help,.ticket-count {font-size:13px;line-height:1.7;color:#f0c67f}
 .ticket-count {display:inline-block;margin:4px 8px}
 .shrine-dialog form>small {font-size:12px;color:#d5b991}
-.shrine-dialog .deity-choice .tower-icon {max-width:82px}
 .shrine-dialog form {gap:10px}
-.shrine-dialog .tower-fields {grid-template-columns:minmax(0,1fr) minmax(0,1.8fr)}
 .shrine-dialog .tower-fields select {padding-inline:1px}
+
+.tower-purpose {display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tower-purpose button {padding:8px 2px;font-weight:700;font-size:16px}
+.tower-purpose small {display:block;font-size:12px;font-weight:400;margin-top:3px}
+.shrine-dialog .deity-choice {gap:8px}
+.shrine-dialog .deity-choice button {display:flex;justify-content:center;align-items:center;gap:6px;padding:4px;font-size:14px}
+.shrine-dialog .deity-choice .tower-icon {width:34px;margin:0}
+.shrine-dialog textarea {display:block;min-height:84px;box-sizing:border-box;width:100%;margin-top:4px;border-radius:6px;color:#fff4d8;background:#160e09;border:1px solid #835b33;font-family:inherit;font-size:16px;line-height:1.45;padding:6px;resize:vertical}
+.shrine-dialog .tower-fields {grid-template-columns:minmax(0,1fr) minmax(0,1.45fr)}
+.tower-payment {display:grid;gap:5px}
+.tower-payment button {width:100%;min-height:42px}
+.tower-row .find-niche {white-space:nowrap;font-weight:bold}
+@media(max-width:620px){
+  .tower-row .tower-bearing {width:auto;min-width:0;flex:1;font-size:11px}
+  .tower-row button {padding-inline:6px;min-width:34px}
+  .tower-row .find-niche {font-size:14px}
+  .shrine-dialog {padding:14px 12px;max-height:94dvh;box-sizing:border-box}
+  .shrine-dialog h2 {font-size:16px;margin-bottom:10px}
+  .shrine-dialog form {gap:8px;grid-template-columns:minmax(0,1fr)}
+  .shrine-dialog input,.shrine-dialog select {box-sizing:border-box;min-width:0}
+  .shrine-dialog .tower-fields select {font-size:15px}
+  .shrine-dialog .tower-terms button {min-height:52px;padding:5px 1px;font-size:14px}
+  .shrine-dialog .tower-close {min-width:40px;min-height:40px}
+  .shrine-dialog {overscroll-behavior:contain;scroll-padding:16px}
+}

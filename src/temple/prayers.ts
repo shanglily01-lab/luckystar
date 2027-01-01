@@ -2,7 +2,7 @@ import { hallOf, type HallId } from './catalog';
 
 type Verse = [title: string, text: string];
 type Group = [name: string, ...verses: [Verse, Verse, Verse, Verse, Verse]];
-type Collection = [Group, Group, Group];
+type Collection = [Group, Group, Group, ...Group[]];
 
 // The first choice is also the original editable default for this place.
 export const prayers: Partial<Record<HallId, Collection>> = {
@@ -159,8 +159,14 @@ export const prayers: Partial<Record<HallId, Collection>> = {
       ['公平守信', '敬仰文财神比干忠直之德。愿我经手钱财清白，账目分明，不负他人所托。'],
       ['乐善好施', '愿我有余力时常念困苦之人，随力周济，使所得之财也能温暖他人。']]],
   tower: [
+    ['追思故亲',
+      ['往生净土', hallOf('tower').prayer],
+      ['追念父母', '感念父母养育深恩，愿以此功德回向故亲，蒙佛接引，往生净土。'],
+      ['追忆祖辈', '愿以此功德回向已故祖辈，愿离诸苦，常得安乐。'],
+      ['怀念故友', '忆念往昔同行之谊，愿以此善缘回向故友，离苦得乐。'],
+      ['回向先祖', '愿历代先祖蒙佛慈光，远离忧恼，同生净土。']],
     ['亲人福寿',
-      ['亲眷康泰', hallOf('tower').prayer],
+      ['亲眷康泰', '愿亲眷身心安泰，善缘具足。愿我知恩报恩，常行孝养。'],
       ['为父亲祝寿', '愿父亲福寿绵长，劳有所歇，常有知心人相伴，晚岁从容欢喜。'],
       ['为母亲祝寿', '愿母亲身心康宁，少些牵挂，多些自在。愿我常伴左右，尽心奉养。'],
       ['为祖辈祝寿', '愿家中长辈安享天年，衣食称心，儿孙常来，笑语满堂。'],

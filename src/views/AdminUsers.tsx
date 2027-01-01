@@ -105,7 +105,7 @@ export function UserDetail({id,onGrant,close}:Grant & {id:string;close:()=>void}
         <div className="user-summary">
           <div>最近登录 IP<b>{u.login?.ip||'—'}</b>{u.login?.region}<small>{stamp(u.login?.at)}</small></div>
           <div>金币余额<b>{u.balance.toLocaleString()}</b>
-            {u.active&&<><button onClick={()=>onGrant(id,"tower")}>赠生祠牌</button><button className="primary" onClick={()=>onGrant(id)}>发放金币</button></>}</div>
+            {u.active&&<><button onClick={()=>onGrant(id,"tower")}>赠供奉牌</button><button className="primary" onClick={()=>onGrant(id)}>发放金币</button></>}</div>
         </div>
         <nav className="user-nav">{tabs.map(t=><button key={t} aria-pressed={t===tab}
           onClick={()=>{choose(t);more(30)}}>{t}</button>)}</nav>

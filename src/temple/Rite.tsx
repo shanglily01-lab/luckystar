@@ -191,7 +191,7 @@ export function TowerPrayer({
         </div>
       ) : (
         <>
-          <PrayerField hallId="tower" prayer={prayer} onChange={setPrayer} hint="塔前合掌，为在世亲眷祈福延寿。"/>
+          <PrayerField hallId="tower" prayer={prayer} onChange={setPrayer} hint="塔前合掌，追思故亲，亦可为在世亲友祈福。"/>
           <button className="rite-act" type="button" onClick={() => setDone(true)}>合十祈福</button>
         </>
       )}

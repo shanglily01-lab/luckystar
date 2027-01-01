@@ -225,7 +225,12 @@ test('temple rewards, inventory and usage', async t => {
       await assert.rejects(store.towerAction(user,{...offer,slot:2352}),{status:400});
       await assert.rejects(store.towerAction(user,{...offer,name:' '}),{status:400});
       await assert.rejects(store.towerAction(user,{...offer,birth:'2035-13'}),{status:400});
+      const memorial={...offer,kind:'memorial',hope:'往生净土',prayer:'愿离苦得乐。'};
+      await assert.rejects(store.towerAction(user,memorial),{status:400});
+      await assert.rejects(store.towerAction(user,{...memorial,relation:'祖母',hope:'延寿'}),{status:400});
+      await assert.rejects(store.towerAction(user,{...memorial,relation:'祖母',kind:'living'}),{status:400});
       const {mine:[s]}=await store.towerAction(user,offer);
+      assert.equal(s.kind,'living');
       const personId=s.personId;
       assert.ok(personId);
       assert.ok(!JSON.stringify(store.towerView(user)).includes('private'));
@@ -247,7 +252,9 @@ test('temple rewards, inventory and usage', async t => {
       }
       await store.towerAction(user,{...renew,action:'withdraw'});
       await assert.rejects(store.towerAction(other,{...again,personId}),{status:400});
-      await store.towerAction(other,{...again,birth:'1998-08'});
+      const saved=await store.towerAction(other,{...again,kind:'memorial',relation:'祖母',hope:'往生净土',prayer:'愿离苦得乐。',birth:'1998-08'});
+      assert.equal(saved.mine[0].kind,'memorial');
+      assert.deepEqual(store.towerView(null).others,[{slot:2351,deity:'guanyin'}]);
       await store.manageTower(token,{...grant,requestId:'56'.repeat(16)});
       const repeat=await store.towerAction(user,{...offer,slot:0,name:undefined,personId,ticketId:store.towerView(user).tickets[0].id});
       assert.equal(repeat.people.length,1);
