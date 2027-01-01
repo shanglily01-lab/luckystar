@@ -1,8 +1,9 @@
 import { PrayerPicker } from './PrayerPicker';
 import { hallOf, entryLabel, type HallId } from './catalog';
-import { PaperWind, PAPER_MS } from './PaperWind';
+import { PaperWind, PAPER_MS, paperArrivals } from './PaperWind';
 import { PaperFurnace } from './Vessels';
-import { bowInterval, IncenseStage, type IncenseStep } from './IncenseStage';
+import { RiteProgress, bows, bowHint } from './RiteProgress';
+import { bowInterval, durations, IncenseStage, type IncenseStep } from './IncenseStage';
 import { NightLights } from './NightLights';
 import type { Memorial } from './records';
 import './paper.css';
@@ -208,6 +209,25 @@ export function TowerPrayer({
   );
 }
 
+const incenseSteps = ['light','lighting','hold','bowing','still','bowing','still','bowing','insert','inserting'] as const;
+const incenseTotal=incenseSteps.reduce((ms,key)=>ms+durations[key],0);
+function IncenseProgress({step,bow,seconds}:{step:Exclude<IncenseStep,'take'>;bow:number;seconds:number}){
+  const index=step==='done'?incenseSteps.length:step==='bowing'?3+bow*2:step==='still'?2+bow*2:incenseSteps.indexOf(step);
+  const start=incenseSteps.slice(0,index).reduce((ms,key)=>ms+durations[key],0);
+  const titles={
+    light:'双手拈香',lighting:'点燃三香',hold:'举香齐眉',bowing:bows[bow],still:bows[bow-1]+'已毕',
+    insert:'三拜已毕',inserting:'三香入炉',done:'上香礼毕',
+  };
+  const hints={
+    light:'摄心静意，恭敬拈香',lighting:'点燃香火，静心发愿',hold:'即将开始第一拜',
+    bowing:(ms:number)=>bowHint(ms/durations.bowing,true),
+    still:seconds+' 秒后行'+bows[bow],insert:'即将奉香入炉',inserting:'恭敬安奉，请稍候',done:'礼毕，即将返回殿院',
+  };
+  return <RiteProgress label="上香进度" title={titles[step]} hint={hints[step]}
+    stages={['点香','三拜','入炉','礼毕']} current={index<3?0:index<8?1:index<10?2:3}
+    start={start} duration={step==='done'?0:durations[step]} total={incenseTotal}/>;
+}
+
 export function YardRite({
   visitor,
   hallId,
@@ -259,13 +279,6 @@ export function YardRite({
   const suggested = sandalCount && (preferred==='sandal' || !incenseCount) ? 'sandal' : 'incense';
   const blocked = !washed || (!incenseCount && !sandalCount);
   const panRef = usePanCenter(hallId + ':' + step);
-  const titles = {
-    take:'请香', light:'双手拈香', lighting:'点香', hold:'举香齐眉',
-    bowing:'第' + ['一','二','三'][bow] + '拜 · 至心礼敬',
-    still:'已礼 ' + bow + ' 拜 · ' + seconds + ' 秒后再拜',
-    insert:'三拜已毕', inserting:'三香入炉', done:'上香礼毕',
-  };
-
   const locked=step!=='take'&&!viewingBurn&&!localError;
   useRiteLock(locked);
 
@@ -320,10 +333,11 @@ export function YardRite({
       </div>
       <div className="rite-hud" key={step === 'take' ? 'prepare' : 'ceremony'}>
         <div className="incense-title">
-          <p className="rite-step" role="status">{hallName}<span className="incense-status">{titles[step]}</span></p>
+          <p className="rite-step">{hallName} · {step==='take'?'请香':viewingBurn?'上香礼毕':'上香'}</p>
           {(step === 'take' || localError) &&
             <button className="rite-leave" type="button" onClick={onLeave}>返回</button>}
         </div>
+        {step!=='take'&&!viewingBurn&&!localError&&<IncenseProgress step={step} bow={bow} seconds={seconds}/>}
         {step === 'take' && (blocked ? <>
           <p>{!washed ? '请先往山门净手，再行拈香。' : '背包暂无香品，可在此请香。'}</p>
           <button className="rite-act" type="button" onClick={!washed ? onNeedWash : onNeedShop}>
@@ -353,6 +367,18 @@ export function YardRite({
       </div>
     </div>
   );
+}
+
+function PaperProgress({done}:{done:boolean}){
+  const last=Math.max(...paperArrivals);
+  return <RiteProgress label="焚化进度" stages={['书愿','焚化','回向','礼成']}
+    start={done?PAPER_MS:0} duration={done?0:PAPER_MS} total={PAPER_MS} pauseWhenHidden={false}
+    current={done?3:ms=>ms>=last?2:1}
+    title={done?'焚化礼成':ms=>ms>=last?'静心回向':'纸帛入炉'}
+    hint={done?'愿以此善念，回向一切有情。':ms=>{
+      const count=paperArrivals.filter(time=>ms>=time).length;
+      return count===paperArrivals.length?'纸帛已尽，至心默祷':'已入炉 '+count+' / '+paperArrivals.length+' 张 · 静心默祷';
+    }}/>;
 }
 
 export function PaperRite({
@@ -434,11 +460,9 @@ export function PaperRite({
         </div>
       </div>
     </div>
-    <div className="rite-hud">
+    <div className="rite-hud" key={phase==='write'?'prepare':'ceremony'}>
       <p className="rite-step">{hallName} · 化宝炉</p>
-      <div className="paper-track" aria-label="焚化次第">
-        {['书愿','焚化','礼成'].map((label,i)=><span key={label} aria-current={i===({write:0,pending:1,burning:1,done:2})[phase]?'step':undefined}>{label}</span>)}
-      </div>
+      {(burning||phase==='done')&&<PaperProgress done={phase==='done'}/>}
       {error && <p className="error" role="alert">{error}</p>}
       {phase==='write' && <>
         <p className="hint">焚化为民间习俗，随愿参与。</p>
@@ -464,15 +488,8 @@ export function PaperRite({
         </div>
       </>}
       {phase==='pending' && <p role="status">正在核验纸钱，请稍候…</p>}
-      {burning && <>
-        <p role="status">纸帛随风入炉，静心默祷。</p>
-        <blockquote>{wish.trim() || '愿离苦得乐，诸缘和合。'}</blockquote>
-        <div className="paper-progress" style={{animationDuration:PAPER_MS+"ms"}} aria-hidden="true" />
-      </>}
-      {phase==='done' && <>
-        <p role="status">{subject} · 焚化礼成</p>
-        <p className="hint">愿以此善念，回向一切有情。即将{leave}。</p>
-      </>}
+      {burning && <blockquote>{wish.trim() || '一心默祷'}</blockquote>}
+      {phase==='done' && <p className="hint">{subject} · 即将{leave}</p>}
     </div>
   </div>;
 }

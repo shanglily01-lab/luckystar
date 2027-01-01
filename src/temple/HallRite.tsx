@@ -5,6 +5,7 @@ import type { Hall } from './catalog';
 import type { VisitorLook } from './visitor';
 import { Pilgrim, renderBow } from './Pilgrim';
 import { sceneImage } from './images';
+import { RiteProgress, bows, bowHint } from './RiteProgress';
 import { PrayerField } from './Rite';
 import './hallRite.css';
 
@@ -21,6 +22,7 @@ const pads: Partial<Record<Hall['id'], Pads>> = {
   wealth: [217, 589, 367, 170],
 };
 
+const SETTLE_MS=1150;
 const BOW_MS = 3000;
 const GAP_MS = 2000;
 type Phase = 'prepare' | 'settle' | 'bow' | 'rest' | 'rise';
@@ -42,13 +44,16 @@ export function HallRite({ hall, visitor, seat, onSeat, photo, onCancel, onDone 
   const [ready, setReady] = useState(false);
   const [prayer, setPrayer] = useState(hall.prayer);
   const [phase, setPhase] = useState<Phase>('prepare');
-  const moving=phase==='settle'||phase==='rise';
+  const [round, setRound] = useState(1);
+  const settleMs=skip?0:SETTLE_MS;
+  const total=settleMs+3*BOW_MS+2*GAP_MS;
+  const start=phase==='settle'?0:phase==='rise'?total:
+    settleMs+(round-1)*(BOW_MS+GAP_MS)+(phase==='rest'?BOW_MS:0);
   useEffect(()=>{
     if(skip||settleReady)return;
     const timer=window.setTimeout(()=>setSkip(true),6500);
     return ()=>clearTimeout(timer);
   },[skip,settleReady]);
-  const [round, setRound] = useState(1);
   const [seconds, setSeconds] = useState(GAP_MS/1000);
   useHallSound(phase==='bow' ? hall.id : null, true);
   const done = useRef(onDone);
@@ -78,7 +83,7 @@ export function HallRite({ hall, visitor, seat, onSeat, photo, onCancel, onDone 
         return;
       }
       if(phase==='settle'||phase==='rise'){
-        const u=Math.min(1,ms/1150);
+        const u=Math.min(1,ms/SETTLE_MS);
         const position=u*u*(3-2*u);
         const f=Math.round(35*(phase==='settle'?position:1-position));
         settle.current!.style.backgroundPosition=(f%6)*20+'% '+Math.floor(f/6)*20+'%';
@@ -142,7 +147,14 @@ export function HallRite({ hall, visitor, seat, onSeat, photo, onCancel, onDone 
       <PrayerField hallId={hall.id} label="礼拜词" hint="双手合十，至心三礼，每拜间隔两秒，开始后不可中断，礼毕自动返回。" prayer={prayer} onChange={setPrayer}/>
       <button type="button" className="rite-act" disabled={!ready||(!skip&&!settleReady)} onClick={()=>setPhase(skip?'bow':'settle')}>{ready&&(skip||settleReady)?'开始礼拜':'正在准备拜垫…'}</button>
     </section> : <section className="bow-caption">
-      <div role="status">{moving ? (phase==='rise'?'礼毕 · 合掌起身':'合掌 · 屈膝跪拜') : phase==='bow' ? '第'+['一','二','三'][round-1]+'拜 · 至心顶礼' : '合掌静心 · '+seconds+' 秒后行第'+(round===1?'二':'三')+'拜'}</div>
+      <RiteProgress label="礼拜进度" stages={['合掌',...bows,'礼成']}
+        current={phase==='settle'?0:phase==='rise'?4:round}
+        start={start} total={total}
+        duration={phase==='settle'?SETTLE_MS:phase==='bow'?BOW_MS:phase==='rest'?GAP_MS:0}
+        title={phase==='settle'?'合掌跪拜':phase==='rise'?'三拜礼成':phase==='rest'?'合掌静候':bows[round-1]}
+        hint={phase==='settle'?'屈膝安坐，即将行第一拜':phase==='rise'?'合掌起身，即将返回':
+          phase==='rest'?seconds+' 秒后行'+bows[round]:ms=>bowHint(ms/BOW_MS)}/>
+
       <p>{prayer.trim() || '一心默祷'}</p>
     </section>}
   </dialog>;

@@ -255,7 +255,10 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         if os.environ.get('SHOW_PREVIEW'):p.screenshot(path='tmp-ritual.jpg')
         p.keyboard.press('Escape')
         assert p.get_by_label('退出礼拜').count()==0
-        p.locator('.hall-rite[data-phase=rise]').wait_for(timeout=20000)
+        for title in ['第一拜','第二拜','第三拜']:
+            p.locator('.bow-caption [role=status]').filter(has_text=title).wait_for(timeout=8500)
+        p.locator('.hall-rite[data-phase=rise]').wait_for(timeout=5000)
+        assert p.get_by_role('progressbar',name='礼拜进度').get_attribute('aria-valuenow')=='100'
         p.locator('.hall-rite').wait_for(state='detached',timeout=32000)
         assert p.evaluate("JSON.parse(localStorage.getItem('luckystar.temple.v1."+uid+"')).rites[0].incense")=='合掌礼拜'
         assert p.locator('.hall-rite').count()==0
@@ -288,6 +291,8 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         assert p.get_by_label('打开香客簿').count()==0 or p.locator('.topbar [aria-label="打开香客簿"]').evaluate('e=>e.inert')
         p.keyboard.press('Escape')
         p.locator('.incense-rite[data-step=bowing]').wait_for(timeout=9000)
+        assert p.locator('.incense-rite .meter-heading strong').inner_text()=='第一拜'
+        assert 0<int(p.get_by_role('progressbar',name='上香进度').get_attribute('aria-valuenow'))<100
         if os.environ.get('SHOW_PREVIEW'):
             p.wait_for_timeout(1450)
             p.screenshot(path='tmp-incense.jpg')
@@ -303,7 +308,9 @@ with tempfile.TemporaryDirectory() as directory, sync_playwright() as pw:
         p.locator('.map-legend button').nth(9).click()
         p.locator('.burner-left').click()
         p.get_by_text('确认焚化 · 纸钱一把',exact=True).click()
+        p.locator('.paper-rite .meter-hint').filter(has_text='已入炉 1 / 5').wait_for()
         p.locator('.paper-rite [role=status]').filter(has_text='焚化礼成').wait_for(timeout=12000)
+        assert p.get_by_role('progressbar',name='焚化进度').get_attribute('aria-valuenow')=='100'
         assert next(i['count'] for i in p.request.get(url+'/api/me').json()['bag'] if i['id']=='paper')==2
         p.locator('.paper-rite').wait_for(state='detached',timeout=3500)
         p.locator('.scene-dizang:not(.is-inside)').wait_for()

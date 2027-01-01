@@ -235,12 +235,3 @@
     transition: none;
   }
 }
-
-.incense-status::before { content:' · '; }
-/* Reserve a line for the countdown so the courtyard stays still between bows. */
-.incense-rite:is([data-step=bowing],[data-step=still]) .incense-status {
-  display:block;
-  line-height:1.5;
-  letter-spacing:.06em;
-}
-.incense-rite:is([data-step=bowing],[data-step=still]) .incense-status::before { content:none; }

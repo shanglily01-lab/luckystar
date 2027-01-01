@@ -12,9 +12,6 @@
 .paper-rite .field,.paper-rite label { text-align:left; color:#ebcb95; font-size:14px; }
 .paper-rite textarea,.paper-rite select { color:#ffeac8; background:#21140d; width:100%; font-size:16px; }
 .paper-rite blockquote { line-height:1.8; margin:0; color:#ffdd98; background:#26180d; border-block:1px solid #e9b26866; padding:12px; overflow-wrap:anywhere; }
-.paper-track { display:flex; gap:6px; }
-.paper-track span { flex:1; font-size:13px; padding:5px; color:#beaa89; border-bottom:2px solid #ba905044; }
-.paper-track [aria-current] { color:#ffdc88; border-color:#edb359; }
 @media(min-width:821px) and (min-height:501px) {
   .paper-rite .rite-hud { top:50%; left:2%; transform:translateY(-50%); width:31%; max-height:94%; }
 }
@@ -34,9 +31,6 @@
   .paper-rite .rite-prayer .hint { font-size:12px; }
   .paper-rite .rite-prayer textarea { height:64px; }
 }
-.paper-progress { height:2px; background:linear-gradient(90deg,#a34723,#ffdb88); transform-origin:left; animation:paper-progress linear both; }
-@keyframes paper-progress { from { transform:scaleX(0); } to { transform:scaleX(1); } }
-@media(prefers-reduced-motion:reduce) { .paper-progress { animation:none; } }
 
 .paper-actions { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; }
 .paper-rite .paper-actions button { margin:0; min-height:42px; }
@@ -47,7 +41,6 @@
 .paper-rite .paper-recipient select {min-width:0;padding:6px}
 @media(max-width:820px) and (orientation:portrait) and (max-height:680px) {
   .temple.is-rite .paper-rite .rite-hud {gap:5px;padding:7px 10px;height:52dvh}
-  .paper-rite .paper-track {display:none}
   .paper-rite .rite-prayer .field textarea {height:58px;padding:5px}
   .paper-rite .paper-actions button {font-size:14px;padding-inline:8px}
   .paper-rite .rite-prayer-acts:empty {display:none}

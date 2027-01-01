@@ -7,7 +7,7 @@ import './incense.css';
 
 export type IncenseStep = 'take' | 'light' | 'lighting' | 'hold' | 'insert' | 'inserting' | 'still' | 'bowing' | 'done';
 export const bowInterval=3;
-const durations = {
+export const durations = {
   light:600, lighting:1750, hold:750, bowing:3000, still:bowInterval*1000,
   insert:450, inserting:1150, done:1150,
 };

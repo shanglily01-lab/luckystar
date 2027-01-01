@@ -86,5 +86,5 @@ dialog.hall-rite {
   .bow-seat { width:min(var(--pad-height),25%,45cqh,78cqw) }
   .bow-stage::after {content:"";pointer-events:none;position:absolute;inset:0;background:linear-gradient(#160d09,transparent 9%,transparent 92%,#160d09)}
   .hall-rite:not([data-phase=prepare]) .bow-caption {padding-block:clamp(20px,5dvh,48px) max(26px,env(safe-area-inset-bottom))}
-  .hall-rite:not([data-phase=prepare]) .bow-caption p {font-size:18px;line-height:1.9}
+  .hall-rite:not([data-phase=prepare]) .bow-caption p {font-size:18px;line-height:1.5}
 }

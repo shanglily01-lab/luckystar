@@ -9,7 +9,8 @@ const gusts = [
   { start: 2850, lift: 234, turn: -.38, duration: 1700 },
   { start: 3800, lift: 275, turn:  .62, duration: 1800 },
 ];
-export const PAPER_MS = Math.max(...gusts.map(g => g.start + g.duration)) + 850;
+export const paperArrivals = gusts.map(g => g.start + g.duration);
+export const PAPER_MS = Math.max(...paperArrivals) + 850;
 const clamp = (v:number) => Math.min(1, Math.max(0,v));
 const smooth = (v:number) => clamp(v)**2 * (3 - 2*clamp(v));
 const { PI, sin, cos } = Math;
