@@ -1,5 +1,5 @@
 import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
-import {initialize,commit,restore,backup,backups} from './database.mjs';
+import {initialize,commit,restore,backup,backups,logActivity,finishActivityRegion,activityFor,activitySummary} from './database.mjs';
 import { FEEDBACK_REWARD, COSTS, FEATURE_LABEL, REWARDS, TEMPLE_GOODS, WELCOME_GOODS, todayKey } from './economy.mjs';
 import { geoEnabled, lookupRegion, privateRegion } from './visits.mjs';
 
@@ -523,17 +523,30 @@ export function recordVisit({ ip, source = 'socket', receipt, path, user, bytesI
     pruneOld(day);
     return visit;
   },['visits','traffic']).then(visit => {
-    if (visit.region !== '查询中' || pendingRegions.has(ip)) return visit;
-    pendingRegions.add(ip);
-    void lookupRegion(ip).then(region => mutate(() => {
+    if (visit.region === '查询中') resolveRegion(ip);
+    return visit;
+  });
+}
+
+function resolveRegion(ip) {
+  if (pendingRegions.has(ip)) return;
+  pendingRegions.add(ip);
+  void lookupRegion(ip).then(region => {
+    finishActivityRegion(ip,region);
+    return mutate(() => {
       if (!missingRegion.has(region)) db.geoCache[ip] = {region, at: new Date().toISOString()};
       else delete db.geoCache[ip];
       for (const item of db.visits) {
         if (item.ip === ip && item.region === '查询中') item.region = region;
       }
-    }, ['visits','geoCache'])).catch(console.error).finally(() => pendingRegions.delete(ip));
-    return visit;
-  });
+    }, ['visits','geoCache']);
+  }).catch(console.error).finally(() => pendingRegions.delete(ip));
+}
+
+export function recordActivity(userId,kind,{ip,source},hall='') {
+  const region=visitRegion(ip);
+  logActivity(userId,kind,hall,ip,source,region);
+  if (region==='查询中') resolveRegion(ip);
 }
 
 // A daily display offset only. Never add simulated visitors to the reports.
@@ -674,6 +687,7 @@ export function adminVisits(day) {
       .map((visit) => ({
         at: visit.at,
         ip: visit.ip,
+        userId: visit.userId || '',
         source: visit.source || '',
         signedInAt: visit.signedInAt,
         region: visit.region,
@@ -750,6 +764,63 @@ export function adminExchanges(day) {
     })
     .sort((a, b) => b.dayCount - a.dayCount || a.username.localeCompare(b.username, 'zh'));
   return { day: key, rows, users };
+}
+
+function accountCard(user) {
+  const {id,username,createdAt,verifiedAt,email}=user;
+  return {id,username,createdAt,verifiedAt,active:isActive(user),
+    email:email ? email.replace(/^(.).*@/u,'$1***@') : ''};
+}
+
+export function adminAccounts({q='',status='',sort='',page='1'}={}) {
+  const term=q.trim().toLowerCase().slice(0,120);
+  const today=todayKey();
+  const {latest,matches}=activitySummary(term);
+  const logins=new Map(latest.map(({userId,...info})=>[userId,info]));
+  const matched=new Set(matches.map(row=>row.userId));
+  const lastVisit=new Map();
+  const balances=new Map();
+  for (const row of db.ledger) balances.set(row.userId,(balances.get(row.userId)||0)+row.delta);
+  for (const row of db.visits) {
+    if (!row.userId) continue;
+    lastVisit.set(row.userId,{at:row.at,ip:row.ip,region:row.region});
+    if (term && [row.ip,row.region].some(v=>v?.toLowerCase().includes(term))) matched.add(row.userId);
+  }
+  const stats={total:db.users.length,active:0,pending:0,today:0};
+  const rows=[];
+  for (const user of db.users) {
+    const login=logins.get(user.id);
+    const active=isActive(user);
+    const signedToday=login && todayKey(new Date(login.at))===today;
+    stats[active?'active':'pending']++;
+    if (signedToday) stats.today++;
+    if (status==='today' && !signedToday || status==='active' && !active || status==='pending' && active) continue;
+    if (term && !matched.has(user.id) && ![user.id,user.username,user.email].some(v=>v?.toLowerCase().includes(term))) continue;
+    rows.push({...accountCard(user),balance:balances.get(user.id)||0,login,visit:lastVisit.get(user.id)});
+  }
+  rows.sort((a,b)=>(sort==='balance' ? b.balance-a.balance :
+    sort==='created' ? 0 : (b.login?.at||'').localeCompare(a.login?.at||'')) ||
+    (b.createdAt||'').localeCompare(a.createdAt||'') || a.id.localeCompare(b.id));
+  const pages=Math.max(1,Math.ceil(rows.length/20));
+  const current=Math.min(pages, Math.max(1,parseInt(page,10)||1));
+  return {stats,total:rows.length,page:current,pages,rows:rows.slice((current-1)*20,current*20)};
+}
+
+export function adminAccount(id) {
+  const user=db.users.find(u=>u.id===id);
+  if (!user) throw httpError(404,'未找到该用户');
+  const events=activityFor(id);
+  const visits=db.visits.filter(v=>v.userId===id && Date.parse(v.at)>=Date.now()-90*86400000)
+    .map(({at,ip,region,source,path,signedInAt})=>({at,ip,region,source,path,kind:'page',signedInAt}));
+  const timeline=events.concat(visits).sort((a,b)=>b.at.localeCompare(a.at));
+  const goods=new Map(catalog().map(g=>[g.id,g.name]));
+  return {...accountCard(user),balance:balanceOf(id),geoEnabled:geoEnabled(),
+    login:events.find(e=>e.kind==='login'||e.kind==='activate'),timeline,
+    invitedBy:user.invitedBy ? usernameOf(user.invitedBy) : '',
+    invited:db.users.filter(u=>u.invitedBy===id && isActive(u)).map(u=>u.username),
+    bag:db.bags.filter(item=>item.userId===id && item.count>0)
+      .map(item=>({name:goods.get(item.goodsId)||item.goodsId,count:item.count})),
+    ledger:coinLog(user).slice(0,50)};
 }
 
 export function adminGrants(day) {
@@ -868,7 +939,8 @@ export function coinLog(user){
   return db.ledger.filter(e=>e.userId===user.id).reverse().map(({at,reason,delta,id})=>({at,reason,delta,id}));
 }
 export function hallEvent(user,{hall,action}){
-  if(!/^[a-z]{2,20}$/.test(hall)||!['visit','bow'].includes(action)) throw httpError(400,'记录无效');
+  if(typeof hall!=='string'||!/^[a-z]{2,20}$/.test(hall)||!['visit','bow','enter'].includes(action)) throw httpError(400,'记录无效');
+  if(action==='enter') return {ok:true}; // Do not count an entry as another courtyard visit.
   return mutate(()=>{
     const day=todayKey();
     let row=db.events.find(e=>e.day===day&&e.hall===hall&&e.userId===user.id);

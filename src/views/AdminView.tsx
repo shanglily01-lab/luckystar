@@ -1,3 +1,4 @@
+import { AdminUsers, UserDetail } from './AdminUsers';
 import { FeedbackReview } from './Feedback';
 import { HALLS } from '../temple/catalog';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -33,6 +34,7 @@ type VisitReport = {
     paths: string[];
   }[];
   recent: {
+    userId?:string;
     source: string;
     signedInAt?: string;
     at: string;
@@ -72,7 +74,7 @@ type ExchangeReport = {
   }[];
 };
 
-type Tab = 'overview' | 'visits' | 'checkins' | 'exchanges' | 'grants' | 'feedback' | 'operations';
+type Tab = 'users' | 'overview' | 'visits' | 'checkins' | 'exchanges' | 'grants' | 'feedback' | 'operations';
 
 async function request<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(path, {
@@ -119,6 +121,8 @@ export function AdminView() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [day, setDay] = useState(todayKey);
+  const [visitAccount,showAccount] = useState('');
+  const [recipientId,setRecipientId] = useState('');
   const [tab, setTab] = useState<Tab>('overview');
   const [overview, setOverview] = useState<Overview | null>(null);
   const [visits, setVisits] = useState<VisitReport | null>(null);
@@ -230,15 +234,15 @@ export function AdminView() {
       <div className="view-head">
         <div>
           <p className="eyebrow">栖云寺后台</p>
-          <h1>到访与香客</h1>
-          <p className="lead">查看当天的到访、流量、签到、兑换和金币发放。</p>
+          <h1>{tab==='users'?'用户管理':'到访与香客'}</h1>
+          {tab!=='users' && <p className="lead">查看当天的到访、流量、签到、兑换和金币发放。</p>}
         </div>
         <div className="admin-tools">
-          <label>
+          {tab!=='users' && <label>
             日期
             <input type="date" value={day} onChange={(event) => changeDay(event.target.value)} />
-          </label>
-          <button className="ghost" type="button" onClick={() => changeDay(day)} disabled={busy}>
+          </label>}
+          <button className="ghost" type="button" onClick={() => tab==='users'?refreshReports(v=>v+1):changeDay(day)} disabled={busy}>
             刷新
           </button>
           <button className="ghost" type="button" onClick={logout}>
@@ -251,6 +255,7 @@ export function AdminView() {
         {(
           [
             ['overview', '总览'],
+            ['users', '用户管理'],
             ['visits', '到访'],
             ['checkins', '签到'],
             ['exchanges', '兑换'],
@@ -259,16 +264,19 @@ export function AdminView() {
             ['operations','运营管理'],
           ] as const
         ).map(([id, label]) => (
-          <button key={id} type="button" className={tab === id ? 'on' : ''} onClick={() => setTab(id)}>
+          <button key={id} type="button" className={tab === id ? 'on' : ''} onClick={() => {setRecipientId('');setTab(id)}}>
             {label}
           </button>
         ))}
       </div>
       {error ? <p className="error">{error}</p> : null}
 
+      {tab==='visits' && visitAccount && <UserDetail id={visitAccount} close={()=>showAccount('')}
+        onGrant={id=>{showAccount('');setRecipientId(id);setTab('grants')}}/>}
       {tab==='feedback'&&<FeedbackReview version={reportVersion}/>}
-      {tab==='operations'&&exchanges&&<Operations day={day} version={reportVersion} accounts={exchanges.users}/>}
-      {tab === 'grants' && <CoinGrants day={day} version={reportVersion} />}
+      {tab==='operations'&&<Operations day={day} version={reportVersion}/>}
+      {tab==='users' && <AdminUsers version={reportVersion} onGrant={id=>{setRecipientId(id);setTab('grants')}}/>}
+      {tab === 'grants' && <CoinGrants key={recipientId} initialId={recipientId} day={day} version={reportVersion} />}
       {tab === 'overview' && overview ? (
         <>
           <div className="admin-cards">
@@ -337,7 +345,7 @@ export function AdminView() {
                     <td>{row.region}</td>
                     <td>{row.visits}</td>
                     <td>{formatBytes(row.bytesIn + row.bytesOut)}</td>
-                    <td>{row.users.join('、') || '游客'}</td>
+                    <td>{row.userId ? <button className="admin-user-link" onClick={()=>showAccount(row.userId)}>{row.users.join('、')||row.userId}</button> : row.users.join('、')||'游客'}</td>
                     <td>{formatTime(row.lastAt)}</td>
                   </tr>
                 ))}
@@ -366,7 +374,7 @@ export function AdminView() {
                     <td>{row.source === 'socket' ? '直连地址' : row.source || '历史未记录'}</td>
                     <td>{row.region}</td>
                     <td>{row.path}</td>
-                    <td>{row.username || '游客'}{row.signedInAt && <small>（到访后登录）</small>}</td>
+                    <td>{row.userId ? <button className="admin-user-link" onClick={()=>showAccount(row.userId!)}>{row.username||row.userId}</button> : row.username||'游客'}{row.signedInAt && <small>（到访后登录）</small>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -488,11 +496,11 @@ type GrantReport = {
 };
 type Draft = {userId:string; amount:number; note:string; requestId:string};
 
-function CoinGrants({day, version}: {day:string; version:number}) {
+function CoinGrants({day, version, initialId}: {day:string; version:number; initialId:string}) {
   const [report,setReport] = useState<GrantReport>();
   const [revision,refresh] = useState(0);
   const [search,setSearch] = useState('');
-  const [selected,select] = useState('');
+  const [selected,select] = useState(initialId);
   const [draft,setDraft] = useState<Draft>();
   const [pending,setPending] = useState(false);
   const [message,setMessage] = useState('');
@@ -583,9 +591,8 @@ type Dashboard={
   halls:Record<string,{visit:number;bow:number}>;
   backups:string[]; audit:{at:string;operator:string;field:string;key?:string;value:string|number}[];
 };
-function Operations({day,version,accounts}:{day:string;version:number;accounts:ExchangeReport['users']}){
+function Operations({day,version}:{day:string;version:number}){
   const [data,setData]=useState<Dashboard>();
-  const [query,setQuery]=useState('');
   const [message,setMessage]=useState('');
   const [busy,setBusy]=useState(false);
   const [revision,refresh]=useState(0);
@@ -612,10 +619,6 @@ function Operations({day,version,accounts}:{day:string;version:number;accounts:E
     <p>新增 {data.joined} 人　活跃账号 {data.active} 人　昨日活跃用户回访 {data.returning} / {data.prior}</p>
     <p>服务运行 {Math.floor(data.uptime/60)} 分钟 · 接口 {metrics.requests} 次 · 服务异常 {metrics.errors} 次 · 平均 {Math.round(metrics.totalMs/Math.max(1,metrics.requests))} ms</p>
     <p role="status">{message}</p>
-    <details><summary>香客查询 · {accounts.length} 人</summary>
-      <input type="search" placeholder="输入用户名" value={query} onChange={e=>setQuery(e.target.value)}/>
-      {accounts.filter(u=>u.username.toLowerCase().includes(query.trim().toLowerCase())).map(u=><p key={u.userId}>{u.username} · 余额 {u.balance} · 今日兑换 {u.dayCoins} 金币 · 背包 {u.bag.map(g=>g.name+' × '+g.count).join('、')||'空'}</p>)}
-    </details>
     <details><summary>各殿到访与礼拜</summary>{HALLS.map(h=><p key={h.id}>{h.name}　到访 {data.halls[h.id]?.visit||0}　礼拜 {data.halls[h.id]?.bow||0}</p>)}</details>
     <details><summary>供品销量、使用与定价</summary>{data.goods.map(g=><p key={g.id}>
       <button disabled={busy} onClick={()=>change('prices',g.id,g.coins)}>{g.name} · {g.coins} 金币</button>　当日兑换 {g.sold} · 使用 {g.used} · 当前持有 {g.stock}

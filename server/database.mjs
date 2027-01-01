@@ -17,6 +17,37 @@ if (sql.prepare('PRAGMA quick_check').get().quick_check !== 'ok') throw Error('�
 sql.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL; PRAGMA busy_timeout=3000;');
 if (fresh) sql.exec('CREATE TABLE records(section TEXT, ordinal INTEGER, body TEXT NOT NULL CHECK(json_valid(body)), PRIMARY KEY(section,ordinal)) WITHOUT ROWID');
 else if(sql.prepare('PRAGMA user_version').get().user_version!==1) throw Error('数据库版本不符，请检查备份');
+// Keep the chronological log separate from daily aggregates and account snapshots.
+sql.exec(`
+  CREATE TABLE IF NOT EXISTS account_activity (
+    id INTEGER PRIMARY KEY, userId TEXT NOT NULL, at TEXT NOT NULL, kind TEXT NOT NULL,
+    hall TEXT NOT NULL, ip TEXT NOT NULL, source TEXT NOT NULL, region TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS activity_user ON account_activity(userId, at DESC);
+  CREATE INDEX IF NOT EXISTS activity_at ON account_activity(at);
+`);
+const activityWrite=sql.prepare('INSERT INTO account_activity(userId,at,kind,hall,ip,source,region) VALUES(?,?,?,?,?,?,?)');
+const expireActivity=sql.prepare('DELETE FROM account_activity WHERE at < ?');
+const activitySince=()=>new Date(Date.now()-90*86400000).toISOString();
+export function logActivity(userId,kind,hall,ip,source,region) {
+  expireActivity.run(activitySince());
+  activityWrite.run(userId,new Date().toISOString(),kind,hall,ip,source,region);
+}
+export function finishActivityRegion(ip,region) {
+  sql.prepare("UPDATE account_activity SET region=? WHERE ip=? AND region='查询中'").run(region,ip);
+}
+export function activityFor(userId) {
+  return sql.prepare('SELECT at,kind,hall,ip,source,region FROM account_activity WHERE userId=? AND at>=? ORDER BY at DESC,id DESC')
+    .all(userId,activitySince());
+}
+export function activitySummary(query) {
+  const since=activitySince();
+  const latest=sql.prepare(`SELECT userId,at,ip,region,source FROM account_activity WHERE id IN
+    (SELECT max(id) FROM account_activity WHERE at>=? AND kind IN ('login','activate') GROUP BY userId)`).all(since);
+  const matches=query ? sql.prepare(`SELECT DISTINCT userId FROM account_activity WHERE at>=?
+    AND (instr(lower(ip),?) OR instr(lower(region),?))`).all(since,query,query) : [];
+  return {latest,matches};
+}
 const write=sql.prepare('INSERT OR REPLACE INTO records VALUES(?,?,?)');
 const trim=sql.prepare('DELETE FROM records WHERE section=? AND ordinal>=?');
 const version=()=>sql.prepare('PRAGMA data_version').get().data_version;

@@ -18,7 +18,7 @@ export function PrivacyNote({ compact = false }: { compact?: boolean }) {
         </li>
         <li>
           <strong>到访记录：</strong>
-          打开寺院时会记下 IP、所属区域、参礼殿堂次数和访问流量，供本寺后台查看到访情况。
+          打开寺院时记录到访 IP、估算地区和访问流量。登录后另记录登录时间、IP、到访殿堂及礼拜时间，供本寺后台查看近 90 天的到访轨迹。
         </li>
         <li>
           <strong>使用范围：</strong>

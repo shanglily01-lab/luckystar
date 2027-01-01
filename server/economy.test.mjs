@@ -113,6 +113,24 @@ test('temple rewards, inventory and usage', async t => {
   });
   assert.equal(second.snapshot.balance,50);
   assert.deepEqual(gift(second.snapshot),welcome);
+  await t.test('用户管理分离登录与到访，按历史地址查询，不暴露认证资料',async()=>{
+    const address={ip:'192.168.1.20',source:'X-Real-IP'};
+    store.recordActivity(user.id,'login',address);
+    store.recordActivity(user.id,'enter',{...address,ip:'10.1.1.8'},'mahavira');
+    const users=store.adminAccounts({q:'10.1.1.8'});
+    assert.equal(users.total,1);
+    assert.equal(users.rows[0].login.ip,address.ip);
+    assert.equal(users.stats.today,1);
+    assert.equal(store.adminAccounts({q:'FIRST@EXAMPLE.TEST'}).total,1);
+    assert.equal(store.adminAccounts({status:'today'}).total,1);
+    const detail=store.adminAccount(user.id);
+    assert.equal(detail.login.source,address.source);
+    assert.equal(detail.timeline.filter(e=>e.kind==='enter').length,1);
+    assert.deepEqual(detail.invited,['second']);
+    assert.equal(detail.email,'f***@example.test');
+    for(const key of ['hash','salt','token','codeHash','activationHash']) assert.ok(!(key in detail));
+    assert.throws(()=>store.adminAccount('missing'),{status:404});
+  });
   await store.activate(a.token);
   assert.equal(current().balance,70);
   assert.deepEqual(gift(current()),welcome);

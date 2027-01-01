@@ -1,0 +1,69 @@
+.user-list,.user-detail {font-family:"Microsoft YaHei",system-ui,sans-serif;font-size:14px;line-height:1.55;font-variant-numeric:tabular-nums}
+.user-list button,.user-detail button {
+  background:transparent; border:1px solid #6e492d45; color:#713325;
+  min-height:36px; padding:6px 12px; border-radius:8px; font-weight:600;
+}
+.user-list button:hover,.user-detail button:hover {background:#efe1c9}
+.user-list button:disabled {opacity:.46;cursor:default}
+.user-list :is(input,select),.user-detail input {background:#fffdf8;border:1px solid #cdbfa9; border-radius:8px; padding:9px 12px;min-width:0;font-size:16px}
+.user-stats {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:20px 0}
+.user-stats button {text-align:left;padding:14px 18px;color:var(--muted);font-weight:400}
+.user-stats strong {display:block;color:var(--ink);font-size:26px}
+.user-stats button[aria-pressed=true],.user-detail button.primary {background:#84392f;color:#fff5e6}
+.user-stats button[aria-pressed=true] strong {color:white}
+.user-search,.user-pages,.user-detail header,.user-summary,.user-nav,.user-date,.user-entry {display:flex;gap:10px;align-items:center}
+.user-search {margin-bottom:16px}
+.user-search select,.user-date input {width:auto}
+.user-search input {width:100%}
+.admin-user-link {border:0;background:transparent;padding:4px 0;color:var(--seal);text-decoration:underline;text-underline-offset:3px}
+.user-search input,.user-pages span,.user-detail header strong,.user-summary>div:first-child,.user-entry div {flex:1;min-width:0}
+.user-head,.user-line {display:grid;grid-template-columns:1.25fr 1.13fr 1.55fr .58fr 94px;gap:14px;padding:14px;align-items:center;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.user-head {background:#ebe0ca;color:#67513c;border-radius:9px 9px 0 0;font-weight:600}
+.user-line:hover {background:#fff9ec}
+.user-line b,.user-line strong {font-size:16px}
+.user-line em {font-style:normal;font-size:12px;color:#87482d;background:#f3dec0;padding:2px 5px;border-radius:6px}
+.user-line strong small {display:none}
+.user-pages {margin-top:15px}
+.user-list small,.user-detail small {color:var(--muted);display:block;font-size:12px}
+.user-detail {width:min(640px,96vw);max-width:96vw;max-height:92dvh;border:none;padding:0;border-radius:16px;color:var(--ink);background:#fcf8f0;box-shadow:0 20px 70px #170d0644;overflow-wrap:anywhere}
+.user-detail::backdrop {background:#180e09a6}
+.user-detail header {position:sticky;top:0;z-index:1;background:#f4ebdb;border-bottom:1px solid var(--line);padding:14px 20px}
+.user-detail header strong {font-size:19px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.user-body {padding:16px 22px 24px}
+.user-meta,.user-date,.user-timeline time {font-size:13px;color:var(--muted)}
+.user-summary {background:#f3e9d8;border-radius:12px;padding:14px 17px;align-items:flex-start;margin:16px 0}
+.user-summary b {display:block;font-size:18px}
+.user-summary button {margin-top:4px}
+.user-nav {border-bottom:1px solid var(--line);gap:5px;margin-bottom:14px}
+.user-detail .user-nav button {border:0;border-radius:0;padding:10px 8px;color:var(--muted)}
+.user-detail .user-nav button[aria-pressed=true] {box-shadow:inset 0 -3px var(--seal);color:var(--seal)}
+.user-date {flex-wrap:wrap}
+.user-date span {margin-left:auto}
+.user-timeline {list-style:none;margin:18px 0;padding:0}
+.user-timeline li {display:grid;grid-template-columns:100px 1fr;text-align:left}
+.user-timeline div {border-left:1px solid #dccdb8;padding:0 0 18px 20px;position:relative;min-width:0}
+.user-timeline div::before {position:absolute;content:"";height:9px;width:9px;border-radius:50%;left:-5px;top:6px;background:#bd9755;box-shadow:0 0 0 3px #fcf8f0}
+.user-timeline .signed div::before {background:var(--seal)}
+.user-timeline span {display:block;margin:3px 0}
+.user-entry {padding:10px 0;border-bottom:1px solid var(--line)}
+@media(max-width:700px){
+  .user-stats {grid-template-columns:repeat(2,1fr);gap:7px;margin:12px 0}
+  .user-stats button {padding:8px 12px;display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:13px}
+  .user-stats strong {font-size:20px}
+  .user-search {align-items:stretch;flex-direction:column}
+  .user-search input {flex:auto}
+  .user-head {display:none}
+  .user-line {grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:12px 0}
+  .user-line>div:nth-child(2) {grid-row:2;grid-column:1/-1;font-size:13px}
+  .user-line>div:nth-child(2):before {content:"登录时间　";color:var(--muted)}
+  .user-line>div:nth-child(2) small {display:inline;margin-left:5px}
+  .user-line>div:nth-child(3) {grid-row:3;grid-column:1}
+  .user-line strong {grid-column:2;grid-row:1;text-align:right}
+  .user-line strong small {display:inline;margin-left:4px}
+  .user-list button,.user-detail button {min-height:40px}
+  .user-pages,.user-nav {gap:4px;flex-wrap:wrap}
+  .user-body,.user-detail header,.user-summary {padding:12px}
+  .user-detail .user-nav button {padding:9px 6px;font-size:13px}
+  .user-timeline li {grid-template-columns:87px 1fr}
+  .user-timeline div {padding-left:14px}
+}

@@ -132,9 +132,10 @@ export function TempleView({
   const [mapFrom, setMapFrom] = useState<Place>('map');
   const uid=session?.user?.id??'guest';
   const [book, setBook] = useState<Book>(() => loadBook(uid));
-  function track(action:'visit'|'bow'){
-    if(uid==='guest'||!(place in SCENES)) return;
-    void fetch('/api/hall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hall:place,action,userId:uid})}).catch(()=>{});
+  function track(action:'visit'|'enter'|'bow'){
+    const hall = place === 'path' ? 'gate' : place;
+    if(uid==='guest'||!(hall in SCENES)) return;
+    void fetch('/api/hall',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({hall,action,userId:uid})}).catch(()=>{});
   }
   useEffect(()=>{track('visit')},[place]);
   const visitor = visitorFromProfile(profile) ?? defaultVisitor;
@@ -159,6 +160,8 @@ export function TempleView({
   const [panel, setPanel] = useState<'guide' | 'altar' | 'shop' | 'ways' | 'wish' | 'memorial' | 'inquiry' | 'read' | 'shrine' | null>(null);
   const [kneelSeat, setKneelSeat] = useState<'left' | 'right' | null>(null);
   const insideId = entered && place in SCENES && SCENES[place as HallId]?.inside ? place as HallId : null;
+  const inTower = panel==='shrine' && place==='tower';
+  useEffect(()=>{ if(inTower) track('enter'); },[inTower]);
   useAmbience(washing?'water':panel==='read'?'pages':place==='pool'?'pool':place==='map'||place==='path'||parseRoad(place)?'wind':null);
   useHallSound(place==='path'&&!washing?'gate':panel==='shrine' ? 'tower' : kneelSeat || yardRite ? null : insideId);
   const [mark, setMark] = useState('');
@@ -545,6 +548,7 @@ export function TempleView({
   }
 
   function enterSide() {
+    if (!entered) track('enter');
     if (hall.id === 'office') setPanel('shop');
     setEntered(true);
     setDoorNote('');

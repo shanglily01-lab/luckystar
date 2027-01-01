@@ -8,7 +8,7 @@ import {
   activate,
   addTraffic,
   adminCheckins,
-  adminGrants,
+  adminGrants, adminAccounts, adminAccount, recordActivity,
   grantCoins, myFeedback, submitFeedback, adminFeedback, reviewFeedback,
   adminExchanges,
   adminLogin,
@@ -239,7 +239,9 @@ const server = createServer(async (req, res) => {
       if(body.userId!==user.id) throw httpError(409,'账号已切换，请刷新');
       if(url.pathname==='/api/feedback') return send(res,200,await submitFeedback(user,body));
       if(url.pathname==='/api/archive') return send(res,200,await archive(user,body));
-      return send(res,200,await hallEvent(user,body));
+      const event=await hallEvent(user,body);
+      recordActivity(user.id,body.action,clientAddress(req),body.hall);
+      return send(res,200,event);
     }
     if (req.method === 'GET' && url.pathname === '/api/me') {
       send(res, 200, snapshot(user));
@@ -282,6 +284,10 @@ const server = createServer(async (req, res) => {
         return;
       }
       const day = url.searchParams.get('day') || '';
+      if (req.method === 'GET' && url.pathname === '/api/admin/users') {
+        const params=Object.fromEntries(url.searchParams);
+        return send(res,200,params.id ? adminAccount(params.id) : adminAccounts(params));
+      }
       if(url.pathname==='/api/admin/feedback'){
         if(req.method==='GET') return send(res,200,adminFeedback());
         if(req.method!=='POST'||req.headers['content-type']?.split(';')[0].trim()!=='application/json'||req.headers['sec-fetch-site']==='cross-site') throw httpError(400,'请求无效');
@@ -341,6 +347,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/auth/verify') {
       const body = await readBody(req);
       const result = await verifyCode(body);
+      recordActivity(result.snapshot.user.id,'activate',clientAddress(req));
       send(res, 200, result.snapshot, sessionCookie(result.token, 14 * 24 * 3600));
       return;
     }
@@ -348,6 +355,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/auth/activate') {
       const body = await readBody(req);
       const result = await activate(body.token);
+      recordActivity(result.snapshot.user.id,'activate',clientAddress(req));
       send(res, 200, result.snapshot, sessionCookie(result.token, 14 * 24 * 3600));
       return;
     }
@@ -355,6 +363,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'POST' && url.pathname === '/api/auth/login') {
       const body = await readBody(req);
       const result = await login(body);
+      recordActivity(result.snapshot.user.id,'login',clientAddress(req));
       send(res, 200, result.snapshot, sessionCookie(result.token, 14 * 24 * 3600));
       return;
     }
